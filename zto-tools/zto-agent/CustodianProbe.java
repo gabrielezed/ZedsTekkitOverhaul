@@ -22,7 +22,7 @@ import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 /** Exercises the reobfuscated Custodian in the existing disposable native Observatory fixture. */
 final class CustodianProbe {
     private static final int PEARL = 368, EYE = 381;
-    static final String OWNER_SAVE = "ZTO Beauty of the Abyss - Second Pass";
+    static final String OWNER_SAVE = "ZTO Sunken Observatory - Procedural";
 
     static void ownerSave(File root, xd world, Site site, ZtoConfig config, int x, int z, int[] entrance,
                           int[] openWater) throws Exception {
@@ -50,12 +50,19 @@ final class CustodianProbe {
         chest.a(9, new aan(297, 8, 0));
         for (int i = 0; i < 8; i++) chest.a(10 + i, new aan(3044 + i, 8, 0));
         chest.a(18, new aan(config.abyssalId("block.abyssalLamp"), 8, 0));
+        chest.a(19, new aan(261, 1, 0));
+        chest.a(20, new aan(262, 32, 0));
         world.g(x - 2, 65, z, 3047);
         world.g(x - 2, 66, z, 3038);
         world.g(x - 2, 67, z, 3049);
         world.a(new uh(x, 65, z));
-        check(world.a(openWater[0], openWater[1], openWater[2]) == 9
-                && world.a(openWater[0], openWater[1] + 5, openWater[2]) == 9, "clear native water for creature inspection");
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            for (int dy = 0; dy <= 5; dy++)
+                check(world.a(openWater[0] + dx, openWater[1] + dy, openWater[2] + dz) == 9,
+                        "clear native water for creature inspection");
+        }
+        world.g(openWater[0], 64, openWater[2], 3047);
+        world.g(openWater[0], 65, openWater[2], 3038);
         ArrayList<String> locations = new ArrayList<>();
         locations.add("Disposable Creative world. Equip the mask, flippers and a charged tank from the platform chest.");
         locations.add("Switch to Survival for combat. The Observatory has a legitimate Custodian.");
@@ -180,6 +187,13 @@ final class CustodianProbe {
 
     static void exercise(xd world, Site site) throws Exception {
         yw player = fixturePlayer(world);
+        if (site.revision() == 6 && site.custodian().available()) {
+            int[] entrance = site.entrance();
+            place(player, entrance[0] + .5, entrance[1] + 1, entrance[2] + .5);
+            world.a(2000L);
+            GuardianEncounters.tick(world, player);
+            check(site.custodian().available(), "the entrance cannot activate the procedural encounter");
+        }
         admit(world, site, player);
         EntityAbyssalCustodian boss = actor(world);
         check(boss.bb() == 80 && site.custodian().status().equals("reserved"), "native admission and health");
@@ -365,6 +379,11 @@ final class CustodianProbe {
         advance(advance, combat, Attack.COMPRESSION.windup);
         check(Math.abs(boss.bodyScale() - 0.38) < 0.01 && boss.y.e - boss.y.b < full * 0.4
                 && Math.abs(boss.y.b - feet) < 0.001, "native Compression AABB shrinks about its feet");
+        int health = boss.bb();
+        check(boss.a(md.a((yw) field(combat, "target")), 2) && boss.bb() < health && boss.bA > 0,
+                "compressed hit uses the native hurt window");
+        boss.l(health);
+        boss.Y = 0;
         ady tag = new ady();
         check(boss.c(tag), "save compressed legitimate actor");
         EntityAbyssalCustodian copy = new EntityAbyssalCustodian(world);

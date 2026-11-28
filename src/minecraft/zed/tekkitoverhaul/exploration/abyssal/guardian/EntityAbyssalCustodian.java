@@ -56,11 +56,15 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
         if (!site.custodian().available() || !player.isInWater()) return;
         CustodianArena arena = new CustodianArena(site);
         if (player.getDistanceSq(arena.x, arena.y, arena.z) > 26 * 26) return;
+        if (arena.antechamber != null && !arena.encounterSpace(player)) return;
         EntityAbyssalCustodian actor = new EntityAbyssalCustodian(world);
         int[][] offsets = {{0,0,0}, {0,1,0}, {2,0,0}, {-2,0,0}, {0,0,2}, {0,0,-2}};
         for (int[] p : offsets) {
             double x = arena.x + p[0], y = arena.y + p[1], z = arena.z + p[2];
             if (!arena.landing(actor, x, y, z)) continue;
+            if (arena.antechamber != null && !CustodianGeometry.visible(world,
+                    Vec3D.createVector(x, y + CustodianBalance.SHOULDER_Y, z),
+                    CustodianGeometry.center(player))) continue;
             actor.encounter = site.custodian().reserve();
             if (actor.encounter == null) return;
             actor.arena = arena;

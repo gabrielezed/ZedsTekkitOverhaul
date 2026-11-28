@@ -1,5 +1,7 @@
 # Abyssal Custodian
 
+In revision six the Custodian's movement and Riftstep remain inside the arena. Natural admission requires a submerged player in the arena or its antechamber, with a clear native ray from a valid spawn point. Combat starts inside the same encounter volume and with a clear ray. An active Custodian can reposition while the diver takes cover inside the arena. The ray and territory checks keep encounters in neighboring galleries independent. Mining and alternative physical entry into the arena still work. Historical and manual encounters use their existing territory.
+
 Survival 0.5.1-alpha.4 places an aquatic Enderman relative in the Sunken Observatory's deep chamber. Players can clear the galleries before entering, use masonry as cover, fight with ordinary or advanced equipment, and retreat for oxygen or supplies. Learning the creature's silhouette and cues creates an exploration advantage. The encounter uses the existing Observatory identity, terrain and finite population, leaving future regional progression independent of this local reward.
 
 ## Owner acceptance and future art direction
@@ -52,11 +54,11 @@ The entity is written by the ordinary chunk saver. I/O failures fail closed. Los
 
 ## Owner walkthrough
 
-Build and install the matching local-dev pair. `zto-tools/test-zto-agent.ps1 -Focus custodian -CustodianOwnerSave -PackJava java` exports the marked **ZTO Alpha4 Refinement** Creative save. It starts on a platform directly above a verified buried entrance, with test architecture and diving gear.
+Build and install the matching local-dev pair. `zto-tools/test-zto-agent.ps1 -Focus custodian -CustodianOwnerSave -PackJava java` exports the marked **ZTO Sunken Observatory - Procedural** Creative save. It starts on a platform above a native revision-six entrance with diving gear, test architecture and a coordinate sheet. [Owner save coordinates](../agents/survival-051-beta1.md#owner-save)
 
 1. Open Creative inventory and select **Spawn Eggs**. Use the five aquatic eggs against a submerged face or aim into open water. The Custodian needs a clear volume roughly five blocks tall. Spawn an Abyssal Enderkin near the manual Custodian to exercise Resonance.
 2. Switch the disposable world to Survival using the pack's NEI game mode control. Observe strike, pressure, teleport, resonance and Compression. Use cover to evade the strike and pressure. Watch for shorter teleport cooldowns after half health.
-3. Follow the seabed under the platform to the eroded entrance. Evaluate the density of patrols, the staircase, lamp surrounds and the alternate route. The chamber contains a legitimate actor. Retreat and return to confirm health, then defeat it and check the single pearl after saving and reopening.
+3. Follow the seabed under the platform to the eroded entrance. Evaluate the stairs, patrol spacing and how the rooms guide exploration. Find the chamber from the entrance. Retreat and return to confirm health, then defeat the legitimate actor and check the single pearl after saving and reopening.
 4. The existing **Numpad 1 → Biome Ecology → Observatory** developer view remains available with `-Dzto.dev=true`. Ordinary Creative eggs need no developer flag.
 
 The focused native fixture verifies three new plans, both historical revisions, temporary egg insertion, native attack geometry, physical Compression, collision-blocked expansion, scale NBT and reward regressions. The observational graphics, underwater partial-block seams, sound timing and live Creative interaction require owner review.

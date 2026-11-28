@@ -1,8 +1,18 @@
 # Sunken Observatory
 
-The Observatory gives the Abyssal Trench a destination for a diving expedition. Follow the weathered columns to the entrance, descend through the flooded halls, and return by a side gallery or through the main approach. Oxygen, lights, temporary refuges, mining and advanced Tekkit equipment remain ordinary sandbox tools.
+The Observatory gives the Abyssal Trench a destination for a diving expedition. Follow the weathered columns to the entrance and learn the route through flooded chambers, junctions and changes of level. Oxygen, lights, temporary refuges, mining and advanced Tekkit equipment remain ordinary sandbox tools.
 
-## Revision five
+## Revision six
+
+New sites expand from a surveyed portal and a turning vestibule. The generator evaluates a frontier of open faces with seeded weighted piece selection, repetition limits, shared clearance, three-dimensional collision checks and native terrain sampling. After expansion it can join compatible faces with short straight or turning links. It searches the resulting graph for an approach deep enough to place a turning antechamber and a single terminal arena. The final plan must have a connected flooded route to every piece and a shortest route of at least eight piece transitions and 60 water blocks to the arena. Early stations and doorways are checked for a blocked view to its center. The arena preserves a 13-block-wide central volume with seven clear water layers, with columns and cover around the perimeter.
+
+The reference was the Minecraft 1.2.5 `MapGenStronghold`, `StructureStrongholdStart`, `StructureStrongholdPieces`, `StructureComponent`, `StructureBoundingBox` and the straight stairs, turns, crossings and portal-room components. Revision six adapts weighted local connectors, randomized expansion, placement vetoes and a mandatory terminal piece. It writes Abyssal geometry through the Observatory's pinned provider callback and keeps the vanilla Stronghold generator independent.
+
+Placement samples the shaped seabed and the pinned native cave and ravine generators without requesting chunks. Per-room cover and lava checks constrain excavation. The completed plan also requires a geological roof immediately over at least 93 percent of the surveyed interior columns. The entrance uses the existing relief as its sill. Native generation and other mods can still intersect a slice. The existing actual-block veto protects foreign material.
+
+The revision-six record stores a bounded list of stable piece types, relative positions, facing and variants. Paired apertures and population stations are derived from those frozen descriptors. The same 64-bit reservation field stores only chunks intersecting a piece, indexed within at most eight by eight chunks. The read path retains each historical rectangle and slice numbering. The candidate cell, site identity, chest-free salvage policy, population state and separate Custodian ledger keep their established contracts. Revision six allocates patrols across selected intersections and chambers. The terrain survey is used during admission and discovery, and an admitted layout can be read independently of the terrain.
+
+## Historical revision five
 
 The survey compares both shoulders with the foreground shelf before selecting receding frames, a cleft or a terrace. It freezes the sill, profile and higher side after the existing native-envelope survey. The entrance uses a longer forecourt, with an intact rock cap where the terrain rises over the inner thresholds. The cistern has a central crossing and recessed side loggias. The inner vault ends in an apse beyond the original combat volume. The existing chamber center, entries, patrol policy and reward ownership still use the original site identity.
 
@@ -44,9 +54,13 @@ The inaugural candidate includes salvage from the existing masonry, lamps and fo
 
 The existing provider hook handles new chunks. Before taking the first slice, ZTO rejects any footprint containing a loaded chunk or a nonempty Anvil or McRegion header entry. Only the pinned local Anvil provider is supported. Each slice owns an independent intersection of the frozen plan. It touches no neighboring chunk and aborts the site if the owned slice cannot safely replace its actual terrain.
 
-Each admitted cell has a fixed-size record under the world's `data/zto-observatories/` directory. It stores a schema magic, layout revision, seed-derived 64-bit site identity, anchor and floor, slice reservation bits, consumed, dead and retired population bits, and a failure flag. World seed and cell location validate the record. The stored revision and identity reconstruct the original plan and stations. Revision-one sites keep their geometry and their original Fangfish policy. Revision-two sites use Abyssal Enderkin. Neither revisits nor upgrades reset slots or repair altered blocks.
+Each admitted cell has a bounded record under the world's `data/zto-observatories/` directory. It stores a schema magic, layout revision, seed-derived 64-bit site identity, anchor and floor, slice reservation bits, consumed, dead and retired population bits, and a failure flag. World seed and cell location validate the record. The revision selects the original reconstruction contract, with frozen piece descriptors in revision six. Revision-one sites keep their geometry and their original Fangfish policy. Revision-two and later sites use Abyssal Enderkin. Neither revisits nor upgrades reset slots or repair altered blocks.
 
 A flushed file write and atomic replacement reserve admission and each slice before block writes. A second pinned agent callback stores a site stamp in the native chunk root before Anvil queues it for asynchronous serialization. Forge loads the stamp with the chunk. Encounters begin after the complete footprint is loaded and populated with matching stamps. An interrupted build can therefore leave a partial Observatory or an unavailable encounter. Previously saved slices and player modifications are preserved. A record and the native chunk saves are independent files.
+
+## Native walkthrough
+
+Use `zto-tools/test-zto-agent.ps1 -Focus observatory` for the pinned native fixture and `-Focus custodian -CustodianOwnerSave` for a marked owner save. The [revision-six walkthrough](../agents/survival-051-beta1.md#owner-save) gives the coordinates and native plans. A previously explored Trench may have no Observatory.
 
 ## Historical revision-two walkthrough
 

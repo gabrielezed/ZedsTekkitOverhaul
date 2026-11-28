@@ -143,8 +143,8 @@ try {
                     if ($LASTEXITCODE) { throw 'Native Observatory fixture failed.' }
                     if ($CustodianOwnerSave) {
                         Add-Type -AssemblyName System.IO.Compression.FileSystem
-                        $artifact = Join-Path $root "dist-zto/abyss-second-pass-owner-$([guid]::NewGuid().ToString('N')).zip"
-                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Beauty of the Abyss - Second Pass'),
+                        $artifact = Join-Path $root "dist-zto/observatory-procedural-owner-$([guid]::NewGuid().ToString('N')).zip"
+                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Sunken Observatory - Procedural'),
                             $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                         Write-Output "Owner save: $artifact"
                     }

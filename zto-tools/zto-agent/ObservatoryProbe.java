@@ -1,4 +1,6 @@
 import java.awt.image.BufferedImage;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.io.File;
 import java.io.DataOutputStream;
 import java.nio.file.Files;
@@ -60,9 +62,10 @@ public final class ObservatoryProbe {
         zed.tekkitoverhaul.survival.CreatureEggs.audit();
         CustodianProbe.verifyCreativeCatalog(config);
         zed.tekkitoverhaul.emc.EnderPearlScarcity.register();
+        verifyDamageFeedback(root);
         Class<?> planClass = Class.forName("zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPlan");
         Method candidate = method(ObservatorySites.class, "candidate", long.class, int.class, int.class);
-        Method survey = method(ObservatorySites.class, "survey", xd.class, planClass);
+        Method survey = method(ObservatorySites.class, "procedural", xd.class, planClass);
         List<long[]> discovered = new ArrayList<>();
         int nominal = 0, eligible = 0, surveyed = 0;
         long started = System.nanoTime();
@@ -74,18 +77,21 @@ public final class ObservatoryProbe {
                 Object plan = candidate.invoke(null, seed, gx, gz);
                 if (plan == null) continue;
                 eligible++;
-                int floor = (Integer) survey.invoke(null, world, plan);
-                if (floor == 0) continue;
+                Object layout = survey.invoke(null, world, plan);
+                if (layout == null) continue;
                 surveyed++;
-                if (discovered.size() < 12) discovered.add(new long[] {seed, gx, gz, floor});
-                System.out.printf("Suitable seed=%d x=%d y=%d z=%d width=%d length=%d%n",
-                        seed, get(plan, "x"), floor, get(plan, "z"), get(plan, "width") * 2 + 1, get(plan, "length") + 6);
+                if (discovered.size() < 14) discovered.add(new long[] {seed, gx, gz});
+                System.out.printf("Suitable seed=%d entrance=%s pieces=%d transitions=%d swim=%d%n", seed,
+                        Arrays.toString(point(layout, "entrance")), ((Object[]) field(layout, "pieces")).length,
+                        get(layout, "transitions"), get(layout, "swimDistance"));
             }
         }
         System.out.printf(Locale.ROOT, "Surveyed %d cells: %d candidates, %d suitable (%.4f per million blocks), %.0f ms%n",
                 nominal, eligible, surveyed, surveyed * 1e6 / (nominal * 512.0 * 512.0),
                 (System.nanoTime() - started) / 1e6);
-        check(discovered.size() >= 2, "representative survey found distinct sites");
+        check(discovered.size() >= 5, "representative survey found five distinct sites");
+        discovered.sort((a, b) -> Boolean.compare(b[0] == -32021 && b[1] == 6 && b[2] == -9,
+                a[0] == -32021 && a[1] == 6 && a[2] == -9));
         if (!custodianOnly) {
             verifySwimming(root);
             verifyDivers(root);
@@ -96,33 +102,42 @@ public final class ObservatoryProbe {
         verifyLegacy(root, 2);
         verifyLegacy(root, 3);
         verifyLegacy(root, 4);
+        verifyLegacy(root, 5);
         long[] ownerLocation = null;
         for (long[] sample : discovered) {
             long seed = sample[0];
-            Object plan = candidate.invoke(null, seed, (int) sample[1], (int) sample[2]);
-            int x = get(plan, "x"), z = get(plan, "z"), y = (int) sample[3];
-            int minX = get(plan, "minX") >> 4, maxX = get(plan, "maxX") >> 4;
-            int minZ = get(plan, "minZ") >> 4, maxZ = get(plan, "maxZ") >> 4;
             String name = "fresh-" + completed + "-" + sample[1] + "-" + sample[2];
             xd world = world(root, name, seed);
-            if (world.z().a(minX, minZ)) continue;
+            Object anchor = candidate.invoke(null, seed, (int) sample[1], (int) sample[2]);
+            Object plan = survey.invoke(null, world, anchor);
+            int x = get(plan, "x"), z = get(plan, "z"), y = point(plan, "entrance")[1];
+            int minX = get(plan, "minX") >> 4, maxX = get(plan, "maxX") >> 4;
+            int minZ = get(plan, "minZ") >> 4, maxZ = get(plan, "maxZ") >> 4;
+            if (world.z().a(x >> 4, z >> 4)) continue;
             long generation = System.nanoTime();
-            world.d(minX, minZ);
-            check(!world.z().a(maxX, maxZ), "first slice did not ask for the opposite corner");
-            load(world, minX, maxX, minZ, maxZ, false);
+            world.d(x >> 4, z >> 4);
+            if ((x >> 4) != maxX || (z >> 4) != maxZ)
+                check(!world.z().a(maxX, maxZ), "first slice did not ask for the opposite corner");
+            load(world, minX, maxX, minZ, maxZ, completed % 2 != 0);
             Site site = ObservatorySites.nearby(world, x, z);
             if (site == null || !site.ready(world)) {
                 System.out.println("Unready native candidate at " + x + ", " + z + ": " + (site == null ? "unadmitted" : site.status()));
                 continue;
             }
-            check(site.revision() >= 4 && site.count() >= 8 && site.count() <= 12, "buried plan and reduced allocation");
+            check(site.revision() == 6 && site.count() >= 8 && site.count() <= 12, "procedural plan and reduced allocation");
             System.out.printf("Native site seed=%d entrance=%d,%d,%d id=%x allocated=%d generation=%.0f ms%n",
                     seed, x, y, z, site.identity(), site.count(), (System.nanoTime() - generation) / 1e6);
-            verifyBurial(world, site, plan, y, previews, completed);
-            verifyLighting(world, minX, maxX, minZ, maxZ, y, site.revision());
+            long signature = proceduralGeometry(world, site, plan, previews, completed);
+            verifyLighting(world, minX, maxX, minZ, maxZ, plan);
             if (completed == 0) {
                 ownerLocation = sample;
-                defendOld(root, seed, minX, minZ, maxX, maxZ, x, z);
+                xd reverse = world(root, "reverse-order", seed);
+                load(reverse, minX, maxX, minZ, maxZ, true);
+                Site reverseSite = ObservatorySites.nearby(reverse, x, z);
+                check(reverseSite != null && reverseSite.ready(reverse), "reverse native order retained every owned slice");
+                check(signature == proceduralGeometry(reverse, reverseSite, plan, null, 0), "reverse native geometry matches");
+                int[] arena = site.arenaCenter();
+                defendOld(root, seed, minX, minZ, maxX, maxZ, x, z, arena[0], arena[2]);
                 verifyActors(world, site, x, y, z);
                 CustodianProbe.verifyEggs(world, site, config);
                 CustodianProbe.exercise(world, site);
@@ -166,26 +181,22 @@ public final class ObservatoryProbe {
             }
             completed++;
         }
-        check(completed >= 3, "at least three complete native Observatory candidates");
+        check(completed >= 5, "at least five complete native Observatory candidates");
         System.out.printf("Native admission: %d of %d surveyed sites exercised to completion%n", completed, surveyed);
         if (ownerSave) {
             long[] sample = ownerLocation;
-            Object plan = candidate.invoke(null, sample[0], (int) sample[1], (int) sample[2]);
             xd owner = world(root, CustodianProbe.OWNER_SAVE, sample[0], 1);
+            Object anchor = candidate.invoke(null, sample[0], (int) sample[1], (int) sample[2]);
+            Object plan = survey.invoke(null, owner, anchor);
             load(owner, get(plan, "minX") >> 4, get(plan, "maxX") >> 4,
                     get(plan, "minZ") >> 4, get(plan, "maxZ") >> 4, false);
             int x = get(plan, "x"), z = get(plan, "z");
             Site site = ObservatorySites.nearby(owner, x, z);
             check(site != null && site.ready(owner), "owner fixture native site");
-            Field frozen = Site.class.getDeclaredField("plan");
-            frozen.setAccessible(true);
-            Object portal = frozen.get(site);
-            Method position = method(portal.getClass(), "position", int.class, int.class, int.class);
-            int sill = get(portal, "sill");
-            int[] entrance = (int[]) position.invoke(portal, 0, sill + 2, -5);
-            int[] openWater = (int[]) position.invoke(portal, 12, 55 - (int) sample[3], -18);
+            int[] entrance = site.entrance();
+            int[] openWater = {x + 22, 55, z - 18};
             CustodianProbe.ownerSave(root, owner, site, config, x, z, entrance, openWater);
-            System.out.printf("Owner entrance seed=%d X=%d Z=%d base Y=%d%n", sample[0], x, z, sample[3]);
+            System.out.printf("Owner entrance seed=%d %s%n", sample[0], Arrays.toString(entrance));
         }
         System.out.println("PASS native Observatory placement, alternatives, stamps, old terrain and finite Enderkin persistence");
     }
@@ -209,9 +220,10 @@ public final class ObservatoryProbe {
             stream.writeInt(x);
             stream.writeInt(z);
             stream.writeInt(y);
-            if (revision == 4) {
+            if (revision >= 4) {
                 stream.writeByte(12);
                 stream.writeByte(1);
+                if (revision == 5) stream.writeByte(1);
             }
             stream.writeLong(0L);
             stream.writeInt(1);
@@ -233,6 +245,75 @@ public final class ObservatoryProbe {
                 : legacy.b(EntityAbyssalEnderkin.class) > 0, "historical site population species");
         CustodianProbe.legacy(legacy, old, player);
         System.out.println("PASS revision-" + revision + " architecture, Custodian and terminal slot compatibility");
+    }
+
+    private static void verifyDamageFeedback(File root) throws Exception {
+        List<String> emitted = new ArrayList<>();
+        xd world = new xd(new aia(root, "damage-feedback", false), "damage-feedback", new fj(32021, 0, true, false, vx.b)) {
+            @Override public void a(nn entity, String sound, float volume, float pitch) {
+                if (sound != null) emitted.add(sound);
+            }
+        };
+        world.q = 2;
+        fill(world, 1024, 76, 1024, 5);
+        yw player = NaturalSpawnProbe.join(world);
+        sd manager = new sd();
+        new zed.tekkitoverhaul.survival.aerial.client.AerialSoundRegistration().onLoadSoundSettings(manager);
+        List<String> roster = new ArrayList<>();
+        for (java.util.Map.Entry<String, Class<? extends nn>> entry : aao.getEntityToClassMapping().entrySet()) {
+            if (entry.getKey().startsWith("ZTO.") && acq.class.isAssignableFrom(entry.getValue()))
+                roster.add(entry.getKey());
+        }
+        java.util.Collections.sort(roster);
+        check(roster.size() == 15, "all 15 native registered living ZTO creatures covered");
+        for (String id : roster) {
+            acq actor = (acq) aao.a(id, world);
+            boolean aquatic = id.contains("Abyssal") || id.contains("Diver");
+            actor.c(1024.5, aquatic ? 75 : 84, 1024.5, 0, 0);
+            check(world.a(actor), "native insertion for " + id);
+            emitted.clear();
+            int hp = actor.bb();
+            int damage = Math.max(1, Math.min(4, hp / 3));
+            check(actor.a(md.a(player), damage) && actor.bb() < hp && get(actor, "bA") > 0, id + " native melee and hurt window");
+            if (id.contains("Abyssal")) verifyHurtTint(id, actor);
+            check(emitted.size() == 1, id + " emitted exactly one native hurt cue");
+            String hurt = emitted.get(0);
+            int wounded = actor.bb();
+            check(!actor.a(md.a(player), damage) && actor.bb() == wounded && emitted.size() == 1, id + " native immunity");
+            actor.Y = 0;
+            check(actor.a(md.a(new nm(world), player), 2) && actor.bb() < wounded && emitted.size() == 2
+                    && hurt.equals(emitted.get(1)), id + " native projectile and hurt cue");
+            actor.Y = 0;
+            check(actor.a(md.a(player), 250) && actor.bb() <= 0 && emitted.size() == 3, id + " native death cue");
+            for (String cue : new String[] {hurt, emitted.get(2)}) {
+                if (!cue.startsWith("zto.")) continue;
+                ub clip = manager.getSoundsPool().a(cue);
+                check(clip != null, "registered " + cue);
+                paulscode.sound.codecs.CodecWav codec = new paulscode.sound.codecs.CodecWav();
+                check(codec.initialize(clip.b), "pinned codec opens " + cue);
+                paulscode.sound.SoundBuffer buffer = codec.readAll();
+                check(buffer != null && buffer.audioFormat.getChannels() == 1
+                        && buffer.audioFormat.getSampleRate() == 22050 && buffer.audioData.length > 4000,
+                        "native positional WAV " + cue);
+                codec.cleanup();
+            }
+            System.out.printf("Damage feedback %s | melee, projectile, immunity, hurt/death events PASS | %s / %s%n",
+                    id, hurt, emitted.get(2));
+            world.b(actor);
+        }
+    }
+
+    private static void verifyHurtTint(String id, acq actor) throws Exception {
+        Class<?> type = Class.forName("zed.tekkitoverhaul.exploration.abyssal.guardian.client.Render"
+                + id.substring("ZTO.".length()));
+        java.lang.reflect.Constructor<?> constructor = type.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object renderer = constructor.newInstance();
+        Method tint = method(type, "a", acq.class, float.class, float.class);
+        int dim = (Integer) tint.invoke(renderer, actor, .08F, .5F);
+        int lit = (Integer) tint.invoke(renderer, actor, .9F, .5F);
+        check(dim >>> 24 > 0 && (dim >>> 16 & 255) > (dim >>> 8 & 255) && lit == 0,
+                id + " low-light native color pass preserves ordinary light behavior");
     }
 
     private static void verifyWaterFace(File root) throws Exception {
@@ -287,17 +368,20 @@ public final class ObservatoryProbe {
         System.out.println("PASS pinned OptiFine water faces on six sides of five submerged shapes, masonry, open water and lava");
     }
 
-    private static void verifyLighting(xd world, int minX, int maxX, int minZ, int maxZ, int floor, int revision) {
+    private static void verifyLighting(xd world, int minX, int maxX, int minZ, int maxZ, Object plan) throws Exception {
+        int baseX = get(plan, "x"), floor = get(plan, "y"), baseZ = get(plan, "z");
+        Method voxel = method(plan.getClass(), "voxel", int.class, int.class, int.class, int.class);
         int lamps = 0, litWater = 0, seams = 0;
         int[][] sides = {{1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1}};
         for (int x = minX * 16; x < (maxX + 1) * 16; x++) for (int z = minZ * 16; z < (maxZ + 1) * 16; z++) {
-            for (int y = floor - 2; y <= floor + (revision >= 5 ? 32 : 11); y++) {
+            for (int y = floor; y <= 52; y++) {
                 if (world.a(x, y, z) != 3038) continue;
                 lamps++;
                 check(world.b(wl.b, x, y, z) == 5, "generated lamp retains native block emission");
                 for (int[] d : sides) {
                     int wx = x + d[0], wy = y + d[1], wz = z + d[2];
-                    if (world.a(wx, wy, wz) != 9) continue;
+                    if (((Integer) voxel.invoke(plan, wx - baseX, wy - floor, wz - baseZ, 0) & 255) != 1) continue;
+                    check(world.a(wx, wy, wz) == 9, "architectural lamp borders native still water");
                     check(world.e(wx, wy, wz) == 0, "lit Observatory water is a native source");
                     check(world.b(wl.b, wx, wy, wz) >= 2, "native lamp reaches adjacent water");
                     litWater++;
@@ -485,7 +569,7 @@ public final class ObservatoryProbe {
         check(navigator.state() == EntityAbyssalGuardian.State.ALERT, "guard notices a player in open water");
         swimmer.c(1031.5, 83, 1029.5, 0, 0);
         boolean reachedOtherSide = false;
-        for (int tick = 0; tick < 160; tick++) {
+        for (int tick = 0; tick < 240; tick++) {
             navigator.J_();
             if (navigator.o > 1029.2) {
                 reachedOtherSide = true;
@@ -500,9 +584,8 @@ public final class ObservatoryProbe {
         System.out.println("PASS solid partition detour and release at a dry refuge");
     }
 
-    private static void defendOld(File root, long seed, int minX, int minZ, int maxX, int maxZ, int x, int z)
+    private static void defendOld(File root, long seed, int minX, int minZ, int maxX, int maxZ, int x, int z, int bx, int bz)
             throws Exception {
-        int bx = (maxX << 4) + 8, bz = (maxZ << 4) + 8;
         zed.tekkitoverhaul.agent.ZTOAgent.registerTrench(null);
         xd writer = world(root, "old", seed);
         writer.g(bx, 48, bz, 54);
@@ -518,11 +601,208 @@ public final class ObservatoryProbe {
                 (java.util.function.BiFunction<Object[], int[], Object>) field.get(null);
         zed.tekkitoverhaul.agent.ZTOAgent.registerTrench(callback);
         xd old = world(root, "old", seed);
-        old.d(minX, minZ);
-        check(!old.z().a(maxX, maxZ), "whole-footprint header test did not load the saved corner");
+        old.d(x >> 4, z >> 4);
+        check(!old.z().a(bx >> 4, bz >> 4), "whole-footprint header test did not load the saved slice");
         load(old, minX, maxX, minZ, maxZ, false);
         check(ObservatorySites.nearby(old, x, z) == null, "one existing corner vetoes whole structure");
         check(old.a(bx, 48, bz) == 54 && ((hb) old.b(bx, 48, bz)).k_(0).a == 3, "old chest and contents preserved");
+    }
+
+    private static long proceduralGeometry(xd world, Site site, Object plan, File previews, int sample) throws Exception {
+        Object[] pieces = (Object[]) field(plan, "pieces");
+        int[][] links = (int[][]) field(plan, "links");
+        int[] apertures = (int[]) field(plan, "openings");
+        int baseX = get(plan, "x"), baseY = get(plan, "y"), baseZ = get(plan, "z");
+        int minX = get(plan, "minX"), minZ = get(plan, "minZ"), maxX = get(plan, "maxX"), maxZ = get(plan, "maxZ");
+        int lo = 52, hi = 0, covered = 0, columns = 0, stairs = 0, rooms = 0, branches = 0, turns = 0, edges = 0;
+        int nativeChanges = 0, wetChanges = 0, authored = 0;
+        java.util.Set<Integer> levels = new java.util.TreeSet<>();
+        long signature = 1;
+        Class<?> type = pieces[0].getClass();
+        Method roof = method(type, "roof", int.class, int.class), floor = method(type, "floor", int.class);
+        Method across = method(type, "across", int.class, int.class), along = method(type, "along", int.class, int.class);
+        Method voxel = method(plan.getClass(), "voxel", int.class, int.class, int.class, int.class);
+        Method material = method(plan.getClass(), "material", int.class);
+        int[] ids = new int[17];
+        ids[1] = 9;
+        for (int i = 2; i < ids.length; i++) ids[i] = (Integer) material.invoke(null, i);
+        for (int i = 0; i < pieces.length; i++) {
+            Object piece = pieces[i];
+            Object kind = field(piece, "kind");
+            String name = kind.toString();
+            int degree = 0;
+            for (Object port : (Object[]) field(piece, "ports")) {
+                if (port == null) continue;
+                int side = get(port, "index");
+                if ((apertures[i] & 1 << side) == 0) continue;
+                int x = get(port, "x"), y = get(port, "y"), z = get(port, "z");
+                for (int h = 1; h <= 3; h++) check(world.a(x, y + h, z) == 9, "native connector has three source-water blocks");
+                if (links[i][side] >= 0) degree++;
+            }
+            if (degree >= 3) branches++;
+            if (name.equals("TURN") || name.equals("ANTECHAMBER") || degree == 2 && links[i][1] < 0) turns++;
+            if ((Boolean) method(kind.getClass(), "chamber").invoke(kind)) rooms++;
+            if (i > 0) levels.add(get(piece, "y"));
+            edges += degree;
+            for (int x = get(piece, "minX"); x <= get(piece, "maxX"); x++) {
+                for (int z = get(piece, "minZ"); z <= get(piece, "maxZ"); z++) {
+                    int u = (Integer) across.invoke(piece, x, z), v = (Integer) along.invoke(piece, x, z);
+                    int ceiling = (Integer) roof.invoke(piece, u, v), ground = (Integer) floor.invoke(piece, v);
+                    int bottom = get(piece, "minY"), top = get(piece, "maxY");
+                    lo = Math.min(lo, bottom);
+                    hi = Math.max(hi, top);
+                    if (i != 0) {
+                        columns++;
+                        if (world.a(x, ceiling + 1, z) != 0 && !wet(world.a(x, ceiling + 1, z))) covered++;
+                    }
+                    for (int y = bottom; y <= top; y++) {
+                        int planned = (Integer) voxel.invoke(plan, x - baseX, y - baseY, z - baseZ, 0), cell = planned & 255;
+                        if (cell == 0) continue;
+                        int actual = world.a(x, y, z), meta = world.e(x, y, z);
+                        authored++;
+                        if (actual != ids[cell] || meta != (planned >>> 8)) {
+                            nativeChanges++;
+                            if (cell == 1) wetChanges++;
+                        }
+                        signature = signature * 31 + actual * 16 + meta;
+                        if ((actual == 3044 || actual == 3045) && y == ground) {
+                            int dir = get(piece, "direction");
+                            boolean prevHigher = v > 0 && (Integer) floor.invoke(piece, v - 1) == y + 1;
+                            boolean nextHigher = v + 1 < get(piece, "length") && (Integer) floor.invoke(piece, v + 1) == y + 1;
+                            check(prevHigher || nextHigher, "native stair belongs to a real riser");
+                            int uphill = prevHigher ? (dir + 2) & 3 : dir;
+                            check(meta == new int[] {2,1,3,0}[uphill], "native stair high half faces uphill");
+                            stairs++;
+                        }
+                    }
+                }
+            }
+        }
+        check(stairs > 0 && covered * 100 >= columns * 90,
+                "native stairs and geological containment: stairs=" + stairs + " roof=" + covered + "/" + columns);
+        check(nativeChanges * 100 <= authored && wetChanges <= 16,
+                "native population preserves the authored volume: " + nativeChanges + "/" + authored + ", water=" + wetChanges);
+        int[] start = site.entrance(), boss = site.arenaCenter();
+        check(swimmable(world, start, boss, null, plan), "actually generated water route is navigable");
+        check(opaqueBetween(world, start, boss), "early view has a physical masonry interruption from "
+                + Arrays.toString(start) + " to " + Arrays.toString(boss));
+        System.out.printf("Layout %d | %d pieces | %d chambers | %d junctions | %d turning pieces | %d loops | floors %s | %d transitions | %d swim blocks | cover %d/%d | %d stairs | arena %s | population changed %d/%d voxels (%d water)%n",
+                sample, pieces.length, rooms, branches, turns, edges / 2 - pieces.length + 1, levels,
+                get(plan, "transitions"), get(plan, "swimDistance"), covered, columns, stairs, Arrays.toString(boss),
+                nativeChanges, authored, wetChanges);
+        if (previews != null) {
+            drawProcedural(world, previews, sample, pieces, links, minX, minZ, maxX, maxZ, lo, hi, start);
+            if (sample == 0) {
+                int dir = get(pieces[0], "direction");
+                int dx = new int[] {0,-1,0,1}[dir], dz = new int[] {1,0,-1,0}[dir];
+                AbyssalSceneSnapshot.write(world::d, new File(previews, "owner-portal.zvox"),
+                        new int[] {start[0] - 5 * dx, start[1] + 4, start[2] - 5 * dz},
+                        new int[] {start[0] + 4 * dx, start[1] + 1, start[2] + 4 * dz});
+                AbyssalSceneSnapshot.write(world::d, new File(previews, "owner-stair.zvox"),
+                        new int[] {start[0] + 2 * dx, start[1] + 2, start[2] + 2 * dz},
+                        new int[] {start[0] + 11 * dx, start[1] - 4, start[2] + 11 * dz});
+            }
+        }
+        return signature;
+    }
+
+    private static final Color[] LEVEL_COLORS = {new Color(59,130,156), new Color(98,157,123),
+            new Color(153,124,176), new Color(172,142,91), new Color(164,100,111)};
+
+    private static boolean opaqueBetween(xd world, int[] from, int[] to) {
+        int steps = 8 * (Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]) + Math.abs(to[2] - from[2]));
+        for (int i = 1; i < steps; i++) {
+            double t = i / (double) steps;
+            int x = (int) Math.floor(from[0] + .5 + (to[0] - from[0]) * t);
+            int y = (int) Math.floor(from[1] + 1.5 + (to[1] - from[1]) * t);
+            int z = (int) Math.floor(from[2] + .5 + (to[2] - from[2]) * t);
+            int block = world.a(x, y, z);
+            if (block == 3036 || block == 3037 || block == 3048 || block == 3049) return true;
+        }
+        return false;
+    }
+
+    private static void drawProcedural(xd world, File previews, int sample, Object[] pieces, int[][] links,
+            int minX, int minZ, int maxX, int maxZ, int lo, int hi, int[] entrance) throws Exception {
+        check(previews.isDirectory() || previews.mkdirs(), "preview directory");
+        int scale = 7, margin = 25, width = (maxX - minX + 1) * scale, height = (maxZ - minZ + 1) * scale;
+        BufferedImage plan = new BufferedImage(width + 2 * margin, height + 3 * margin, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = plan.createGraphics();
+        graphics.setColor(new Color(20, 31, 41));
+        graphics.fillRect(0, 0, plan.getWidth(), plan.getHeight());
+        graphics.setColor(Color.WHITE);
+        graphics.drawString("Observatory " + (sample + 1) + "   Entrance " + Arrays.toString(entrance)
+                + "   North is up", margin, 17);
+        int[] centerX = new int[pieces.length], centerZ = new int[pieces.length];
+        for (int i = 0; i < pieces.length; i++) {
+            Object p = pieces[i];
+            int x = margin + (get(p, "minX") - minX) * scale, z = margin + (get(p, "minZ") - minZ) * scale;
+            int w = (get(p, "maxX") - get(p, "minX") + 1) * scale, d = (get(p, "maxZ") - get(p, "minZ") + 1) * scale;
+            centerX[i] = x + w / 2;
+            centerZ[i] = z + d / 2;
+            graphics.setColor(LEVEL_COLORS[Math.min(LEVEL_COLORS.length - 1, (get(p, "y") - lo) / 3)]);
+            graphics.fillRect(x, z, w, d);
+            graphics.setColor(new Color(231, 239, 228));
+            graphics.drawRect(x, z, w, d);
+        }
+        graphics.setStroke(new java.awt.BasicStroke(2));
+        graphics.setColor(new Color(239, 235, 200));
+        for (int i = 0; i < pieces.length; i++) for (int j : links[i]) if (j > i)
+            graphics.drawLine(centerX[i], centerZ[i], centerX[j], centerZ[j]);
+        for (int i = 0; i < pieces.length; i++) {
+            String name = field(pieces[i], "kind").toString();
+            String label = name.substring(0, Math.min(5, name.length())) + " " + get(pieces[i], "y");
+            int x = centerX[i] - graphics.getFontMetrics().stringWidth(label) / 2, z = centerZ[i];
+            graphics.setColor(new Color(20, 31, 41));
+            graphics.fillRect(x - 3, z - 11, graphics.getFontMetrics().stringWidth(label) + 6, 15);
+            graphics.setColor(Color.WHITE);
+            graphics.drawString(label, x, z);
+        }
+        graphics.drawString("Piece labels show the floor Y at the entry face. Lines show open connectors.", margin, height + 2 * margin);
+        graphics.dispose();
+        ImageIO.write(plan, "png", new File(previews, "procedural-" + (sample + 1) + "-graph.png"));
+
+        int roof = Math.max(hi + 4, entrance[1] + 7);
+        section(world, previews, sample, true, entrance[2], minX, maxX, lo, roof);
+        section(world, previews, sample, false, entrance[0], minZ, maxZ, lo, roof);
+    }
+
+    private static void section(xd world, File previews, int sample, boolean alongX, int fixed,
+                                int min, int max, int lo, int roof) throws Exception {
+        int scale = 7, margin = 25, width = Math.max(410, (max - min + 1) * scale + margin * 2);
+        int height = (roof - lo + 1) * scale + margin * 3;
+        String coordinate = (alongX ? "Z " : "X ") + fixed;
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(new Color(20, 31, 41));
+        g.fillRect(0, 0, width, height);
+        for (int k = min; k <= max; k++) for (int y = lo; y <= roof; y++) {
+            int block = alongX ? world.a(k, y, fixed) : world.a(fixed, y, k);
+            int tint = wet(block) ? 0x377997 : architecture(block) ? 0xb2a491
+                    : block == 0 ? 0x243746 : 0x475650;
+            if (block == 3044 || block == 3045) tint = 0xd2b374;
+            if (block == 3038) tint = 0xe6e4b2;
+            g.setColor(new Color(tint));
+            g.fillRect(margin + (k - min) * scale, margin + (roof - y) * scale, scale, scale);
+        }
+        g.setColor(Color.WHITE);
+        g.drawString("Observatory " + (sample + 1) + "   Native section at " + coordinate, margin, 17);
+        for (int y = lo; y <= roof; y++) if (y % 5 == 0)
+            g.drawString(Integer.toString(y), 5, margin + (roof - y) * scale + 6);
+        g.drawString("Blue water   Tan masonry   Gold stairs   Grey geology   Pale lamps", margin, height - 20);
+        g.dispose();
+        ImageIO.write(image, "png", new File(previews, "procedural-" + (sample + 1) + "-section-"
+                + coordinate.replace(" ", "").toLowerCase(Locale.ROOT) + ".png"));
+    }
+
+    private static Object field(Object object, String name) throws Exception {
+        Field field = typeWithField(object.getClass(), name).getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(object);
+    }
+
+    private static int[] point(Object object, String name) throws Exception {
+        return (int[]) method(object.getClass(), name).invoke(object);
     }
 
     private static void verifyBurial(xd world, Site site, Object plan, int floor, File previews, int index) throws Exception {
@@ -573,8 +853,8 @@ public final class ObservatoryProbe {
         if (profile >= 0) verifyRib(world, portal, position, sill);
         int[] center = site.arenaCenter();
         check(wet(world.a(mouth[0],mouth[1],mouth[2])), "flooded entrance shaft");
-        check(swimmable(world, mouth, center, null), "native entrance to chamber");
-        check(swimmable(world, mouth, center, site.arenaEntry(false)), "native alternative path around blocked inner approach");
+        check(swimmable(world, mouth, center, null, null), "native entrance to chamber");
+        check(swimmable(world, mouth, center, site.arenaEntry(false), null), "native alternative path around blocked inner approach");
         check(previews.isDirectory() || previews.mkdirs(), "preview directory");
         scene(world, position, portal, previews, index, "arrival", 8, sill+5, -17, 0, sill+3, 1);
         scene(world, position, portal, previews, index, "portal", 1, sill+3, -8, 0, sill+3, 4);
@@ -702,9 +982,12 @@ public final class ObservatoryProbe {
         ImageIO.write(enlarged, "png", new File(target, name + ".png"));
     }
 
-    private static boolean swimmable(xd world, int[] start, int[] goal, int[] blocked) {
+    private static boolean swimmable(xd world, int[] start, int[] goal, int[] blocked, Object plan) throws Exception {
         ArrayDeque<int[]> frontier = new ArrayDeque<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
+        Method voxel = plan == null ? null : method(plan.getClass(), "voxel", int.class, int.class, int.class, int.class);
+        int originX = plan == null ? 0 : get(plan, "x"), originY = plan == null ? 0 : get(plan, "y"),
+                originZ = plan == null ? 0 : get(plan, "z");
         frontier.add(start);
         int[][] moves = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
         while (!frontier.isEmpty()) {
@@ -712,8 +995,11 @@ public final class ObservatoryProbe {
             if (Arrays.equals(p, goal)) return true;
             for (int[] d : moves) {
                 int x=p[0]+d[0], y=p[1]+d[1], z=p[2]+d[2];
-                if (Math.abs(x-start[0]) > 66 || Math.abs(z-start[2]) > 66 || y < goal[1]-2 || y > start[1]+1) continue;
+                if (Math.abs(x-start[0]) > 66 || Math.abs(z-start[2]) > 66 || y < 11 || y > 53) continue;
                 if (blocked != null && Math.abs(x-blocked[0]) <= 2 && Math.abs(z-blocked[2]) <= 2) continue;
+                if (voxel != null && (((Integer) voxel.invoke(plan, x - originX, y - originY, z - originZ, 0) & 255) != 1
+                        || ((Integer) voxel.invoke(plan, x - originX, y + 1 - originY, z - originZ, 0) & 255) != 1))
+                    continue;
                 if (!world.z().a(x >> 4,z >> 4) || !wet(world.a(x,y,z)) || !wet(world.a(x,y+1,z))) continue;
                 if (seen.add(x + "/" + y + "/" + z)) frontier.add(new int[] {x,y,z});
             }

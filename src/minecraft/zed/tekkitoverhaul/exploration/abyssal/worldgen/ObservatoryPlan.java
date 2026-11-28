@@ -30,6 +30,23 @@ class ObservatoryPlan {
         this(id, x, z, y, -5, 0);
     }
 
+    ObservatoryPlan(long id, int x, int z, int y, int rotation, int minX, int maxX, int minZ, int maxZ) {
+        this.id = id;
+        this.x = x;
+        this.z = z;
+        this.y = y;
+        this.rotation = rotation;
+        this.minX = minX;
+        this.maxX = maxX;
+        this.minZ = minZ;
+        this.maxZ = maxZ;
+        width = Math.max(x - minX, maxX - x);
+        length = maxZ - minZ + 1;
+        hallStart = hallEnd = atriumEnd = branch = 0;
+        arena = null;
+        stations = null;
+    }
+
     ObservatoryPlan(long id, int x, int z, int y, int approachStart, int rearExtension) {
         this.id = id;
         this.x = x;
@@ -73,6 +90,17 @@ class ObservatoryPlan {
     int revision() { return REVISION; }
     int population() { return 16 + (int) (id & 3); }
     int metadata(int cell, int u, int v) { return 0; }
+
+    int voxel(int u, int h, int v, int seabed) {
+        int cell = cell(u, h, v, seabed);
+        return cell | metadata(cell, u, v) << 8;
+    }
+
+    int stationRoom(int slot) { return -1; }
+
+    int[] entrance() { return position(0, 0, 0); }
+
+    int[] antechamberCorner(boolean far) { return null; }
 
     int[] station(int slot) {
         int[] station = stations[slot];

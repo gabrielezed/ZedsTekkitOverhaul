@@ -55,7 +55,13 @@ final class CustodianCombat {
 
     private boolean valid(EntityPlayer player) {
         if (!vulnerable(player)) return false;
-        AxisAlignedBB territory = boss.arena().bounds.expand(4, 3, 4);
+        CustodianArena arena = boss.arena();
+        if (arena.antechamber != null) {
+            if (!arena.encounterSpace(player)) return false;
+            return target == player && arena.bounds.intersectsWith(player.boundingBox)
+                    || CustodianGeometry.visible(boss.worldObj, center(), CustodianGeometry.center(player));
+        }
+        AxisAlignedBB territory = arena.bounds.expand(4, 3, 4);
         return territory.intersectsWith(player.boundingBox);
     }
 
@@ -117,7 +123,8 @@ final class CustodianCombat {
         }
         if (visible && distance < PRESSURE_RADIUS && cooldown[Attack.PRESSURE.ordinal()] == 0)
             weights[Attack.PRESSURE.ordinal()] = distance < 3.2 ? 7 : 2;
-        if (cooldown[Attack.BLINK.ordinal()] == 0 && (distance > 4.2 || boss.secondPhase())) {
+        if ((visible || arena.antechamber == null) && cooldown[Attack.BLINK.ordinal()] == 0
+                && (distance > 4.2 || boss.secondPhase())) {
             destination = landing();
             if (destination != null) weights[Attack.BLINK.ordinal()] = boss.secondPhase() ? 7 : 3;
         }

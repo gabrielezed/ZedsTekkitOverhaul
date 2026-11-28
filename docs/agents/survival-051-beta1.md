@@ -41,6 +41,8 @@ Open **ZTO Sunken Observatory - Procedural** in Tekkit Dev. The marked disposabl
 
 The native fixture checks the entrance stairs, physical breaks in the early sightline, water continuity and the boss's territory through the actual generated terrain. OptiFine's visual appearance, the diver's navigation experience, visible damage flashes, eye blending and positional audio remain owner acceptance items.
 
+The follow-up owner visit used build `95d96f52`, which predates the revision-six record reader. The two archived aquatic actors were absent after that visit, with their reservations and encounter UUID intact. A separate recovered copy restores their original entity NBT while retaining the played world's terrain, inventory and position. Use the matching revision-six mod and agent pair for that copy. The follow-up also checks the two photographed fluid joins and a natural Fangfish appearance during the first minute of the native Trench dive. [Ecology](../engineering/abyssal-ecology.md) · [Water faces](../engineering/abyssal-architecture.md)
+
 ## Historical second artistic pass
 
 The second artistic pass keeps the product at `0.5.1-beta.1`. It follows the owner's qualified alpha.4 acceptance, which asked for beauty and mystery to draw the diver toward the ruin. Revision four established flooded access and the site survey. In its diver views, the shallow frame reads before the geology, while the descent and encounter chamber offer little change in scale. The separate fossil spurs and the mostly upright creature poses also leave too much of the encounter looking familiar. [Owner direction](../engineering/abyssal-custodian.md)

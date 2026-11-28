@@ -467,6 +467,14 @@ public final class ObservatorySites {
             return x >= plan.minX - 12 && x <= plan.maxX + 12 && z >= plan.minZ - 12 && z <= plan.maxZ + 12;
         }
 
+        public boolean excludesWild(int x, int y, int z) {
+            if (plan.revision() < ObservatoryPlanSix.REVISION) return excludesWild(x, z);
+            if (!plan.coversColumn(x, z)) return false;
+            int u = plan.across(x, z), v = plan.along(x, z);
+            return plan.cell(u, y - plan.y, v, 0) != ObservatoryPlan.UNTOUCHED
+                    || plan.cell(u, y + 1 - plan.y, v, 0) != ObservatoryPlan.UNTOUCHED;
+        }
+
         public String status() {
             return (failed ? "Unavailable" : complete() ? "Slices reserved" : "Admitted")
                     + " | " + Long.bitCount(slices) + "/" + Long.bitCount(plan.allSlices())

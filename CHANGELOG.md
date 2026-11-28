@@ -5,6 +5,8 @@
 - Generate branching revision-six Sunken Observatories with terrain-adapted stairs, distinct flooded rooms and a deep Custodian vault. Retain layouts one through five and their encounter ledgers.
 - Shape kelp canopies around winding clearings, separate luminous colonies with quiet water and build layered escarpments and forked fossil banks across chunk boundaries.
 - Connect aquatic swim strokes, turns, casting, tentacle motion and native hit reactions. Keep the red flash readable in deep water and rebalance the aquatic hurt cues.
+- Increase opportunities to encounter wild Fangfish in the deep Trench and preserve local aquatic encounter limits.
+- Suppress residual submerged water quads at inset column bases and stacked archive grates.
 - Preserve the finite Observatory population and nonrepeatable pearl reward.
 
 ## 0.5.1-alpha.4 — Custodian encounter and Ender Pearl scarcity

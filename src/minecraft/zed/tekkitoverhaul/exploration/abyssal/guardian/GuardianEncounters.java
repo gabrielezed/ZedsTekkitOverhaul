@@ -37,12 +37,12 @@ public final class GuardianEncounters {
                 || world.getWorldTime() % 20 != 0) return;
         int x = SwimRoute.floor(player.posX), z = SwimRoute.floor(player.posZ);
         Site site = ObservatorySites.nearby(world, x, z);
-        if (site != null && site.excludesWild(x, z)) {
-            if (site.ready(world)) {
-                EntityAbyssalCustodian.admit(world, player, site);
-                materialize(world, player, site);
-            }
-        } else if (world.getWorldTime() % 320 == 0) wild(world, player, x, z);
+        if (site != null && site.excludesWild(x, z) && site.ready(world)) {
+            EntityAbyssalCustodian.admit(world, player, site);
+            materialize(world, player, site);
+        }
+        long tick = world.getWorldTime();
+        if (tick % 100 == 0 || tick % 320 == 0) wild(world, player, x, z, site, tick);
     }
 
     private static void materialize(World world, EntityPlayer player, Site site) {
@@ -83,12 +83,16 @@ public final class GuardianEncounters {
                 > 0.65 * Math.sqrt(dx * dx + dy * dy + dz * dz) && AquaticPursuit.visible(actor, player);
     }
 
-    private static void wild(World world, EntityPlayer player, int x, int z) {
+    private static void wild(World world, EntityPlayer player, int x, int z, Site site, long tick) {
+        int y = SwimRoute.floor(player.posY);
+        if (site != null && site.excludesWild(x, y, z)) return;
         if (player.posY > 66 || !ocean(world, x, z) || world.countEntities(net.minecraft.src.IMob.class) >= 70) return;
         boolean trench = AbyssalWorldgen.isTrench(world.getBiomeGenForCoords(x, z).biomeID);
-        Random random = new Random(world.getSeed() ^ (world.getWorldTime() * 0x9E3779B97F4A7C15L)
+        Random random = new Random(world.getSeed() ^ (tick * 0x9E3779B97F4A7C15L)
                 ^ ((long) x << 32) ^ (z & 0xffffffffL));
-        if (random.nextInt(trench ? 7 : 10) != 0) return;
+        boolean deepFish = trench && tick % 100 == 0 && player.isInWater() && y <= 56 && random.nextBoolean();
+        boolean ordinary = tick % 320 == 0 && random.nextInt(trench ? 7 : 10) == 0;
+        if (!deepFish && !ordinary) return;
         int wild = 0, fish = 0;
         for (Object entry : world.getEntitiesWithinAABB(EntityLiving.class, player.boundingBox.expand(48, 48, 48))) {
             EntityLiving actor = (EntityLiving) entry;
@@ -99,25 +103,38 @@ public final class GuardianEncounters {
             } else if (actor instanceof EntityDiverZombie || actor instanceof EntityDiverSkeleton) wild++;
         }
         if (wild >= 4) return;
-        boolean predator = fish < 2 && random.nextInt(trench ? 4 : 10) < (trench ? 3 : 1);
+        if (deepFish && fish < 2 && placeWild(world, player, new EntityAbyssalGuardian(world), x, y, z, random, true)) return;
+        if (!ordinary) return;
+        boolean predator = !trench && fish < 2 && random.nextInt(10) == 0;
         int pack = !predator && wild < 3 && random.nextInt(5) == 0 ? 2 : 1;
         for (int i = 0; i < pack; i++) {
             EntityLiving actor = predator ? new EntityAbyssalGuardian(world)
                     : random.nextInt(3) == 0 ? new EntityDiverSkeleton(world) : new EntityDiverZombie(world);
-            for (int attempt = 0; attempt < 6; attempt++) {
-                int xx = x + random.nextInt(53) - 26, zz = z + random.nextInt(53) - 26;
-                int yy = Math.min(predator ? 42 : 56, SwimRoute.floor(player.posY) - 4 + random.nextInt(13) - 6);
-                if (!predator && yy < 28) continue;
-                double distance = player.getDistanceSq(xx + 0.5, yy, zz + 0.5);
-                if (distance < 16 * 16 || distance > 34 * 34 || !ocean(world, xx, zz)) continue;
-                Site site = ObservatorySites.nearby(world, xx, zz);
-                if (site != null && site.excludesWild(xx, zz)) continue;
-                actor.setPosition(xx + 0.5, yy + 0.08, zz + 0.5);
-                if (!SwimRoute.canInsert(actor)) continue;
-                if (predator) ((EntityAbyssalGuardian) actor).home(new int[] {xx, yy, zz}, null, -1);
-                if (world.spawnEntityInWorld(actor)) break;
-            }
+            placeWild(world, player, actor, x, y, z, random, false);
         }
+    }
+
+    private static boolean placeWild(World world, EntityPlayer player, EntityLiving actor,
+            int x, int y, int z, Random random, boolean trenchFish) {
+        boolean predator = actor instanceof EntityAbyssalGuardian;
+        int radius = trenchFish ? 24 : 26;
+        int near = trenchFish ? 14 : 16;
+        for (int attempt = 0; attempt < (trenchFish ? 12 : 6); attempt++) {
+            int xx = x + random.nextInt(2 * radius + 1) - radius, zz = z + random.nextInt(2 * radius + 1) - radius;
+            if (!ocean(world, xx, zz) || trenchFish && !AbyssalWorldgen.isTrench(world.getBiomeGenForCoords(xx, zz).biomeID))
+                continue;
+            int yy = Math.min(predator ? 42 : 56, y - (trenchFish ? 1 : 4) + random.nextInt(13) - 6);
+            if (yy < (predator ? 12 : 28)) continue;
+            double distance = player.getDistanceSq(xx + 0.5, yy, zz + 0.5);
+            if (distance < near * near || distance > 34 * 34) continue;
+            Site site = ObservatorySites.nearby(world, xx, zz);
+            if (site != null && site.excludesWild(xx, yy, zz)) continue;
+            actor.setPosition(xx + 0.5, yy + 0.08, zz + 0.5);
+            if (!SwimRoute.canInsert(actor) || trenchFish && inView(actor, player)) continue;
+            if (predator) ((EntityAbyssalGuardian) actor).home(new int[] {xx, yy, zz}, null, -1);
+            if (world.spawnEntityInWorld(actor)) return true;
+        }
+        return false;
     }
 
     private static boolean ocean(World world, int x, int z) {

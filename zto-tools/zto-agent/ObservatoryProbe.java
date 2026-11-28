@@ -361,6 +361,26 @@ public final class ObservatoryProbe {
             water.d(1024 + offset[0], 81, 1024 + offset[2], 3036);
         }
         check(!renderer.n(pb.B, 1024, 82, 1024), "no bottom quad over a flooded landing with dry slab-level neighbors");
+
+        water.d(1025, 82, 1024, 3051);
+        water.d(1025, 83, 1024, 3047);
+        water.d(1026, 82, 1024, 3036);
+        water.d(1025, 82, 1023, 3046);
+        water.d(1025, 82, 1025, 3046);
+        check(!renderer.n(pb.B, 1024, 82, 1024), "inset base beneath a flooded column emits no blue side quad");
+        water.d(1025, 83, 1023, 0);
+        water.d(1025, 83, 1025, 0);
+        check(renderer.n(pb.B, 1024, 82, 1024), "an inset base with dry column shoulders retains the water side");
+        water.d(1025, 82, 1024, 9);
+
+        water.d(1024, 81, 1024, 3050);
+        water.d(1024, 83, 1024, 3050);
+        check(!renderer.n(pb.B, 1024, 82, 1024), "the flooded space between shelves emits no horizontal blue quad");
+        for (int side = 2; side < neighbors.length; side++) {
+            int[] offset = neighbors[side];
+            water.d(1024 + offset[0], 83, 1024 + offset[2], 0);
+        }
+        check(AbyssalWaterFaces.allowsFace(water, 1024, 82, 1024, 0), "a dry shelf edge retains the bottom face");
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++)
             water.d(1030 + dx, 82 + dy, 1024 + dz, 11);
         water.d(1031, 82, 1024, 3046);
@@ -507,8 +527,15 @@ public final class ObservatoryProbe {
                 && ObservatorySites.nearby(world, trench.x, trench.z) == null, "wild fixture uses deep saved Trench outside ruins");
         yw visitor = NaturalSpawnProbe.join(world);
         visitor.c(trench.x + 0.5, 42, trench.z + 0.5, 0, 0);
-        for (int i = 1; i <= 180; i++) {
-            world.a(i * 320L);
+        visitor.B();
+        check(visitor.H(), "Fangfish fixture has a submerged Survival visitor");
+        for (int tick = 20; tick <= 1200; tick += 20) {
+            world.a((long) tick);
+            GuardianEncounters.tick(world, visitor);
+        }
+        check(world.b(EntityAbyssalGuardian.class) > 0, "open Trench has Fangfish within one minute of a dive");
+        for (int tick = 1220; tick <= 6400; tick += 20) {
+            world.a((long) tick);
             GuardianEncounters.tick(world, visitor);
         }
         int wild = 0;

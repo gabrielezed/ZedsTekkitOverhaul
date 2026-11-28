@@ -103,6 +103,9 @@ def audio():
             envelope = min(1.0, time / attack) * (1 - position) * exp(-0.65 * position)
             tone = sin(phase) * 0.54 + sin(phase * 2.07) * 0.16 + smooth * (0.9 if name == "lunge" else 0.39)
             pcm.append(round(32767 * tone * gain * envelope * pulse))
+        if name == "hurt":
+            boost = 32767 * 10 ** (-5 / 20) / max(map(abs, pcm))
+            pcm = array("h", (round(sample * boost) for sample in pcm))
         if sys.byteorder != "little":
             pcm.byteswap()
         with wave.open(str(SOUNDS / (name + ".wav")), "wb") as stream:

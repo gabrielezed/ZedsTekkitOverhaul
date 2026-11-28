@@ -106,7 +106,7 @@ def audio():
         duration, frequency, ratio, harmonic, noise, attack = params
         random = Random(5100 + index)
         phase = low = 0.0
-        samples = bytearray()
+        samples = []
         for i in range(round(rate * duration)):
             t = i / (rate * duration)
             phase += 2 * pi * frequency * (1 + (ratio-1)*t) / rate
@@ -114,10 +114,13 @@ def audio():
             envelope = min(1, t / attack) * (1-t) ** 1.16
             pulse = 0.86 + 0.14 * sin(2 * pi * t * (2 if "resonance" in cue else 1))
             tone = 0.54 * sin(phase) + 0.17 * sin(harmonic * phase) + 0.09 * sin(2.03 * phase)
-            samples.extend(struct.pack("<h", round(24500 * envelope * pulse * (tone + 2.6*noise*low))))
+            samples.append(round(24500 * envelope * pulse * (tone + 2.6*noise*low)))
+        if cue == "hurt":
+            gain = 32767 * 10 ** (-2 / 20) / max(map(abs, samples))
+            samples = [round(sample * gain) for sample in samples]
         with wave.open(str(SOUNDS / (cue + ".wav")), "wb") as output:
             output.setparams((1, 2, rate, 0, "NONE", "not compressed"))
-            output.writeframes(samples)
+            output.writeframes(struct.pack("<" + str(len(samples)) + "h", *samples))
 
 
 if __name__ == "__main__":

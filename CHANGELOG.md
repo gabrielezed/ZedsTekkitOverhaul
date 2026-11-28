@@ -2,26 +2,26 @@
 
 ## 0.5.1-beta.1 — The Beauty of the Abyss
 
-- Build revision-five Sunken Observatories around buried approaches with receding thresholds, a flooded cistern with side loggias and a recessed inner vault.
+- Generate branching revision-six Sunken Observatories with terrain-adapted stairs, distinct flooded rooms and a deep Custodian vault. Retain layouts one through five and their encounter ledgers.
 - Shape kelp canopies around winding clearings, separate luminous colonies with quiet water and build layered escarpments and forked fossil banks across chunk boundaries.
-- Redraw aquatic Enderkin gills, fins and Custodian mantle details using the existing Enderkin family textures. Connect swim strokes, turns, casting, tentacle trailing and damage reactions.
-- Preserve prior layout geometry, finite populations, encounter records and nonrepeatable pearl rewards. This version is a trial pending graphical acceptance.
+- Connect aquatic swim strokes, turns, casting, tentacle motion and native hit reactions. Keep the red flash readable in deep water and rebalance the aquatic hurt cues.
+- Preserve the finite Observatory population and nonrepeatable pearl reward.
 
-## 0.5.1-alpha.4 — The Abyssal Custodian
+## 0.5.1-alpha.4 — Custodian encounter and Ender Pearl scarcity
 
 - Add an articulated, transforming aquatic Custodian with two phases and five moves: Elongated Strike, Abyssal Repulsion, Riftstep, Compression and Enderic Resonance.
 - Bind a persistent Custodian to stamped Observatories, including the new buried revision-three plan. On legitimate defeat, the site issues one vanilla Ender Pearl.
 - Remove ordinary native Enderman pearls and protect Ender Pearls and Eyes of Ender from EE2 replication while preserving physical items and the native Eye of Ender recipe.
 - Add a marked owner save, native encounter and economy verification, and previews captured from the actual model. [Encounter](docs/engineering/abyssal-custodian.md) · [Scarcity](docs/engineering/ender-pearl-scarcity.md)
 
-## 0.5.1-alpha.3 — The Sunken Observatory
+## 0.5.1-alpha.3 — Sunken Observatory and aquatic mobs
 
 - Generate rare flooded observatories in newly explored Abyssal Trench terrain. Each ruin includes alternative routes and a reserved chamber for alpha.4.
 - Add Fangfish, Diver Zombies and Diver Skeletons to natural ocean encounters. New Observatory sites use finite Abyssal Enderkin patrols with a one-handed cast. Revision-one sites retain their original populations.
 - Compose new Observatory layouts from flooded room and passage modules at varied elevations. Cull water top faces under solid abyssal masonry and initialize lamp light across slice boundaries.
 - Add a developer Observatory locator and native generation and persistence checks.
 
-## 0.5.1-alpha.2 — The Abyss Below
+## 0.5.1-alpha.2 — Abyssal Trench generation and decoration
 
 - Add seven abyssal building materials, five submerged organisms and six resource items with original textures.
 - Add decorative crafting, support-aware underwater planting, four-segment Kelp and oriented Fan Coral.

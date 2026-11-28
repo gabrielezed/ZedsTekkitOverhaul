@@ -150,6 +150,7 @@ public final class ObservatoryProbe {
                     seed, x, y, z, site.identity(), site.count(), (System.nanoTime() - generation) / 1e6);
             long signature = proceduralGeometry(world, site, plan, previews, completed);
             verifyLighting(world, minX, maxX, minZ, maxZ, plan);
+            if (seed == 32022 && x == 4758 && z == 2830) verifyOwnerFurnishingFaces(world);
             ObservatoryFurnishingProbe.Sample furniture = evidence.inspect(world, plan, previews, completed);
             if (furniture.ownerScore() > ownerScore) {
                 ownerScore = furniture.ownerScore();
@@ -433,6 +434,82 @@ public final class ObservatoryProbe {
         water.d(1031, 82, 1024, 3046);
         check(renderer.n(pb.D, 1030, 82, 1024), "lava retains its native contact quad");
         System.out.println("PASS pinned OptiFine water faces on six sides of five submerged shapes, masonry, open water and lava");
+
+        int[] furnishings = {54, 101, 102, ic2.common.Ic2Items.insulatedCopperCableBlock.c,
+                BuildCraftTransport.genericPipeBlock.bO, BuildCraftEnergy.engineBlock.bO, BuildCraftFactory.tankBlock.bO};
+        for (int block : furnishings) for (int side = 0; side < neighbors.length; side++) {
+            int[] offset = neighbors[side];
+            int x = 1040, y = 82, z = 1040;
+            for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++)
+                renderCell(water, x + dx, y + dy, z + dz, 9);
+            renderCell(water, x + offset[0], y + offset[1], z + offset[2], block);
+            renderCell(water, x + 2 * offset[0], y + 2 * offset[1], z + 2 * offset[2], 3036);
+            check(!renderer.n(pb.B, x, y, z), "no native water quad against submerged furnishing " + block + " side " + side);
+            renderCell(water, x, y, z, 8);
+            check(!renderer.n(pb.A, x, y, z), "flowing water uses the same visibility rule " + block + " side " + side);
+            renderCell(water, x, y, z, 9);
+            check(water.a(x, y, z) == 9 && water.e(x, y, z) == 0, "render path preserves the source block and metadata");
+            renderCell(water, x + 2 * offset[0], y + 2 * offset[1], z + 2 * offset[2], 1);
+            check(renderer.n(pb.B, x, y, z), "ordinary underwater furnishing keeps its native water face " + block);
+            renderCell(water, x + 2 * offset[0], y + 2 * offset[1], z + 2 * offset[2], 3036);
+            for (int edge = 0; edge < neighbors.length; edge++) {
+                if (edge / 2 == side / 2) continue;
+                int[] step = neighbors[edge];
+                renderCell(water, x + offset[0] + step[0], y + offset[1] + step[1], z + offset[2] + step[2], 0);
+            }
+            check(AbyssalWaterFaces.allowsFace(water, x, y, z, side), "dry furnishing edge keeps its water face " + block);
+        }
+        renderCell(water, 1040, 83, 1040, 0);
+        check(renderer.n(pb.B, 1040, 82, 1040), "furnished room retains a genuine water surface");
+        renderCell(water, 1040, 83, 1040, 47);
+        renderCell(water, 1041, 83, 1040, 3036);
+        renderCell(water, 1040, 83, 1041, 9);
+        check(!AbyssalWaterFaces.allowsFace(water, 1040, 82, 1040, 1), "no false top face below a submerged bookshelf");
+        renderCell(water, 1040, 83, 1040, 3050);
+        renderCell(water, 1041, 82, 1040, 101);
+        renderCell(water, 1042, 82, 1040, 3036);
+        renderCell(water, 1040, 82, 1039, 9);
+        renderCell(water, 1041, 82, 1039, 9);
+        renderCell(water, 1040, 83, 1039, 9);
+        check(!AbyssalWaterFaces.allowsFace(water, 1040, 82, 1040, 5), "water beside a submerged grate wraps around the bars");
+        renderCell(water, 1040, 83, 1039, 0);
+        renderCell(water, 1040, 83, 1041, 0);
+        check(AbyssalWaterFaces.allowsFace(water, 1040, 82, 1040, 5), "bars under a dry-edged grate keep their water face");
+        System.out.println("PASS pinned OptiFine water faces on six sides of seven vanilla, IC2 and BuildCraft furnishings");
+    }
+
+    private static void verifyOwnerFurnishingFaces(xd world) {
+        int[][] contacts = {
+                {4769, 18, 2824, 2, 54},
+                {4774, 19, 2824, 2, 101},
+                {4776, 21, 2843, 4, ic2.common.Ic2Items.insulatedCopperCableBlock.c},
+                {4795, 21, 2852, 3, BuildCraftEnergy.engineBlock.bO},
+                {4797, 22, 2851, 3, 101},
+                {4795, 21, 2858, 2, BuildCraftFactory.tankBlock.bO},
+                {4796, 21, 2858, 2, BuildCraftTransport.genericPipeBlock.bO}
+        };
+        int[][] offsets = {{0,-1,0},{0,1,0},{0,0,-1},{0,0,1},{-1,0,0},{1,0,0}};
+        for (int[] contact : contacts) {
+            int x = contact[0], y = contact[1], z = contact[2], outward = contact[3];
+            int[] offset = offsets[outward];
+            check(world.a(x, y, z) == contact[4] && wet(world.a(x + offset[0], y + offset[1], z + offset[2])),
+                    "generated furnishing and water match the screenshot location " + Arrays.toString(contact));
+            for (int side = 0; side < offsets.length; side++) {
+                int wx = x + offsets[side][0], wy = y + offsets[side][1], wz = z + offsets[side][2];
+                if (wet(world.a(wx, wy, wz))) {
+                    check(!AbyssalWaterFaces.allowsFace(world, wx, wy, wz, side ^ 1),
+                            "generated room suppresses furnishing water face " + Arrays.toString(contact) + " side " + side);
+                }
+            }
+        }
+        System.out.println("PASS screenshot coordinates have continuous water at the native archive, cable and BuildCraft contacts");
+    }
+
+    private static void renderCell(xd world, int x, int y, int z, int block) {
+        // This fixture exercises the renderer without creating or ticking machinery.
+        zg[] sections = world.d(x >> 4, z >> 4).i();
+        if (sections[y >> 4] == null) sections[y >> 4] = new zg(y & ~15);
+        sections[y >> 4].a(x & 15, y & 15, z & 15, block);
     }
 
     private static void verifyLighting(xd world, int minX, int maxX, int minZ, int maxZ, Object plan) throws Exception {

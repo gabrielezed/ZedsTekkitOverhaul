@@ -6,7 +6,7 @@ import net.minecraft.src.IBlockAccess;
 import net.minecraft.src.Facing;
 import net.minecraft.src.Material;
 
-/** Masks legacy water quads facing submerged Abyssal masonry. */
+/** Masks legacy water quads at flooded Abyssal masonry and furnishing joins. */
 public final class AbyssalWaterFaces {
     private static final BiPredicate<Object, int[]> OPEN_FACE = new BiPredicate<Object, int[]>() {
         @Override public boolean test(Object access, int[] xyz) {
@@ -32,7 +32,10 @@ public final class AbyssalWaterFaces {
         int nz = z + Facing.offsetsZForSide[side];
         Block neighbor = block(access, nx, ny, nz);
         if (side == 1 && solidMasonry(neighbor)) return false;
-        if (!partial(neighbor)) return true;
+        if (!partial(neighbor)) {
+            return !furnishing(neighbor, side)
+                    || !floodedFurnishingJoin(access, x, y, z, nx, ny, nz, side);
+        }
 
         if (side >= 2) {
             boolean floodedOverNeighbor = wet(access, nx, ny + 1, nz);
@@ -64,6 +67,52 @@ public final class AbyssalWaterFaces {
             if (wetAlongside(access, x, y, z, -1)) return false;
         }
         return !wetAlongside(access, nx, ny, nz, -1);
+    }
+
+    private static boolean furnishing(Block block, int side) {
+        if (block == null) return false;
+        if (block == Block.chest || block == Block.fenceIron || block == Block.thinGlass) return true;
+        if (side == 1 && (block == Block.bookShelf || block == Block.workbench || block == Block.planks
+                || block == Block.cobblestoneMossy)) return true;
+        String type = block.getClass().getName();
+        return type.equals("ic2.common.BlockCable")
+                || side == 1 && type.equals("ic2.common.BlockGenerator")
+                || type.equals("buildcraft.transport.BlockGenericPipe")
+                || type.equals("buildcraft.energy.BlockEngine")
+                || type.equals("buildcraft.factory.BlockTank");
+    }
+
+    private static boolean floodedFurnishingJoin(IBlockAccess access, int x, int y, int z,
+            int nx, int ny, int nz, int side) {
+        boolean covered = true;
+        if (side >= 2) {
+            // Keep the side of a surface source and the contact on a pane with air behind it.
+            Block overhead = block(access, x, y + 1, z);
+            covered = wet(access, x, y + 1, z) || solidMasonry(overhead);
+            if (!covered && !partial(overhead)) return false;
+            if (access.getBlockId(2 * nx - x, ny, 2 * nz - z) == 0) return false;
+        }
+        // The two water cells on a perpendicular edge connect the source to water past the furnishing.
+        boolean connected = false;
+        for (int edge = 0; edge < 6; edge++) {
+            if ((edge >> 1) == (side >> 1)) continue;
+            int dx = Facing.offsetsXForSide[edge], dy = Facing.offsetsYForSide[edge], dz = Facing.offsetsZForSide[edge];
+            if (wet(access, x + dx, y + dy, z + dz) && wet(access, nx + dx, ny + dy, nz + dz)
+                    // A low grate can cover the source while the water continues above its exposed edge.
+                    && (covered || wet(access, x + dx, y + 1, z + dz))) {
+                connected = true;
+                break;
+            }
+        }
+        if (!connected) return false;
+        // Limit the native furnishing exception to pieces touching Abyssal architecture.
+        for (int face = 0; face < 6; face++) {
+            if (face == (side ^ 1)) continue;
+            Block support = block(access, nx + Facing.offsetsXForSide[face], ny + Facing.offsetsYForSide[face],
+                    nz + Facing.offsetsZForSide[face]);
+            if (solidMasonry(support) || partial(support)) return true;
+        }
+        return false;
     }
 
     private static boolean partial(Block block) {

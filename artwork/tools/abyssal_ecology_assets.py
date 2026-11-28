@@ -66,6 +66,9 @@ def sounds():
             signal = 0.57 * sin(phase + sin(2 * pi * t * 26) * 0.8) + 0.23 * sin(2.03 * phase) + noise * 0.4
             signal *= (0.75 + 0.25 * sin(2 * pi * t * tremolo)) * exp(-0.21 * unit)
             pcm.append(round(signal * envelope * volume * 32767))
+        if name == "hurt":
+            gain = 32767 * 10 ** (-3 / 20) / max(map(abs, pcm))
+            pcm = array("h", (round(sample * gain) for sample in pcm))
         if sys.byteorder != "little":
             pcm.byteswap()
         with wave.open(str(target / (name + ".wav")), "wb") as stream:

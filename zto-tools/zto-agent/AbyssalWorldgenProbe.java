@@ -22,7 +22,7 @@ public final class AbyssalWorldgenProbe {
     public static void main(String[] args) {
         try {
             if (args.length > 2) SEED = Long.parseLong(args[2]);
-            run(new File(args[0]), new File(args[1]));
+            run(new File(args[0]), new File(args[1]), args.length > 3 ? new File(args[3]) : null);
             System.exit(0);
         } catch (Throwable failure) {
             failure.printStackTrace();
@@ -30,7 +30,7 @@ public final class AbyssalWorldgenProbe {
         }
     }
 
-    private static void run(File root, File previews) throws Exception {
+    private static void run(File root, File previews, File reference) throws Exception {
         UnderwaterEquipmentProbe.startFixture(root, "setup");
         ZtoConfig config = ZtoConfigLoader.load(new File(root, "config").toPath(), false, Logger.getLogger("trench"));
         AbyssalRegistry.register(config, 100);
@@ -100,12 +100,16 @@ public final class AbyssalWorldgenProbe {
         int ordinaryDx = 0, ordinaryDz = 0, landDx = 0, landDz = 0;
         long normalTime = 0, trenchTime = 0;
         int normalChunks = 0, trenchChunks = 0;
+        String[] sceneNames = {"kelp", "fossils", "anemones", "relief", "quiet"};
+        int[] bestScores = new int[sceneNames.length], bestX = new int[sceneNames.length];
+        int[] bestZ = new int[sceneNames.length];
         for (int dz = -RADIUS; dz <= RADIUS; dz++) for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             long started = System.nanoTime();
             ack chunk = provider.b(cx + dx, cz + dz);
             long elapsed = System.nanoTime() - started;
             signatures.put(key(dx, dz), signature(chunk));
             boolean affected = false, hasOcean = false, hasLand = false;
+            int kelp = 0, fossils = 0, anemones = 0, organisms = 0, columns = 0, low = 62, high = 0;
             Object shore = coast.invoke(null, world.i(), (cx + dx) << 4, (cz + dz) << 4);
             for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 boolean trench = (chunk.m()[z * 16 + x] & 255) == biome;
@@ -137,6 +141,9 @@ public final class AbyssalWorldgenProbe {
                 int feature = 0;
                 if (trench) {
                     affected = true;
+                    columns++;
+                    low = Math.min(low, floor);
+                    high = Math.max(high, floor);
                     changed++;
                     check(chunk.a(x, 0, z) == 7, "bedrock at Y0");
                     check(chunk.a(x, 62, z) == 9 || chunk.a(x, 62, z) == 8, "native ocean surface Y62");
@@ -152,6 +159,10 @@ public final class AbyssalWorldgenProbe {
                         check(id == 0 || pb.m[id] != null, "block ID registered");
                         if (id < 3032 || id > 3043) continue;
                         counts[id - 3032]++;
+                        if (id == 3039) kelp++;
+                        if (id == 3035) fossils++;
+                        if (id == 3043) anemones++;
+                        if (id >= 3039) organisms++;
                         if (id >= 3039 || y == floor) feature = id;
                         int data = chunk.c(x, y, z);
                         if (id >= 3039) {
@@ -177,6 +188,16 @@ public final class AbyssalWorldgenProbe {
                         feature == 0 ? (trench ? 0x263a40 : color) : colors[feature - 3032]);
             }
             if (affected) {
+                if (columns >= 192) {
+                    int[] scores = {kelp, fossils, anemones, high - low,
+                            organisms <= 4 && fossils <= 4 && high - low <= 3 ? 64 - high : 0};
+                    for (int scene = 0; scene < scores.length; scene++) {
+                        if (scores[scene] <= bestScores[scene]) continue;
+                        bestScores[scene] = scores[scene];
+                        bestX[scene] = cx + dx;
+                        bestZ[scene] = cz + dz;
+                    }
+                }
                 trenchChunks++;
                 trenchTime += elapsed;
             } else {
@@ -227,6 +248,27 @@ public final class AbyssalWorldgenProbe {
         ImageIO.write(northSouth, "png", new File(previews, "cross-north-south.png"));
         ImageIO.write(depths, "png", new File(previews, "depth.png"));
         ImageIO.write(habitats, "png", new File(previews, "habitats.png"));
+        for (int scene = 0; scene < sceneNames.length; scene++) {
+            String name = sceneNames[scene];
+            File snapshot = new File(previews, name + ".zvox");
+            if (reference != null) {
+                File fixed = new File(reference, snapshot.getName());
+                if (!fixed.isFile()) continue;
+                int[] view = AbyssalSceneSnapshot.view(fixed);
+                AbyssalSceneSnapshot.write(provider::b, snapshot, Arrays.copyOfRange(view, 0, 3), Arrays.copyOfRange(view, 3, 6));
+            } else if (bestScores[scene] > 0) {
+                int cxScene = bestX[scene], czScene = bestZ[scene];
+                ack chunk = provider.b(cxScene, czScene);
+                int x = (cxScene << 4) + 8, z = (czScene << 4) + 8;
+                int y = surface(chunk, x, z);
+                int[] target = {x, y + (scene == 0 ? 2 : 1), z};
+                int[] camera = approach(provider, target, scene);
+                AbyssalSceneSnapshot.write(provider::b, snapshot, camera, target);
+                terrainProjection(chunk, new File(previews, name + "-projection.png"));
+                System.out.printf("Scene %s seed=%d camera=%s target=%s score=%d%n",
+                        name, SEED, Arrays.toString(camera), Arrays.toString(target), bestScores[scene]);
+            }
+        }
         System.out.printf(Locale.ROOT, "trenchColumns=%d deepColumns=%d ordinaryOceanColumns=%d otherBiomeColumns=%d%n", changed, deep, ordinary, land);
         System.out.printf(Locale.ROOT, "abyssal ocean coverage=%.2f%%%n", 100.0 * changed / (ordinary + changed));
         System.out.println("dry interruptions above seabed " + dryCaveColumns);
@@ -237,10 +279,84 @@ public final class AbyssalWorldgenProbe {
         System.out.println("PASS native provider, reverse order, high IDs, metadata, Anvil and prior chunk preservation");
     }
 
+    private static int surface(ack chunk, int x, int z) {
+        int floor = 62;
+        while (floor > 0 && transparentWater(chunk.a(x & 15, floor, z & 15))) floor--;
+        return floor;
+    }
+
+    private static int[] approach(aly provider, int[] target, int scene) {
+        int[] best = null;
+        int bestScore = Integer.MIN_VALUE;
+        int[][] views = {{4,-14}, {-4,14}, {-14,-5}, {14,5}, {11,-10}, {-11,10}};
+        Map<Long, ack> chunks = new HashMap<>();
+        for (int[] offset : views) {
+            int dx = offset[0], dz = offset[1];
+            if (scene == 2) { dx /= 2; dz /= 2; }
+            int x = target[0] + dx, z = target[2] + dz;
+            int floor = surface(chunks.computeIfAbsent(key(x >> 4, z >> 4), ignored -> provider.b(x >> 4, z >> 4)), x, z);
+            int y = Math.min(60, Math.max(floor + 3, target[1] + (scene == 1 || scene == 3 ? -3 : 1)));
+            int blocked = 0;
+            for (int i = 1; i <= 8; i++) {
+                int px = x - dx * i / 10, pz = z - dz * i / 10, py = y + (target[1] - y) * i / 10;
+                ack chunk = chunks.computeIfAbsent(key(px >> 4, pz >> 4), ignored -> provider.b(px >> 4, pz >> 4));
+                if (!transparentWater(chunk.a(px & 15, py, pz & 15))) blocked++;
+            }
+            int score = -blocked * 12 - Math.abs(y - target[1]) - (floor >= 60 ? 60 : 0);
+            if (scene == 0 || scene == 2) {
+                ack foreground = chunks.get(key(x >> 4, z >> 4));
+                if (foreground.a(x & 15, y, z & 15) >= 3039) score -= 8;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = new int[] {x, y, z};
+            }
+        }
+        return best;
+    }
+
     private static int rawFloor(byte[] terrain, int offset) {
         int floor = 62;
         while (floor > 0 && (terrain[offset + floor] == 8 || terrain[offset + floor] == 9)) floor--;
         return floor;
+    }
+
+    private static void terrainProjection(ack chunk, File output) throws Exception {
+        BufferedImage image = new BufferedImage(360, 380, BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D draw = image.createGraphics();
+        draw.setColor(new java.awt.Color(16, 35, 44));
+        draw.fillRect(0, 0, image.getWidth(), image.getHeight());
+        int[] palette = {0x496779, 0x777160, 0x929388, 0xb59686, 0x776b65, 0x635e56,
+                0x9cd1b0, 0x64764a, 0x748553, 0xa07064, 0xbca982, 0x9ec4c4};
+        for (int depth = 30; depth >= 0; depth--) for (int z = 0; z < 16; z++) {
+            int x = depth - z;
+            if (x < 0 || x >= 16) continue;
+            for (int y = 12; y < 62; y++) {
+                int id = chunk.a(x, y, z);
+                if (id == 0 || id == 8 || id == 9) continue;
+                int px = 180 + (x - z) * 10, py = 391 - depth * 4 - y * 5;
+                int rgb = id >= 3032 && id <= 3043 ? palette[id - 3032] : 0x354952;
+                java.awt.Color color = new java.awt.Color(rgb);
+                if (id >= 3039 && id <= 3043) {
+                    int width = id == 3039 ? 2 : 5;
+                    draw.setColor(color);
+                    draw.drawLine(px - width, py + 3, px + width, py - 3);
+                    draw.drawLine(px, py + 5, px, py - 6);
+                    continue;
+                }
+                draw.setColor(color.darker());
+                draw.fillPolygon(new int[] {px - 10, px, px, px - 10},
+                        new int[] {py, py + 4, py + 9, py + 5}, 4);
+                draw.setColor(color);
+                draw.fillPolygon(new int[] {px, px + 10, px + 10, px},
+                        new int[] {py + 4, py, py + 5, py + 9}, 4);
+                draw.setColor(color.brighter());
+                draw.fillPolygon(new int[] {px - 10, px, px + 10, px},
+                        new int[] {py, py - 4, py, py + 4}, 4);
+            }
+        }
+        draw.dispose();
+        ImageIO.write(image, "png", output);
     }
 
     private static void continuity(File previews, int originX, int originZ, byte[] nativeFloor, byte[] shaped,

@@ -1,12 +1,14 @@
 package zed.tekkitoverhaul.exploration.abyssal.guardian;
 
 import net.minecraft.src.AxisAlignedBB;
+import net.minecraft.src.EntityPlayer;
 import net.minecraft.src.World;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 
 final class CustodianArena {
     final double x, y, z;
     final AxisAlignedBB bounds;
+    final AxisAlignedBB antechamber;
 
     CustodianArena(Site site) {
         int[] center = site.arenaCenter(), a = site.arenaCorner(false), b = site.arenaCorner(true);
@@ -15,6 +17,9 @@ final class CustodianArena {
         z = center[2] + 0.5;
         bounds = bounds(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2]),
                 Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]) + 1, Math.max(a[2], b[2]) + 1);
+        a = site.antechamberCorner(false);
+        b = site.antechamberCorner(true);
+        antechamber = a == null ? null : bounds(a[0], a[1], a[2], b[0] + 1, b[1] + 1, b[2] + 1);
     }
 
     CustodianArena(double x, double y, double z) {
@@ -22,6 +27,12 @@ final class CustodianArena {
         this.y = y;
         this.z = z;
         bounds = bounds(x - 9, y - 4, z - 9, x + 9, y + 7, z + 9);
+        antechamber = null;
+    }
+
+    boolean encounterSpace(EntityPlayer player) {
+        return bounds.intersectsWith(player.boundingBox)
+                || antechamber != null && antechamber.intersectsWith(player.boundingBox);
     }
 
     boolean contains(double x, double y, double z, double height) {

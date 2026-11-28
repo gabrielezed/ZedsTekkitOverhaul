@@ -30,27 +30,48 @@ public final class AbyssalWaterFaces {
         int nx = x + Facing.offsetsXForSide[side];
         int ny = y + Facing.offsetsYForSide[side];
         int nz = z + Facing.offsetsZForSide[side];
-        Block neighbor = Block.blocksList[access.getBlockId(nx, ny, nz)];
+        Block neighbor = block(access, nx, ny, nz);
         if (side == 1 && solidMasonry(neighbor)) return false;
-        if (!(neighbor instanceof AbyssalArchitecture.Partial || neighbor instanceof AbyssalArchitecture.Stairs))
-            return true;
+        if (!partial(neighbor)) return true;
 
         if (side >= 2) {
             boolean floodedOverNeighbor = wet(access, nx, ny + 1, nz);
             boolean alongside = wetAlongside(access, nx, ny, nz, side ^ 1);
-            if (wet(access, x, y + 1, z)) return !(floodedOverNeighbor || alongside);
+            if (wet(access, x, y + 1, z)) {
+                // A full column on an inset base can displace the water above the base.
+                boolean wrapsColumn = neighbor == AbyssalRegistry.MaterialType.PEDESTAL.block()
+                        && solidMasonry(block(access, nx, ny + 1, nz))
+                        && wetAlongside(access, nx, ny + 1, nz, side ^ 1);
+                return !(floodedOverNeighbor || alongside || wrapsColumn);
+            }
             // Keep an exposed shallow pool's side. A ceiling can also enclose the uppermost source.
             return !(alongside && wet(access, x, y - 1, z) && (floodedOverNeighbor
-                    || solidMasonry(Block.blocksList[access.getBlockId(x, y + 1, z)])));
+                    || solidMasonry(block(access, x, y + 1, z))));
         }
         // The volume above a low block is visually continuous only if the nearby cells are flooded.
         if (wet(access, nx, ny + (side == 1 ? 1 : -1), nz)) return false;
         if (side == 0) {
             // Water can cover the width of a slab landing while the slab layer itself is dry.
-            if (!wet(access, x, y + 1, z)) return true;
+            if (!wet(access, x, y + 1, z)) {
+                // A water layer between stacked shelves continues into the adjacent flooded aisle.
+                if (!partial(block(access, x, y + 1, z))) return true;
+                for (int edge = 2; edge < 6; edge++) {
+                    int wx = x + Facing.offsetsXForSide[edge], wz = z + Facing.offsetsZForSide[edge];
+                    if (wet(access, wx, y, wz) && wet(access, wx, y + 1, wz)) return false;
+                }
+                return true;
+            }
             if (wetAlongside(access, x, y, z, -1)) return false;
         }
         return !wetAlongside(access, nx, ny, nz, -1);
+    }
+
+    private static boolean partial(Block block) {
+        return block instanceof AbyssalArchitecture.Partial || block instanceof AbyssalArchitecture.Stairs;
+    }
+
+    private static Block block(IBlockAccess access, int x, int y, int z) {
+        return Block.blocksList[access.getBlockId(x, y, z)];
     }
 
     private static boolean wetAlongside(IBlockAccess access, int x, int y, int z, int exclude) {

@@ -1,8 +1,18 @@
 # Abyssal architecture
 
+Revision six composes an open forecourt, eroded supports and a roofed threshold from the surveyed sill. A masonry landing precedes each straight descent. Long entrance flights have an intermediate landing, and the final flat run meets the turning vestibule. In each oriented flight, only the lower row adjoining a one-block riser carries native stairs. The high half of that row faces uphill. Level rows use full masonry, and each stair run follows a single heading.
+
+The modular catalog includes corridors, turns, T-junctions, crossings, rising or descending flights, columned galleries, observation rooms, archives, cisterns, collapsed rooms, loop links, a turning antechamber and the Custodian vault. Cisterns cut shallow sediment basins around a central swim lane. Archives place grates near the walls, and observation rooms use slab ledges. The arena has a tall vaulted profile, carved rear masonry and perimeter cover. Apertures connect coincident floor heights across both touching faces. Piece shells, source-water clearance and native stair metadata are evaluated together.
+
+The revision-six owner visit exposed blue fluid quads beside a column on an inset pedestal and below the water layer between stacked archive grates. The pinned rendering filter now checks for connected water around the column shoulders or alongside both shelf layers. Dry edges retain their native water faces. Existing blocks and source-water state are unchanged because the correction only affects face visibility.
+
+Revision five gives the Observatory three approaches keyed to the surveyed seabed. The strongest shoulder supports a broken outer wing, followed by two smaller thresholds descending into the ruin. The main cistern has a lowered sediment bed, a crossing and galleries at two elevations. The vault uses paired wall ribs and a deeper apse to frame the encounter while keeping both native approaches open. [Second artistic pass](../agents/survival-051-beta1.md)
+
 Revision three places the Observatory beneath the existing Trench seabed. The survey samples the pinned native terrain provider before claiming chunks. It chooses the highest common floor that fits under at least three blocks of natural cover over the principal rooms. A short entry shaft opens between eroded supports and leads to a stepped gallery, recessed observation hall, side return and tall Custodian chamber. The site leaves the surrounding seabed profile in place. The deepest chamber floor stays above the native lava-bearing cave zone.
 
 The old layout hashes, physical revision-one and revision-two plans, finite slot masks and Custodian records keep their original interpretation. A newly reserved site never writes into a previously loaded or stored footprint. A native slice containing foreign blocks is vetoed rather than carving through them. See [Sunken Observatory](sunken-observatory.md) for the site contract.
+
+Revision four groups the portal, inner screen and vestibule using the surveyed approach datum. Gallery supports reuse bases, shafts and capitals. Slab soffits mark the main hall, and the Custodian chamber uses perimeter supports and a carved panel at its far end. Erosion follows continuous masonry patches with stronger exposure at low elevations. The two swim routes and the original arena volume remain available.
 
 ## Building palette
 

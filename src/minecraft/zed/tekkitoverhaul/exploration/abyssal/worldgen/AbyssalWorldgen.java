@@ -152,7 +152,10 @@ public final class AbyssalWorldgen {
 
     /** Samples exactly the same trench envelope without requesting a chunk from the world. */
     static Plan sample(World world, ChunkProviderGenerate provider, int cx, int cz) {
-        byte[] raw = new byte[32768];
+        return sample(world, provider, cx, cz, new byte[32768]);
+    }
+
+    static Plan sample(World world, ChunkProviderGenerate provider, int cx, int cz, byte[] raw) {
         provider.generateTerrain(cx, cz, raw);
         BiomeGenBase[] biomes = world.getWorldChunkManager().getBiomeGenAt(null, cx << 4, cz << 4, 16, 16, false);
         return shape(world, raw, biomes, cx, cz);

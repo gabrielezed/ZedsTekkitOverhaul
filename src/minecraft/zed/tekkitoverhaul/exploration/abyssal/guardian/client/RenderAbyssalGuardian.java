@@ -6,11 +6,10 @@ import net.minecraft.src.MathHelper;
 import net.minecraft.src.ModelBase;
 import net.minecraft.src.ModelRenderer;
 import net.minecraft.src.Render;
-import net.minecraft.src.RenderLiving;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalGuardian;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalGuardian.State;
 
-public final class RenderAbyssalGuardian extends RenderLiving {
+public final class RenderAbyssalGuardian extends RenderAquaticLiving {
     private RenderAbyssalGuardian() { super(new GuardianModel(), 0.25F); }
 
     public static void register(Map<Class<? extends Entity>, Render> renderers) {

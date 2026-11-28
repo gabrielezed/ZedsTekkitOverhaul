@@ -5,12 +5,11 @@ import net.minecraft.src.Entity;
 import net.minecraft.src.EntityLiving;
 import net.minecraft.src.OpenGlHelper;
 import net.minecraft.src.Render;
-import net.minecraft.src.RenderLiving;
 import org.lwjgl.opengl.GL11;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance.Attack;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
 
-public final class RenderAbyssalCustodian extends RenderLiving {
+public final class RenderAbyssalCustodian extends RenderAquaticLiving {
     private static final String EYES = "/zed/textures/abyssal/custodian_eyes.png";
     private final CustodianModel eyes = new CustodianModel(true);
 
@@ -41,6 +40,7 @@ public final class RenderAbyssalCustodian extends RenderLiving {
         loadTexture(EYES);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glDepthMask(false);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
         GL11.glColor4f(1, 1, 1, glow);
@@ -50,6 +50,7 @@ public final class RenderAbyssalCustodian extends RenderLiving {
     @Override protected int inheritRenderPass(EntityLiving actor, int pass, float partial) { return -1; }
 
     @Override protected void renderEquippedItems(EntityLiving actor, float partial) {
+        GL11.glDepthMask(true);
         GL11.glColor4f(1, 1, 1, 1);
         int light = actor.getBrightnessForRender(partial);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >>> 16);

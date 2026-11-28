@@ -1,9 +1,18 @@
 # ZedsTekkitOverhaul changelog
 
+## 0.5.1-beta.1 — The Beauty of the Abyss
+
+- Generate branching revision-six Sunken Observatories with terrain-adapted stairs, distinct flooded rooms and a deep Custodian vault. Retain layouts one through five and their encounter ledgers.
+- Shape kelp canopies around winding clearings, separate luminous colonies with quiet water and build layered escarpments and forked fossil banks across chunk boundaries.
+- Connect aquatic swim strokes, turns, casting, tentacle motion and native hit reactions. Keep the red flash readable in deep water and rebalance the aquatic hurt cues.
+- Increase opportunities to encounter wild Fangfish in the deep Trench and preserve local aquatic encounter limits.
+- Suppress residual submerged water quads at inset column bases and stacked archive grates.
+- Preserve the finite Observatory population and nonrepeatable pearl reward.
+
 ## 0.5.1-alpha.4 — Custodian encounter and Ender Pearl scarcity
 
-- Add an articulated, transforming aquatic Custodian with four combat moves and two phases.
-- Bind a persistent Custodian to stamped revision-one and revision-two Observatories. On legitimate defeat, the site issues one vanilla Ender Pearl.
+- Add an articulated, transforming aquatic Custodian with two phases and five moves: Elongated Strike, Abyssal Repulsion, Riftstep, Compression and Enderic Resonance.
+- Bind a persistent Custodian to stamped Observatories, including the new buried revision-three plan. On legitimate defeat, the site issues one vanilla Ender Pearl.
 - Remove ordinary native Enderman pearls and protect Ender Pearls and Eyes of Ender from EE2 replication while preserving physical items and the native Eye of Ender recipe.
 - Add a marked owner save, native encounter and economy verification, and previews captured from the actual model. [Encounter](docs/engineering/abyssal-custodian.md) · [Scarcity](docs/engineering/ender-pearl-scarcity.md)
 

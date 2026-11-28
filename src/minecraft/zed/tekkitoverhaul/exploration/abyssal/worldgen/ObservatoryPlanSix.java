@@ -1,0 +1,290 @@
+package zed.tekkitoverhaul.exploration.abyssal.worldgen;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import static zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPiece.*;
+
+/** An immutable admitted graph. Only its intersecting chunk slices may write blocks. */
+final class ObservatoryPlanSix extends ObservatoryPlan {
+    static final int REVISION = 6, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
+    private static final int[][] STEPS = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+    private final ObservatoryPiece[] pieces;
+    private final int[] openings;
+    private final int[][] links;
+    private final int[][] columns;
+    private final long slices;
+    private final int[] patrols;
+    private final int arenaIndex, antechamberIndex;
+    final int transitions, swimDistance;
+
+    ObservatoryPlanSix(long id, int x, int z, List<ObservatoryPiece> layout) {
+        super(id, x, z, FLOOR, layout.get(0).direction, edge(layout, 0), edge(layout, 1), edge(layout, 2), edge(layout, 3));
+        pieces = layout.toArray(new ObservatoryPiece[layout.size()]);
+        openings = new int[pieces.length];
+        links = graph(layout);
+        openings[0] = 1;
+        int arena = -1, antechamber = -1;
+        for (int i = 0; i < pieces.length; i++) {
+            if (pieces[i].kind == Kind.ARENA) arena = i;
+            if (pieces[i].kind == Kind.ANTECHAMBER) antechamber = i;
+            for (int side = 0; side < 4; side++) if (links[i][side] >= 0) openings[i] |= 1 << side;
+        }
+        arenaIndex = arena;
+        antechamberIndex = antechamber;
+        long reserved = 0;
+        int stride = maxX - minX + 1;
+        columns = new int[stride * (maxZ - minZ + 1)][];
+        for (int i = 0; i < pieces.length; i++) {
+            ObservatoryPiece piece = pieces[i];
+            for (int cz = piece.minZ >> 4; cz <= piece.maxZ >> 4; cz++)
+                for (int cx = piece.minX >> 4; cx <= piece.maxX >> 4; cx++) reserved |= 1L << slice(cx, cz);
+            for (int wz = piece.minZ; wz <= piece.maxZ; wz++) for (int wx = piece.minX; wx <= piece.maxX; wx++) {
+                int index = column(wx, wz);
+                int[] old = columns[index], next = old == null ? new int[1] : Arrays.copyOf(old, old.length + 1);
+                next[next.length - 1] = i;
+                columns[index] = next;
+            }
+        }
+        slices = reserved;
+        int[] depths = depths(links);
+        transitions = arena < 0 ? -1 : depths[arena];
+        patrols = patrols(depths);
+        swimDistance = inspect(depths);
+    }
+
+    private static int edge(List<ObservatoryPiece> pieces, int side) {
+        int value = side % 2 == 0 ? Integer.MAX_VALUE : Integer.MIN_VALUE;
+        for (ObservatoryPiece p : pieces) {
+            switch (side) {
+                case 0: value = Math.min(value, p.minX); break;
+                case 1: value = Math.max(value, p.maxX); break;
+                case 2: value = Math.min(value, p.minZ); break;
+                default: value = Math.max(value, p.maxZ);
+            }
+        }
+        return value;
+    }
+
+    static int[][] graph(List<ObservatoryPiece> pieces) {
+        int[][] graph = new int[pieces.size()][4];
+        for (int[] row : graph) Arrays.fill(row, -1);
+        for (int i = 0; i < pieces.size(); i++) for (int j = i + 1; j < pieces.size(); j++) {
+            for (Port a : pieces.get(i).ports) for (Port b : pieces.get(j).ports) {
+                if (a != null && (i != 0 || a.index != 0) && a.joins(b)) {
+                    graph[i][a.index] = j;
+                    graph[j][b.index] = i;
+                }
+            }
+        }
+        return graph;
+    }
+
+    static int[] depths(int[][] graph) {
+        int[] distances = new int[graph.length];
+        Arrays.fill(distances, -1);
+        ArrayDeque<Integer> queue = new ArrayDeque<Integer>();
+        distances[0] = 0;
+        queue.add(0);
+        while (!queue.isEmpty()) {
+            int i = queue.removeFirst();
+            for (int j : graph[i]) if (j >= 0 && distances[j] < 0) {
+                distances[j] = distances[i] + 1;
+                queue.add(j);
+            }
+        }
+        return distances;
+    }
+
+    private int[] patrols(int[] depths) {
+        int[] result = new int[Math.min(10 + (int) (id & 1), pieces.length - 3)];
+        int next = 0;
+        for (int priority = 0; priority < 3 && next < result.length; priority++) {
+            for (int i = 1; i < pieces.length && next < result.length; i++) {
+                Kind kind = pieces[i].kind;
+                if (kind == Kind.ARENA || kind == Kind.FLIGHT || kind == Kind.VESTIBULE || kind == Kind.LINK) continue;
+                int rank = kind.chamber() || kind == Kind.CROSSING || depths[i] == 2 ? 0 : kind == Kind.TEE ? 1 : 2;
+                if (rank == priority) result[next++] = i;
+            }
+        }
+        return Arrays.copyOf(result, next);
+    }
+
+    @Override int revision() { return REVISION; }
+    @Override int population() { return patrols.length; }
+    @Override int stationRoom(int slot) { return patrols[slot]; }
+    @Override int[] station(int slot) { return center(pieces[patrols[slot]], 1); }
+    @Override int across(int wx, int wz) { return wx - x; }
+    @Override int along(int wx, int wz) { return wz - z; }
+    @Override int[] position(int u, int h, int v) { return new int[] {x + u, y + h, z + v}; }
+
+    @Override int[] entrance() { return at(pieces[0], 0, 1, 0); }
+    @Override int[] arenaCenter() { return center(pieces[arenaIndex], 2); }
+    @Override int[] arenaCorner(boolean far) { return corner(pieces[arenaIndex], far); }
+    @Override int[] antechamberCorner(boolean far) { return corner(pieces[antechamberIndex], far); }
+
+    @Override int[] arenaEntry(boolean side) {
+        ObservatoryPiece piece = pieces[arenaIndex];
+        return at(piece, 0, 1, side ? 1 : 0);
+    }
+
+    private static int[] center(ObservatoryPiece p, int rise) {
+        return at(p, 0, rise, p.length / 2);
+    }
+
+    private static int[] at(ObservatoryPiece p, int u, int rise, int v) {
+        return new int[] {p.xAt(u, v), p.floor(v) + rise, p.zAt(u, v)};
+    }
+
+    private static int[] corner(ObservatoryPiece p, boolean far) {
+        return far ? new int[] {p.maxX - 1, p.maxY - 1, p.maxZ - 1} : new int[] {p.minX + 1, p.minY + 1, p.minZ + 1};
+    }
+
+    @Override long allSlices() { return slices; }
+
+    @Override boolean intersects(int cx, int cz) {
+        return super.intersects(cx, cz) && (slices & 1L << slice(cx, cz)) != 0;
+    }
+
+    @Override boolean coversColumn(int wx, int wz) {
+        return wx >= minX && wx <= maxX && wz >= minZ && wz <= maxZ && columns[column(wx, wz)] != null;
+    }
+
+    private int column(int wx, int wz) { return wx - minX + (wz - minZ) * (maxX - minX + 1); }
+
+    @Override int voxel(int u, int h, int v, int seabed) {
+        int wx = x + u, wz = z + v;
+        if (!coversColumn(wx, wz)) return UNTOUCHED;
+        for (int i : columns[column(wx, wz)]) {
+            ObservatoryPiece piece = pieces[i];
+            if (FLOOR + h < piece.minY || FLOOR + h > piece.maxY) continue;
+            int cell = piece.voxel(wx, FLOOR + h, wz, openings[i], id);
+            if (cell != UNTOUCHED) return cell;
+        }
+        return UNTOUCHED;
+    }
+
+    @Override int cell(int u, int h, int v, int seabed) { return voxel(u, h, v, seabed) & 255; }
+    @Override boolean connected(boolean bypass) { return swimDistance >= 0; }
+
+    private int inspect(int[] depths) {
+        if (arenaIndex < 0 || antechamberIndex < 0 || transitions < 8 || population() < 8
+                || links[arenaIndex][0] != antechamberIndex) return -1;
+        for (int depth : depths) if (depth < 0) return -1;
+        int layer = columns.length, stride = maxX - minX + 1;
+        int[] distance = new int[layer * (CEILING - FLOOR)];
+        Arrays.fill(distance, -1);
+        int[] start = entrance();
+        int index = index(start[0], start[1], start[2]);
+        if (!water(start[0], start[1], start[2])) return -1;
+        int[] queue = new int[distance.length];
+        int head = 0, size = 1;
+        queue[0] = index;
+        distance[index] = 0;
+        while (head < size) {
+            int cell = queue[head++];
+            int wx = minX + cell % layer % stride, h = FLOOR + cell / layer, wz = minZ + cell % layer / stride;
+            for (int[] step : STEPS) {
+                int xx = wx + step[0], yy = h + step[1], zz = wz + step[2];
+                if (!water(xx, yy, zz)) continue;
+                int next = index(xx, yy, zz);
+                if (distance[next] >= 0) continue;
+                distance[next] = distance[cell] + 1;
+                queue[size++] = next;
+            }
+        }
+        for (int i = 0; i < pieces.length; i++) {
+            ObservatoryPiece piece = pieces[i];
+            int[] middle = center(piece, 1);
+            if (distance[index(middle[0], middle[1], middle[2])] < 0) return -1;
+            for (Port port : piece.ports) {
+                if (port != null && (openings[i] & 1 << port.index) != 0
+                        && distance[index(port.x, port.y + 1, port.z)] < 0) return -1;
+            }
+        }
+        int[] boss = arenaCenter();
+        for (int i = 0; i < pieces.length; i++) {
+            if (depths[i] > 2) continue;
+            int[] middle = center(pieces[i], 2);
+            if (!screened(middle, boss)) return -1;
+            for (Port port : pieces[i].ports)
+                if (port != null && (openings[i] & 1 << port.index) != 0
+                        && !screened(new int[] {port.x, port.y + 2, port.z}, boss)) return -1;
+        }
+        ObservatoryPiece arena = pieces[arenaIndex];
+        for (int v = 3; v < arena.length - 3; v++) for (int u = -6; u <= 6; u++)
+            for (int h = 1; h <= 7; h++)
+                if (cell(arena.xAt(u, v) - x, arena.y + h - y, arena.zAt(u, v) - z, 0) != WATER) return -1;
+        int swim = distance[index(boss[0], boss[1], boss[2])];
+        return swim >= 60 ? swim : -1;
+    }
+
+    private int index(int wx, int h, int wz) { return column(wx, wz) + (h - FLOOR) * columns.length; }
+
+    private boolean water(int wx, int h, int wz) {
+        return h > FLOOR && h < CEILING - 1 && cell(wx - x, h - FLOOR, wz - z, 0) == WATER
+                && cell(wx - x, h + 1 - FLOOR, wz - z, 0) == WATER;
+    }
+
+    private boolean screened(int[] from, int[] to) {
+        for (int eye = 0; eye <= 2; eye++) {
+            for (int silhouette = 0; silhouette <= 4; silhouette++) {
+                if (!hitsMasonry(from, from[1] + eye, to, to[1] + silhouette)) return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean hitsMasonry(int[] from, int startY, int[] to, int endY) {
+        int steps = 4 * (Math.abs(to[0] - from[0]) + Math.abs(endY - startY) + Math.abs(to[2] - from[2]));
+        for (int i = 1; i < steps; i++) {
+            double t = i / (double) steps;
+            int wx = (int) Math.floor(from[0] + (to[0] - from[0]) * t + .5);
+            int h = (int) Math.floor(startY + (endY - startY) * t + .5);
+            int wz = (int) Math.floor(from[2] + (to[2] - from[2]) * t + .5);
+            int material = cell(wx - x, h - FLOOR, wz - z, 0);
+            if (material == BRICK || material == ERODED || material == FRIEZE || material == CARVED) return true;
+        }
+        return false;
+    }
+
+    void write(DataOutputStream out) throws IOException {
+        out.writeByte(pieces.length);
+        for (ObservatoryPiece p : pieces) {
+            out.writeByte(p.kind.ordinal());
+            out.writeByte(p.x - x);
+            out.writeByte(p.y);
+            out.writeByte(p.z - z);
+            out.writeByte(p.direction);
+            out.writeByte(p.variant);
+        }
+    }
+
+    static ObservatoryPlanSix read(DataInputStream in, long id, int x, int z) throws IOException {
+        int count = in.readUnsignedByte();
+        if (count < 12 || count > MAX_PIECES) throw new IOException("Invalid Observatory piece count");
+        List<ObservatoryPiece> pieces = new ArrayList<ObservatoryPiece>(count);
+        int[] counts = new int[Kind.values().length];
+        for (int i = 0; i < count; i++) {
+            int kind = in.readUnsignedByte(), px = x + in.readByte(), py = in.readUnsignedByte(),
+                    pz = z + in.readByte(), dir = in.readUnsignedByte(), variant = in.readUnsignedByte();
+            if (kind >= counts.length || dir > 3) throw new IOException("Invalid Observatory piece");
+            Kind type = Kind.values()[kind];
+            if (++counts[kind] > type.limit || (i == 0) != (type == Kind.PORTAL)
+                    || (i == 1) != (type == Kind.VESTIBULE)
+                    || (type == Kind.PORTAL ? px != x || pz != z || variant > 20 : variant > (type == Kind.LINK ? 47 : 3)))
+                throw new IOException("Invalid Observatory component parameters");
+            ObservatoryPiece piece = new ObservatoryPiece(type, px, py, pz, dir, variant);
+            if (!ObservatoryLayout.inside(piece, x, z)) throw new IOException("Invalid Observatory volume");
+            for (ObservatoryPiece p : pieces) if (p.intersects(piece)) throw new IOException("Overlapping Observatory pieces");
+            pieces.add(piece);
+        }
+        ObservatoryPlanSix restored = new ObservatoryPlanSix(id, x, z, pieces);
+        if (!restored.connected(false)) throw new IOException("Disconnected Observatory structure");
+        return restored;
+    }
+}

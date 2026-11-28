@@ -27,6 +27,27 @@ class ObservatoryPlan {
     private final int hallStart, hallEnd, atriumEnd, branch;
 
     ObservatoryPlan(long id, int x, int z, int y) {
+        this(id, x, z, y, -5, 0);
+    }
+
+    ObservatoryPlan(long id, int x, int z, int y, int rotation, int minX, int maxX, int minZ, int maxZ) {
+        this.id = id;
+        this.x = x;
+        this.z = z;
+        this.y = y;
+        this.rotation = rotation;
+        this.minX = minX;
+        this.maxX = maxX;
+        this.minZ = minZ;
+        this.maxZ = maxZ;
+        width = Math.max(x - minX, maxX - x);
+        length = maxZ - minZ + 1;
+        hallStart = hallEnd = atriumEnd = branch = 0;
+        arena = null;
+        stations = null;
+    }
+
+    ObservatoryPlan(long id, int x, int z, int y, int approachStart, int rearExtension) {
         this.id = id;
         this.x = x;
         this.z = z;
@@ -59,7 +80,7 @@ class ObservatoryPlan {
             {1, 3, hallEnd - 3}, {1, 3, hallEnd + 2}, {-width + 2, 2, hallEnd + 3},
             {4, 3, atriumEnd - 2}, {6, 3, -3}, {-1, 2, hallStart - 3},
             {-3, 5, hallEnd - 3}};
-        int[] a = position(-width, 0, -5), b = position(width, 0, length);
+        int[] a = position(-width, 0, approachStart), b = position(width, 0, length + rearExtension);
         minX = Math.min(a[0], b[0]);
         maxX = Math.max(a[0], b[0]);
         minZ = Math.min(a[2], b[2]);
@@ -69,6 +90,17 @@ class ObservatoryPlan {
     int revision() { return REVISION; }
     int population() { return 16 + (int) (id & 3); }
     int metadata(int cell, int u, int v) { return 0; }
+
+    int voxel(int u, int h, int v, int seabed) {
+        int cell = cell(u, h, v, seabed);
+        return cell | metadata(cell, u, v) << 8;
+    }
+
+    int stationRoom(int slot) { return -1; }
+
+    int[] entrance() { return position(0, 0, 0); }
+
+    int[] antechamberCorner(boolean far) { return null; }
 
     int[] station(int slot) {
         int[] station = stations[slot];

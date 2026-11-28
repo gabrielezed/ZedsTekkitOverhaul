@@ -1,5 +1,7 @@
 # Abyssal Custodian
 
+In revision six the Custodian's movement and Riftstep remain inside the arena. Natural admission requires a submerged player in the arena or its antechamber, with a clear native ray from a valid spawn point. Combat starts inside the same encounter volume and with a clear ray. An active Custodian can reposition while the diver takes cover inside the arena. The ray and territory checks keep encounters in neighboring galleries independent. Mining and alternative physical entry into the arena still work. Historical and manual encounters use their existing territory.
+
 Survival 0.5.1-alpha.4 places an aquatic Enderman relative in the Sunken Observatory's deep chamber. Players can clear the galleries before entering, use masonry as cover, fight with ordinary or advanced equipment, and retreat for oxygen or supplies. Learning the creature's silhouette and cues creates an exploration advantage. The encounter uses the existing Observatory identity, terrain and finite population, leaving future regional progression independent of this local reward.
 
 ## Owner acceptance and future art direction
@@ -12,6 +14,8 @@ The Observatory entrance is the owner's highest-priority visual redesign. The cu
 
 ## Entity, model and resources
 
+The beta.1 second pass adds a deeper head, flared gills and a ribbed shoulder mantle from the existing Enderkin texture family. The front and rear tentacle pairs carry the same stroke at successive phases. Movement trails the appendages and a turn reaches the tips after the body banks. During a committed strike the native shoulder, direction and extension still determine the rendered arm.
+
 `ZTO.AbyssalCustodian` is a registered legacy living entity with the native hostile marker, no natural spawn table or egg, and a stable 1.55 × 4.45 block body box. It breathes in water and retains native health, armor and damage attribution. It uses the existing loaded-water swim sweeps and bounded route search. Idle movement thrust is 0.09 blocks/tick, cruising 0.13, and phase-two repositioning 0.17 before drag. The controller bounds swimming by the chamber, permits pursuit at the entrances, and returns toward the center on retreat. The original construction remains mutable.
 
 The redesigned body carries four individually phased four-part tentacles. Front and rear roots are separated in depth and width. Tapered upper arms and separate forearms deform around the shoulder and elbow. The narrow neck allows independent head tracking. The body turns at bounded rates while the renderer interpolates across the shortest yaw arc. The strike commits its own direction and shares shoulder coordinates between Java hit geometry and model.
@@ -21,6 +25,8 @@ The body and eye atlases are 128 × 128. Their faces remap original Thief and Sa
 Run `python artwork/tools/custodian_assets.py` then export the textures. After MCP compilation, run `python artwork/tools/custodian_previews.py` for poses, scale and the enderic family sheet under `artwork/previews/custodian`. Set `ZTO_REFINEMENT_BASELINE` to the old local mod JAR to include the previous Enderkin atlas. The preview recorder uses the authored Java model and native UV quads.
 
 Fresh native damage animates a directional head and body recoil, followed by a delayed tentacle curl. The model keeps the committed striking arm aligned with the authoritative attack geometry. The same recoil applies at compressed scale. The headless model capture writes `hurt-reactions.png` beside the combat poses.
+
+Beta.1 adds small mineral-grey accents along the tentacles. Successive joints trail the swimming motion with different phase offsets. Repulsion crosses from contraction to expansion over a short visual envelope, and Riftstep opens into a post-arrival lift. Physical strike alignment, Compression size, damage and attack timing remain gameplay-owned.
 
 ## Combat
 
@@ -40,7 +46,7 @@ Compression preserves the feet anchor, native identity, health, damage eligibili
 
 ## Admission and persistence
 
-All three Observatory layout revisions are eligible once their persisted footprint is complete, loaded, stamped and populated. Admission checks hostile difficulty, the nearby diver and native water clearance. The full-body bounds come from that layout's chamber. Modifications are never repaired. Failed geometry can defer initial admission. This policy uses the existing Anvil provider and site stamp hooks.
+Observatory layout revisions one through five are eligible once their persisted footprint is complete, loaded, stamped and populated. Admission checks hostile difficulty, the nearby diver and native water clearance. The full-body bounds come from that layout's chamber. Modifications are never repaired. Failed geometry can defer initial admission. This policy uses the existing Anvil provider and site stamp hooks.
 
 A versioned file adjacent to the site record binds its site identity to a generated encounter UUID. A synced atomic replacement reserves it before native insertion. Native NBT owns actor position, health and phase. On load, site ownership and UUID must match the record. The lowest native entity ID among nearby copies of the same authorized actor is canonical. Peaceful suspends the fight and preserves the actor. Retreat preserves health and resets the current attack. Terminal defeat consumes the local reward before a normal Ender Pearl item enters the native drop list. [Reward and crash semantics](ender-pearl-scarcity.md)
 
@@ -48,11 +54,11 @@ The entity is written by the ordinary chunk saver. I/O failures fail closed. Los
 
 ## Owner walkthrough
 
-Build and install the matching local-dev pair. `zto-tools/test-zto-agent.ps1 -Focus custodian -CustodianOwnerSave -PackJava java` exports the marked **ZTO Alpha4 Refinement** Creative save. It starts on a platform directly above a verified buried entrance, with test architecture and diving gear.
+Build and install the matching local-dev pair. `zto-tools/test-zto-agent.ps1 -Focus custodian -CustodianOwnerSave -PackJava java` exports the marked **ZTO Sunken Observatory - Procedural** Creative save. It starts on a platform above a native revision-six entrance with diving gear, test architecture and a coordinate sheet. [Owner save coordinates](../agents/survival-051-beta1.md#owner-save)
 
 1. Open Creative inventory and select **Spawn Eggs**. Use the five aquatic eggs against a submerged face or aim into open water. The Custodian needs a clear volume roughly five blocks tall. Spawn an Abyssal Enderkin near the manual Custodian to exercise Resonance.
 2. Switch the disposable world to Survival using the pack's NEI game mode control. Observe strike, pressure, teleport, resonance and Compression. Use cover to evade the strike and pressure. Watch for shorter teleport cooldowns after half health.
-3. Follow the seabed under the platform to the eroded entrance. Evaluate the density of patrols, the staircase, lamp surrounds and the alternate route. The chamber contains a legitimate actor. Retreat and return to confirm health, then defeat it and check the single pearl after saving and reopening.
+3. Follow the seabed under the platform to the eroded entrance. Evaluate the stairs, patrol spacing and how the rooms guide exploration. Find the chamber from the entrance. Retreat and return to confirm health, then defeat the legitimate actor and check the single pearl after saving and reopening.
 4. The existing **Numpad 1 → Biome Ecology → Observatory** developer view remains available with `-Dzto.dev=true`. Ordinary Creative eggs need no developer flag.
 
 The focused native fixture verifies three new plans, both historical revisions, temporary egg insertion, native attack geometry, physical Compression, collision-blocked expansion, scale NBT and reward regressions. The observational graphics, underwater partial-block seams, sound timing and live Creative interaction require owner review.

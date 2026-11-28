@@ -65,11 +65,12 @@ final class SwimRoute {
         }
         Node next = route.peekFirst();
         if (next != null && actor.getDistanceSq(next.x + 0.5, next.y + 0.08, next.z + 0.5) < 0.13) {
-            route.removeFirst();
+            Node corner = route.removeFirst();
+            // A swimmer can be close to a corner while its body still clips the following turn.
+            if (!route.isEmpty() && !reachable(actor, route.peekFirst())) route.addFirst(corner);
             next = route.peekFirst();
         }
-        if (next != null && !swept(actor, actor.posX, actor.posY, actor.posZ,
-                next.x + 0.5 - actor.posX, next.y + 0.08 - actor.posY, next.z + 0.5 - actor.posZ)) {
+        if (next != null && !reachable(actor, next)) {
             route.clear();
             next = null;
         }
@@ -84,6 +85,11 @@ final class SwimRoute {
             return true;
         }
         return feeler(actor, dx / range, dy / range, dz / range, speed);
+    }
+
+    private static boolean reachable(EntityLiving actor, Node node) {
+        return swept(actor, actor.posX, actor.posY, actor.posZ,
+                node.x + 0.5 - actor.posX, node.y + 0.08 - actor.posY, node.z + 0.5 - actor.posZ);
     }
 
     private boolean feeler(EntityLiving actor, double dx, double dy, double dz, double speed) {

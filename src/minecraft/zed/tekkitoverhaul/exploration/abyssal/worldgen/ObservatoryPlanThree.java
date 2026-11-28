@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** A flooded shaft gives access to chambers cut below the existing seabed. */
-final class ObservatoryPlanThree extends ObservatoryPlan {
+class ObservatoryPlanThree extends ObservatoryPlan {
     // The chamber floor is one block below this datum. Native caves can fill through Y10 with lava.
     static final int MIN_BASE = 12, MAX_HEIGHT = 30;
     private final List<Room> rooms = new ArrayList<Room>();
@@ -14,7 +14,11 @@ final class ObservatoryPlanThree extends ObservatoryPlan {
     private final Room chamber;
 
     ObservatoryPlanThree(long id, int x, int z, int y) {
-        super(id, x, z, y);
+        this(id, x, z, y, -5, 0);
+    }
+
+    ObservatoryPlanThree(long id, int x, int z, int y, int approachStart, int rearExtension) {
+        super(id, x, z, y, approachStart, rearExtension);
         wing = (id & 4) == 0 ? -1 : 1;
         hallWidth = 7 + (int) (id & 1);
         chamberFront = length - 18;
@@ -97,6 +101,11 @@ final class ObservatoryPlanThree extends ObservatoryPlan {
             if (side == 2 && h <= 9 && v % 2 == 0) return SLAB;
             return WATER;
         }
+        return interior(u, h, v);
+    }
+
+    final int interior(int u, int h, int v) {
+        int side = Math.abs(u);
         boolean hollow = false, shell = false;
         for (Room room : rooms) if (room.covers(u, v) && h >= room.floor && h <= room.roof) {
             if (room.inside(u, v) && h > room.floor && h < room.roof) hollow = true;
@@ -134,7 +143,7 @@ final class ObservatoryPlanThree extends ObservatoryPlan {
         int span = width * 2 + 1, depth = length + 1;
         boolean[] seen = new boolean[span * depth * 13];
         ArrayDeque<int[]> queue = new ArrayDeque<int[]>();
-        queue.add(new int[] {0, 9, 2});
+        queue.add(routeStart());
         int[][] offsets = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
         while (!queue.isEmpty()) {
             int[] p = queue.removeFirst();
@@ -151,4 +160,6 @@ final class ObservatoryPlanThree extends ObservatoryPlan {
         }
         return false;
     }
+
+    int[] routeStart() { return new int[] {0, 9, 2}; }
 }

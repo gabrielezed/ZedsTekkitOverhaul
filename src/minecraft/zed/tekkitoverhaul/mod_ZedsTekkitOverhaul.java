@@ -1,6 +1,7 @@
 package zed.tekkitoverhaul;
 
 import java.util.Map;
+import java.util.Random;
 import net.minecraft.src.BaseMod;
 import net.minecraft.src.Block;
 import net.minecraft.src.Entity;
@@ -11,6 +12,7 @@ import net.minecraft.src.KeyBinding;
 import net.minecraft.src.ModLoader;
 import net.minecraft.src.Render;
 import net.minecraft.src.RenderBlocks;
+import net.minecraft.src.World;
 import net.minecraft.src.forge.MinecraftForge;
 import net.minecraft.client.Minecraft;
 import zed.tekkitoverhaul.config.ZtoConfig;
@@ -86,6 +88,11 @@ public class mod_ZedsTekkitOverhaul extends BaseMod {
 
     @Override
     public String getPriorities() { return "after:mod_IC2;after:mod_BuildCraftTransport;after:mod_BuildCraftEnergy"; }
+
+    @Override
+    public void generateSurface(World world, Random random, int blockX, int blockZ) {
+        ObservatorySites.populate(world, blockX >> 4, blockZ >> 4);
+    }
 
     @Override
     public void load() {

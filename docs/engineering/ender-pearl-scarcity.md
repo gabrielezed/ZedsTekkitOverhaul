@@ -1,5 +1,7 @@
 # Ender Pearl scarcity
 
+The revision-seven Observatory chest pools use a local allowlist of ordinary materials and modest components. The builder rejects the effective native pearl and eye identities. Vanilla Stronghold treasure retains its own pools. Generated IC2 and BuildCraft salvage follows normal recovery and existing EMC mappings. The site-owned Custodian remains the Observatory's pearl source. [Treasure pools](observatory-furnishing.md)
+
 Survival 0.5.1-alpha.4 makes the first legitimate defeat of an authorized Custodian yield one vanilla Ender Pearl per eligible Observatory. The provisional rule operates independently per site. The world-wide budget, selection of rewarding regions or sites and recovery of lost pearls remain open design decisions.
 
 ## Defeat and duplicates

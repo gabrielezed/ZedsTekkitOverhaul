@@ -1,5 +1,7 @@
 # Current implementation
 
+Survival `0.5.1-beta.2` expands natural Trench ecology and adds furnished revision-seven Observatories. Native treasure and dormant Tekkit machinery persist as ordinary world objects. Local finite patrols use stamped rooms, while the Custodian retains its full-site admission contract. [Implementation and owner walkthrough](survival-051-beta2.md)
+
 Survival `0.5.1-beta.1` adds a branching revision-six Observatory and native low-light aquatic damage feedback. It retains the second pass's fossil strata, escarpments and movement-driven models. [Implementation and owner walkthrough](survival-051-beta1.md)
 
 The alpha.4 owner refinement introduces buried revision-three Observatories, reduced Enderkin patrols, architecture blocks, the Spawn Eggs tab and the redesigned Custodian with native Compression. [Architecture](../engineering/abyssal-architecture.md) · [Owner playtest](../engineering/abyssal-custodian.md)

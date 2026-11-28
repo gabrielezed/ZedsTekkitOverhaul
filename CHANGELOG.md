@@ -1,5 +1,12 @@
 # ZedsTekkitOverhaul changelog
 
+## 0.5.1-beta.2 — Life and Remnants of the Abyss
+
+- Restore natural Diver Zombie and Diver Skeleton encounters throughout the Abyssal Trench with an independent undead schedule and placement based on the local seabed and water column.
+- Furnish newly generated revision-seven Observatories with archives, storage chambers, workshops and dormant industrial remnants. Preserve the procedural expedition and historical site records.
+- Place ordinary chests with finite, room-specific loot and recoverable native IC2 and BuildCraft infrastructure. Keep the Custodian's legitimate pearl and EE2 scarcity rules.
+- Let finite revision-seven patrols materialize in their own fully stamped rooms when distant wings are unloaded. Keep full-site readiness for Custodian admission.
+
 ## 0.5.1-beta.1 — The Beauty of the Abyss
 
 - Generate branching revision-six Sunken Observatories with terrain-adapted stairs, distinct flooded rooms and a deep Custodian vault. Retain layouts one through five and their encounter ledgers.

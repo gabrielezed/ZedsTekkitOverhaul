@@ -42,6 +42,7 @@ public final class ObservatorySites {
     private static final Site UNAVAILABLE = new Site(null, null);
     private static final String STAMP = "ZTOObservatory1";
     private static final Map<Chunk, Long> STAMPS = new WeakHashMap<Chunk, Long>();
+    private static final Map<Chunk, Site> INITIAL_FURNISHINGS = new WeakHashMap<Chunk, Site>();
     private static boolean active;
     private static final BiConsumer<Object, Object> WRITE_STAMP = new BiConsumer<Object, Object>() {
         @Override public void accept(Object tag, Object chunk) {
@@ -128,7 +129,12 @@ public final class ObservatorySites {
                 cache(world).put(key(gx, gz), UNAVAILABLE);
                 return null;
             }
-            Site result = new Site(plan, file);
+            ObservatoryPlanSix furnished = plan.furnished();
+            if (!furnished.connected(false)) {
+                cache(world).put(key(gx, gz), UNAVAILABLE);
+                return null;
+            }
+            Site result = new Site(furnished, file);
             result.save();
             cache(world).put(key(gx, gz), result);
             return result;
@@ -177,18 +183,18 @@ public final class ObservatorySites {
             stream = new DataInputStream(Files.newInputStream(file.toPath()));
             if (stream.readInt() != MAGIC) throw new IOException("Unrecognized site header");
             int revision = stream.readInt();
-            if ((revision < 1 || revision > ObservatoryPlanSix.REVISION) || stream.readLong() != candidate.id
+            if ((revision < 1 || revision > ObservatoryPlanSix.FURNISHED) || stream.readLong() != candidate.id
                     || stream.readInt() != candidate.x || stream.readInt() != candidate.z)
                 throw new IOException("Unrecognized site revision or identity");
             int floor = stream.readInt();
-            if (revision == ObservatoryPlanSix.REVISION ? floor != ObservatoryPlanSix.FLOOR
+            if (revision >= ObservatoryPlanSix.REVISION ? floor != ObservatoryPlanSix.FLOOR
                     : floor < (revision >= 3 ? ObservatoryPlanThree.MIN_BASE : MIN_FLOOR) || floor > MAX_FLOOR)
                 throw new IOException("Invalid floor");
             ObservatoryPlan frozen = revision == 1 ? new ObservatoryPlan(candidate.id, candidate.x, candidate.z, floor)
                     : revision == 2 ? new ObservatoryPlanTwo(candidate.id, candidate.x, candidate.z, floor)
                     : revision == 3 ? new ObservatoryPlanThree(candidate.id, candidate.x, candidate.z, floor)
                     : revision <= 5 ? readEntrance(stream, candidate, floor, revision)
-                    : ObservatoryPlanSix.read(stream, candidate.id, candidate.x, candidate.z);
+                    : ObservatoryPlanSix.read(stream, candidate.id, candidate.x, candidate.z, revision);
             found = new Site(frozen, file);
             found.slices = stream.readLong();
             found.consumed = stream.readInt();
@@ -270,7 +276,7 @@ public final class ObservatorySites {
         long bit = 1L << plan.slice(chunk.xPosition, chunk.zPosition);
         if ((site.slices & bit) != 0 || site.failed) return;
         boolean buried = plan.revision() >= 3;
-        int high = plan.revision() == ObservatoryPlanSix.REVISION ? ObservatoryPlanSix.CEILING - plan.y
+        int high = plan.revision() >= ObservatoryPlanSix.REVISION ? ObservatoryPlanSix.CEILING - plan.y
                 : plan.revision() == 5 ? ObservatoryPlanFive.MAX_HEIGHT : buried ? ObservatoryPlanThree.MAX_HEIGHT : 11;
         int[] writes = new int[16 * 16 * (high + FOUNDATION + 1)];
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -302,8 +308,10 @@ public final class ObservatorySites {
             ExtendedBlockStorage[] storage = chunk.getBlockStorageArray();
             ExtendedBlockStorage section = storage[y >> 4];
             if (section == null) section = storage[y >> 4] = new ExtendedBlockStorage(y & ~15);
-            section.setExtBlockID(x, y & 15, z, cell == ObservatoryPlan.WATER
-                    ? Block.waterStill.blockID : ObservatoryPlan.material(cell));
+            ObservatoryFurnishings.Kind furniture = ObservatoryFurnishings.Kind.from(cell);
+            int block = furniture != null ? furniture.block == null ? Block.waterStill.blockID : furniture.block.blockID
+                    : cell == ObservatoryPlan.WATER ? Block.waterStill.blockID : ObservatoryPlan.material(cell);
+            section.setExtBlockID(x, y & 15, z, block);
             section.setExtBlockMetadata(x, y & 15, z, writes[i] >>> 8);
             section.setExtBlocklightValue(x, y & 15, z, 0);
         }
@@ -315,12 +323,29 @@ public final class ObservatorySites {
         }
         if (plan.revision() >= 2) lightAcrossSeams(chunk, plan, emission);
         STAMPS.put(chunk, plan.id);
+        if (plan.revision() == ObservatoryPlanSix.FURNISHED
+                && !((ObservatoryPlanSix) plan).furnishings.inChunk(chunk.xPosition, chunk.zPosition).isEmpty())
+            INITIAL_FURNISHINGS.put(chunk, site);
+    }
+
+    /** Native FML surface generation, after the owning chunk is attached and vanilla has populated it. */
+    public static void populate(World world, int cx, int cz) {
+        if (!supported(world) || !world.getChunkProvider().chunkExists(cx, cz)) return;
+        Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
+        if (!chunk.isTerrainPopulated) return;
+        Site site = INITIAL_FURNISHINGS.remove(chunk);
+        if (site == null || site.failed || !site.stamped(world, cx, cz)) return;
+        ObservatoryFurnishings furnishings = ((ObservatoryPlanSix) site.plan).furnishings;
+        for (ObservatoryFurnishings.Cell cell : furnishings.inChunk(cx, cz)) {
+            if (ObservatoryNative.place(world, cell)) site.installedFurnishings++;
+            else site.skippedFurnishings++;
+        }
     }
 
     /** Native source water absorbs three light levels, so one submerged neighbor can receive lamp light. */
     private static void lightAcrossSeams(Chunk chunk, ObservatoryPlan plan, int emission) {
         int startX = chunk.xPosition << 4, startZ = chunk.zPosition << 4;
-        int high = plan.revision() == ObservatoryPlanSix.REVISION ? ObservatoryPlanSix.CEILING - plan.y
+        int high = plan.revision() >= ObservatoryPlanSix.REVISION ? ObservatoryPlanSix.CEILING - plan.y
                 : plan.revision() == 5 ? ObservatoryPlanFive.MAX_HEIGHT : 11;
         for (int side = 0; side < 4; side++) for (int i = 0; i < 16; i++) {
             int x = side < 2 ? (side == 0 ? 0 : 15) : i;
@@ -386,7 +411,7 @@ public final class ObservatorySites {
 
     private static String describe(ObservatoryPlan plan, int x, int z, String status) {
         int[] entrance = plan.entrance();
-        return status + " " + plan.x + (plan.revision() == ObservatoryPlanSix.REVISION ? ", " + entrance[1] : "") + ", " + plan.z + " | "
+        return status + " " + plan.x + (plan.revision() >= ObservatoryPlanSix.REVISION ? ", " + entrance[1] : "") + ", " + plan.z + " | "
                 + Math.round(Math.hypot((double) plan.x - x, (double) plan.z - z)) + " m | "
                 + (plan.maxX - plan.minX + 1) + "x" + (plan.maxZ - plan.minZ + 1)
                 + " | " + Long.toHexString(plan.id);
@@ -397,6 +422,7 @@ public final class ObservatorySites {
         private final File file;
         private long slices;
         private int consumed, dead, retired;
+        private int installedFurnishings, skippedFurnishings;
         private boolean failed;
         private CustodianRecord custodian;
 
@@ -428,13 +454,46 @@ public final class ObservatorySites {
             for (int cz = plan.minZ >> 4; cz <= plan.maxZ >> 4; cz++) {
                 for (int cx = plan.minX >> 4; cx <= plan.maxX >> 4; cx++) {
                     if (!plan.intersects(cx, cz)) continue;
-                    if (!world.getChunkProvider().chunkExists(cx, cz)) return false;
-                    Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
-                    Long stamp = STAMPS.get(chunk);
-                    if (stamp == null || stamp.longValue() != plan.id || !chunk.isTerrainPopulated) return false;
+                    if (!stamped(world, cx, cz)) return false;
                 }
             }
             return true;
+        }
+
+        private boolean stamped(World world, int cx, int cz) {
+            if (!world.getChunkProvider().chunkExists(cx, cz)) return false;
+            Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
+            Long stamp = STAMPS.get(chunk);
+            return stamp != null && stamp.longValue() == plan.id && chunk.isTerrainPopulated;
+        }
+
+        public boolean usesLocalPatrols() { return revision() == ObservatoryPlanSix.FURNISHED; }
+
+        public boolean patrolReady(World world, int slot) {
+            if (!complete()) return false;
+            ObservatoryPiece piece = ((ObservatoryPlanSix) plan).patrolRoom(slot);
+            for (int cz = piece.minZ >> 4; cz <= piece.maxZ >> 4; cz++)
+                for (int cx = piece.minX >> 4; cx <= piece.maxX >> 4; cx++)
+                    if (!stamped(world, cx, cz)) return false;
+            return true;
+        }
+
+        public boolean patrolPosition(int slot, int x, int y, int z) {
+            ObservatoryPiece room = ((ObservatoryPlanSix) plan).patrolRoom(slot);
+            return x > room.minX && x < room.maxX && z > room.minZ && z < room.maxZ
+                    && y > room.minY && y + 1 < room.maxY
+                    && plan.cell(x - plan.x, y - plan.y, z - plan.z, 0) == ObservatoryPlan.WATER
+                    && plan.cell(x - plan.x, y + 1 - plan.y, z - plan.z, 0) == ObservatoryPlan.WATER;
+        }
+
+        public String furnishingStatus() {
+            if (!usesLocalPatrols()) return "Historical interior";
+            return ((ObservatoryPlanSix) plan).furnishings.summary()
+                    + " | this session " + installedFurnishings + " placed, " + skippedFurnishings + " skipped";
+        }
+
+        public String furnishedRoom(int x, int y, int z) {
+            return usesLocalPatrols() ? ((ObservatoryPlanSix) plan).pieceAt(x, y, z) : null;
         }
         public boolean consumed(int slot) { return (consumed & (1 << slot)) != 0; }
         public boolean terminal(int slot) { return ((dead | retired) & (1 << slot)) != 0; }

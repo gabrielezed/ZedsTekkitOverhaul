@@ -1,6 +1,7 @@
 """Render bounded block snapshots with the owned 16-pixel textures and fixed distance fog."""
 
 import argparse
+import csv
 import math
 from pathlib import Path
 import struct
@@ -22,12 +23,28 @@ STAIR = ((.5, .5, 0, 1, 1, 1), (0, .5, 0, .5, 1, 1),
          (0, .5, .5, 1, 1, 1), (0, .5, 0, 1, 1, .5))
 
 
-def textures():
+def textures(furnishings=()):
     atlas = Image.open(ROOT / "source/abyssal/materials.png").convert("RGBA")
-    return {
+    palette = {
         (column, row): atlas.crop((column * 16, row * 16, column * 16 + 16, row * 16 + 16)).load()
         for row in range(2) for column in range(16)
     }
+    if furnishings:
+        base = ROOT / "references"
+        atlas_paths = {
+            "vanilla": base / "vanilla/terrain.png",
+            "cable": base / "ic2/ic2/sprites/block_cable.png",
+            "generator": base / "ic2/ic2/sprites/block_generator.png",
+            "buildcraft": base / "buildcraft-core/net/minecraft/src/buildcraft/core/gui/block_textures.png",
+        }
+        for name, path in atlas_paths.items():
+            atlas = Image.open(path).convert("RGBA")
+            for i in range(min(256, atlas.height // 16 * 16)):
+                x, y = i % 16 * 16, i // 16 * 16
+                palette[name, i] = atlas.crop((x, y, x + 16, y + 16)).load()
+        engine = Image.open(base / "buildcraft-core/net/minecraft/src/buildcraft/energy/gui/base_stone.png")
+        palette["engine", 0] = engine.convert("RGBA").crop((0, 0, 16, 16)).load()
+    return palette
 
 
 def tile(block, axis, sign, metadata):
@@ -100,8 +117,60 @@ def box_hit(bounds, origin, ray):
     return enter, normal
 
 
-def render(blocks, camera, target, path, size=(480, 300)):
-    palette = textures()
+FURNISHING_BOUNDS = {
+    "CHEST": ((.06, 0, .06, .94, .875, .94),),
+    "BARS": ((.44, 0, 0, .56, 1, 1), (0, 0, .44, 1, 1, .56)),
+    "GLASS": ((.44, 0, 0, .56, 1, 1), (0, 0, .44, 1, 1, .56)),
+    "TANK": ((.125, 0, .125, .875, 1, .875),),
+    "ENGINE": ((.09, 0, .09, .91, .44, .91), (.29, .44, .29, .71, .76, .71)),
+}
+
+
+def furniture_texture(kind, axis, sign, meta, facing):
+    if kind == "CHEST":
+        front = {2: (2, -1), 3: (2, 1), 4: (0, -1), 5: (0, 1)}.get(meta)
+        return "vanilla", 25 if axis == 1 else 27 if (axis, sign) == front else 26
+    if kind == "BOOKSHELF":
+        return "vanilla", 4 if axis == 1 else 35
+    if kind == "TABLE":
+        return "vanilla", 43 if axis == 1 else 59
+    if kind == "CABLE":
+        return "cable", 0
+    if kind == "GENERATOR":
+        side = (4 if sign < 0 else 5) if axis == 0 else (0 if sign < 0 else 1) if axis == 1 else (2 if sign < 0 else 3)
+        offsets = ((3, 2, 0, 0, 0, 0), (2, 3, 1, 1, 1, 1), (1, 1, 3, 2, 5, 4),
+                   (0, 0, 2, 3, 4, 5), (4, 5, 4, 5, 3, 2), (5, 4, 5, 4, 2, 3))
+        return "generator", offsets[side][facing] * 16
+    if kind in {"ITEM_PIPE", "FLUID_PIPE", "TANK"}:
+        return "buildcraft", {"ITEM_PIPE": 17, "FLUID_PIPE": 114, "TANK": 96}[kind]
+    if kind == "ENGINE":
+        return "engine", 0
+    return "vanilla", {"BARS": 85, "GLASS": 49, "PLANKS": 4, "RUBBLE": 36}[kind]
+
+
+def furniture_bounds(kind, position, furnishings):
+    if kind not in {"CABLE", "ITEM_PIPE", "FLUID_PIPE"}:
+        return FURNISHING_BOUNDS.get(kind)
+    width = .125 if kind == "CABLE" else .25
+    lower, upper = .5 - width, .5 + width
+    boxes = [(lower, lower, lower, upper, upper, upper)]
+    for axis in range(3):
+        for side in (-1, 1):
+            neighbor = list(position)
+            neighbor[axis] += side
+            allowed = {kind, "GENERATOR"} if kind == "CABLE" else {kind, "TANK"} if kind == "FLUID_PIPE" else {kind}
+            if furnishings.get(tuple(neighbor)) in allowed:
+                bounds = list(boxes[0])
+                bounds[axis if side < 0 else axis + 3] = 0 if side < 0 else 1
+                boxes.append(bounds)
+    return boxes
+
+
+def render(blocks, camera, target, path, size=(480, 300), furnishings=None, facings=None):
+    furnishings = furnishings or {}
+    facings = facings or {}
+    palette = textures(furnishings)
+    shapes = {pos: furniture_bounds(kind, pos, furnishings) for pos, kind in furnishings.items()}
     forward = unit(tuple(b - a for a, b in zip(camera, target)))
     right = unit((-forward[2], 0, forward[0]))
     up = (right[1] * forward[2] - right[2] * forward[1],
@@ -148,7 +217,8 @@ def render(blocks, camera, target, path, size=(480, 300)):
                     distance, (r, g, b, alpha) = visible[0]
                     axis = 2
                 else:
-                    boxes = PARTIAL.get(block)
+                    kind = furnishings.get((x, y, z))
+                    boxes = shapes.get((x, y, z)) if kind else PARTIAL.get(block)
                     if block in (3044, 3045):
                         boxes = PARTIAL[3046] + (STAIR[metadata & 3],)
                     if boxes:
@@ -160,7 +230,9 @@ def render(blocks, camera, target, path, size=(480, 300)):
                     coordinates = [pixel(origin[i] + distance * ray[i]) for i in range(3)]
                     s = coordinates[0 if axis != 0 else 2]
                     t = coordinates[2] if axis == 1 else 15 - coordinates[1]
-                    r, g, b, alpha = palette[tile(block, axis, -step[axis], metadata)][s, t]
+                    sprite = furniture_texture(kind, axis, -step[axis], metadata, facings.get((x, y, z), 0)) if kind else tile(
+                        block, axis, -step[axis], metadata)
+                    r, g, b, alpha = palette[sprite][s, t]
                 if not alpha:
                     continue
                 fog = math.exp(-distance * 0.040)
@@ -184,7 +256,16 @@ def snapshot(path):
             blocks[x0 + index % nx, y0 + index // nx % ny, z0 + index // (nx * ny)] = (
                 block, packed >> 16 & 15, packed >> 20 & 15
             )
-    render(blocks, view[:3], view[3:], path.with_suffix(".png"))
+    furnishings = {}
+    facings = {}
+    if path.stem.startswith("room-"):
+        table = path.with_name(f"furnishings-{path.stem.split('-')[1]}.tsv")
+        with table.open(encoding="utf-8", newline="") as source:
+            for row in csv.DictReader(source, delimiter="\t"):
+                position = tuple(int(row[axis]) for axis in "xyz")
+                furnishings[position] = row["kind"]
+                facings[position] = int(row.get("facing", 0))
+    render(blocks, view[:3], view[3:], path.with_suffix(".png"), furnishings=furnishings, facings=facings)
 
 
 def main():

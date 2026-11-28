@@ -7,6 +7,7 @@ import net.minecraft.src.World;
 import org.lwjgl.input.Keyboard;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.AquaticDevelopment;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.AquaticDevelopment.Species;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.WildAquaticEncounters;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalWorldgen;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.TrenchRegion;
@@ -28,6 +29,7 @@ final class GuiBiomeEcology extends GuiScreen {
     private String observatoryDetails, custodianDetails, aquatic;
     private Species species = Species.FANGFISH;
     private boolean fixtureTools;
+    private boolean wildDiagnostics;
 
     GuiBiomeEcology(LocalLunarCalendar local, World world, GuiScreen parent) {
         this.local = local;
@@ -38,10 +40,12 @@ final class GuiBiomeEcology extends GuiScreen {
     @Override
     public void initGui() {
         if (Boolean.getBoolean("zto.dev")) {
-            int buttonWidth = Math.min(105, (width - 24) / 3);
-            controlList.add(new GuiButton(1, width / 2 - buttonWidth * 3 / 2 - 4, height - 25, buttonWidth, 20, "Locate Trench"));
-            controlList.add(new GuiButton(2, width / 2 - buttonWidth / 2, height - 25, buttonWidth, 20, "Observatory"));
-            controlList.add(new GuiButton(0, width / 2 + buttonWidth / 2 + 4, height - 25, buttonWidth, 20, "Debug Hub"));
+            int buttonWidth = Math.min(105, (width - 24) / 4);
+            int left = width / 2 - 2 * buttonWidth - 6;
+            controlList.add(new GuiButton(1, left, height - 25, buttonWidth, 20, "Trench"));
+            controlList.add(new GuiButton(2, left + buttonWidth + 4, height - 25, buttonWidth, 20, "Observatory"));
+            controlList.add(new GuiButton(5, left + 2 * (buttonWidth + 4), height - 25, buttonWidth, 20, "Wild Spawns"));
+            controlList.add(new GuiButton(0, left + 3 * (buttonWidth + 4), height - 25, buttonWidth, 20, "Debug Hub"));
         } else {
             controlList.add(new GuiButton(0, width / 2 - 50, height - 25, 100, 20, "Debug Hub"));
         }
@@ -82,6 +86,11 @@ final class GuiBiomeEcology extends GuiScreen {
         if (button.id == 0) {
             mc.displayGuiScreen(parent);
         } else if (mc.thePlayer != null && mc.theWorld == world && !world.isRemote) {
+            if (button.id == 5) {
+                wildDiagnostics = !wildDiagnostics;
+                return;
+            }
+            wildDiagnostics = false;
             int x = MathHelper.floor_double(mc.thePlayer.posX), z = MathHelper.floor_double(mc.thePlayer.posZ);
             if (button.id == 3) {
                 species = species.next();
@@ -127,6 +136,25 @@ final class GuiBiomeEcology extends GuiScreen {
         drawDefaultBackground();
         drawCenteredString(fontRenderer, "Biome Ecology", width / 2, 8, 0xFFFFFF);
         drawRect(6, 21, width - 6, height - 29, 0xB0121212);
+        if (wildDiagnostics) {
+            int y = 28;
+            for (String row : WildAquaticEncounters.diagnostics(world)) {
+                line(row, y);
+                y += 12;
+            }
+            if (mc.thePlayer != null) {
+                int x = MathHelper.floor_double(mc.thePlayer.posX), z = MathHelper.floor_double(mc.thePlayer.posZ);
+                int depth = MathHelper.floor_double(mc.thePlayer.posY);
+                ObservatorySites.Site site = ObservatorySites.nearby(world, x, z);
+                if (site != null) {
+                    line(site.furnishingStatus(), y + 8);
+                    String room = site.furnishedRoom(x, depth, z);
+                    if (room != null) line(room, y + 20);
+                }
+            }
+            super.drawScreen(mouseX, mouseY, partialTick);
+            return;
+        }
         if (habitat == null) line("Biome unavailable", 28);
         else {
             line(habitat.biomeName + " (" + habitat.biomeId + ") | " + habitat.family.label, 28);

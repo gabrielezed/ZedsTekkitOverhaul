@@ -2,6 +2,12 @@
 
 The Observatory gives the Abyssal Trench a destination for a diving expedition. Follow the weathered columns to the entrance and learn the route through flooded chambers, junctions and changes of level. Oxygen, lights, temporary refuges, mining and advanced Tekkit equipment remain ordinary sandbox tools.
 
+## Revision seven
+
+New reservations apply a deterministic furnishing pass to the revision-six piece graph. The record stores the same frozen piece descriptors under revision seven. Geometry checks use the fully furnished plan. The site allocates ten or eleven finite Enderkin stations across different graph depths, favoring chambers and crossings and spacing them apart. A local patrol may materialize after the full site has reserved its slices and all chunks intersecting its room are loaded, correctly stamped and populated. Candidate offsets stay within that room and pass native water, collision and view checks. The Custodian still requires full-site readiness.
+
+Static furnishings join the owned voxel slice. The same durable reservation authorizes a one-time native population callback for chests, cables, pipes and machines. The callback runs only for the live chunk created by that particular reservation. Older revisions keep their original plan and patrol contract. See [furnishing](observatory-furnishing.md) and [native industrial integration](observatory-industrial-integration.md).
+
 ## Revision six
 
 New sites expand from a surveyed portal and a turning vestibule. The generator evaluates a frontier of open faces with seeded weighted piece selection, repetition limits, shared clearance, three-dimensional collision checks and native terrain sampling. After expansion it can join compatible faces with short straight or turning links. It searches the resulting graph for an approach deep enough to place a turning antechamber and a single terminal arena. The final plan must have a connected flooded route to every piece and a shortest route of at least eight piece transitions and 60 water blocks to the arena. Early stations and doorways are checked for a blocked view to its center. The arena preserves a 13-block-wide central volume with seven clear water layers, with columns and cover around the perimeter.
@@ -10,7 +16,7 @@ The reference was the Minecraft 1.2.5 `MapGenStronghold`, `StructureStrongholdSt
 
 Placement samples the shaped seabed and the pinned native cave and ravine generators without requesting chunks. Per-room cover and lava checks constrain excavation. The completed plan also requires a geological roof immediately over at least 93 percent of the surveyed interior columns. The entrance uses the existing relief as its sill. Native generation and other mods can still intersect a slice. The existing actual-block veto protects foreign material.
 
-The revision-six record stores a bounded list of stable piece types, relative positions, facing and variants. Paired apertures and population stations are derived from those frozen descriptors. The same 64-bit reservation field stores only chunks intersecting a piece, indexed within at most eight by eight chunks. The read path retains each historical rectangle and slice numbering. The candidate cell, site identity, chest-free salvage policy, population state and separate Custodian ledger keep their established contracts. Revision six allocates patrols across selected intersections and chambers. The terrain survey is used during admission and discovery, and an admitted layout can be read independently of the terrain.
+The revision-six record stores a bounded list of stable piece types, relative positions, facing and variants. Paired apertures and population stations derive from those frozen descriptors. The same 64-bit reservation field stores only chunks intersecting a piece, indexed within at most eight by eight chunks. The read path retains each historical rectangle and slice numbering. Revision six allocates patrols across selected intersections and chambers and remains chest-free. The terrain survey is used during admission and discovery, and an admitted layout can be read independently of the terrain.
 
 ## Historical revision five
 

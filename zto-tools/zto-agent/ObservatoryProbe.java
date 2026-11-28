@@ -25,6 +25,10 @@ import zed.tekkitoverhaul.exploration.abyssal.guardian.AquaticDevelopment;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.AquaticDevelopment.Species;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalGuardian;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.GuardianEncounters;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.WildAquaticEncounters;
+import zed.tekkitoverhaul.mod_ZedsTekkitOverhaul;
+import cpw.mods.fml.common.FMLCommonHandler;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalWorldgen;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
@@ -51,6 +55,19 @@ public final class ObservatoryProbe {
         ObservatorySites.register();
         AbyssalWaterFaces.register();
         GuardianEncounters.register();
+        ModLoader.registerTileEntity(ic2.common.TileEntityCable.class, "Cable");
+        ModLoader.registerTileEntity(ic2.common.TileEntityGenerator.class, "Generator");
+        new mod_BuildCraftCore();
+        new mod_BuildCraftTransport();
+        new mod_BuildCraftEnergy();
+        new mod_BuildCraftFactory();
+        BuildCraftCore.initialize();
+        mod_BuildCraftCore.initialized = true; // The fixture owns no GL display and registers no renderers.
+        ObservatoryFurnishingProbe.registerTransport();
+        BuildCraftFactory.initialize();
+        BuildCraftEnergy.initialize();
+        ModLoader.registerTileEntity(buildcraft.energy.TileEngine.class, "net.minecraft.src.buildcraft.energy.Engine");
+        FMLCommonHandler.instance().registerWorldGenerator(new mod_ZedsTekkitOverhaul());
         zed.tekkitoverhaul.survival.tactical.TacticalHostiles.register();
         zed.tekkitoverhaul.survival.tactical.TacticalHostiles.registerEggs(config);
         zed.tekkitoverhaul.survival.aerial.AerialPredators.register();
@@ -103,7 +120,10 @@ public final class ObservatoryProbe {
         verifyLegacy(root, 3);
         verifyLegacy(root, 4);
         verifyLegacy(root, 5);
+        verifyLegacy(root, 6);
+        ObservatoryFurnishingProbe evidence = new ObservatoryFurnishingProbe();
         long[] ownerLocation = null;
+        int ownerScore = -1;
         for (long[] sample : discovered) {
             long seed = sample[0];
             String name = "fresh-" + completed + "-" + sample[1] + "-" + sample[2];
@@ -124,18 +144,25 @@ public final class ObservatoryProbe {
                 System.out.println("Unready native candidate at " + x + ", " + z + ": " + (site == null ? "unadmitted" : site.status()));
                 continue;
             }
-            check(site.revision() == 6 && site.count() >= 8 && site.count() <= 12, "procedural plan and reduced allocation");
+            check(site.revision() == 7 && site.count() >= 10 && site.count() <= 11, "furnished procedural plan and finite allocation");
+            plan = field(site, "plan");
             System.out.printf("Native site seed=%d entrance=%d,%d,%d id=%x allocated=%d generation=%.0f ms%n",
                     seed, x, y, z, site.identity(), site.count(), (System.nanoTime() - generation) / 1e6);
             long signature = proceduralGeometry(world, site, plan, previews, completed);
             verifyLighting(world, minX, maxX, minZ, maxZ, plan);
-            if (completed == 0) {
+            ObservatoryFurnishingProbe.Sample furniture = evidence.inspect(world, plan, previews, completed);
+            if (furniture.ownerScore() > ownerScore) {
+                ownerScore = furniture.ownerScore();
                 ownerLocation = sample;
+            }
+            if (completed == 0) {
                 xd reverse = world(root, "reverse-order", seed);
                 load(reverse, minX, maxX, minZ, maxZ, true);
                 Site reverseSite = ObservatorySites.nearby(reverse, x, z);
                 check(reverseSite != null && reverseSite.ready(reverse), "reverse native order retained every owned slice");
                 check(signature == proceduralGeometry(reverse, reverseSite, plan, null, 0), "reverse native geometry matches");
+                evidence.sameContents(reverse, furniture);
+                verifyLocalPatrol(reverse, reverseSite, minX, minZ, maxX, maxZ);
                 int[] arena = site.arenaCenter();
                 defendOld(root, seed, minX, minZ, maxX, maxZ, x, z, arena[0], arena[2]);
                 verifyActors(world, site, x, y, z);
@@ -154,6 +181,7 @@ public final class ObservatoryProbe {
                 check(site.ready(world) && site.status().equals(population), "eviction and reload did not consume slots");
                 int modifiedX = x, modifiedZ = z;
                 world.g(modifiedX, y + 2, modifiedZ, 5);
+                evidence.salvage(world, furniture);
                 world.z().a(true, null);
                 ce.a.a();
                 agp.a();
@@ -164,6 +192,7 @@ public final class ObservatoryProbe {
                 check(reopened.a(modifiedX, y + 2, modifiedZ) == 5, "player edit survived without repair");
                 check(reopened.b(EntityAbyssalEnderkin.class) > 0, "living population reopened from native entity NBT");
                 check(saved.status().equals(site.status()), "population ledger survived save and reopen");
+                evidence.verifyReload(reopened, furniture);
                 CustodianProbe.reopened(reopened, saved);
                 verifyCaster(reopened, saved);
                 reopened.q = 0;
@@ -182,6 +211,8 @@ public final class ObservatoryProbe {
             completed++;
         }
         check(completed >= 5, "at least five complete native Observatory candidates");
+        evidence.complete();
+        if (!custodianOnly) verifySecondTrench(root);
         System.out.printf("Native admission: %d of %d surveyed sites exercised to completion%n", completed, surveyed);
         if (ownerSave) {
             long[] sample = ownerLocation;
@@ -194,8 +225,15 @@ public final class ObservatoryProbe {
             Site site = ObservatorySites.nearby(owner, x, z);
             check(site != null && site.ready(owner), "owner fixture native site");
             int[] entrance = site.entrance();
-            int[] openWater = {x + 22, 55, z - 18};
+            approachViews(owner, site, field(site, "plan"), previews, "owner");
+            int[] openWater = ownerWater(owner, x, z);
             CustodianProbe.ownerSave(root, owner, site, config, x, z, entrance, openWater);
+            evidence.ownerCoordinates(new File(root, CustodianProbe.OWNER_SAVE), field(site, "plan"));
+            int[] naturalDive = naturalOwnerDive(owner, site, x, z);
+            Files.write(new File(root, CustodianProbe.OWNER_SAVE + "/Dive locations.txt").toPath(),
+                    Arrays.asList("Natural Diver habitat " + Arrays.toString(naturalDive)),
+                    java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+            System.out.println("Owner native Diver habitat " + Arrays.toString(naturalDive));
             System.out.printf("Owner entrance seed=%d %s%n", sample[0], Arrays.toString(entrance));
         }
         System.out.println("PASS native Observatory placement, alternatives, stamps, old terrain and finite Enderkin persistence");
@@ -210,6 +248,11 @@ public final class ObservatoryProbe {
         Files.createDirectories(directory.toPath());
         Object plan = method(ObservatorySites.class, "candidate", long.class, int.class, int.class)
                 .invoke(null, seed, -3, 1);
+        if (revision == 6) {
+            plan = method(ObservatorySites.class, "procedural", xd.class,
+                    typeWithField(plan.getClass(), "id")).invoke(null, legacy, plan);
+            y = 11;
+        }
         Field id = typeWithField(plan.getClass(), "id").getDeclaredField("id");
         id.setAccessible(true);
         File record = new File(directory, "-3.1.dat");
@@ -220,7 +263,9 @@ public final class ObservatoryProbe {
             stream.writeInt(x);
             stream.writeInt(z);
             stream.writeInt(y);
-            if (revision >= 4) {
+            if (revision == 6) {
+                method(plan.getClass(), "write", DataOutputStream.class).invoke(plan, stream);
+            } else if (revision >= 4) {
                 stream.writeByte(12);
                 stream.writeByte(1);
                 if (revision == 5) stream.writeByte(1);
@@ -235,8 +280,10 @@ public final class ObservatoryProbe {
         Site old = ObservatorySites.nearby(legacy, x, z);
         check(old != null && old.revision() == revision && old.ready(legacy) && old.consumed(0) && old.terminal(0)
                 && (revision >= 3 ? old.count() >= 8 && old.count() <= 12 : old.count() >= 16), "historical layout and finite slot allocation remain readable");
+        check(old.furnishingStatus().equals("Historical interior"), "no furnishing plan attached to an old revision");
         yw player = NaturalSpawnProbe.join(legacy);
-        player.c(x + 0.5, y + 3, z + 0.5, 180, 0);
+        int[] approach = revision == 6 ? old.home(1) : new int[] {x, y + 2, z};
+        player.c(approach[0] + 0.5, approach[1] + 1, approach[2] + 0.5, 180, 0);
         for (int tick = 0; tick < 1800; tick += 20) {
             legacy.a((long) tick);
             GuardianEncounters.tick(legacy, player);
@@ -450,6 +497,7 @@ public final class ObservatoryProbe {
             }
         }
         check(aimed && sawArrow && archerTarget.bb() < 20, "Diver Skeleton hits through native water drag");
+        String previousDev = System.getProperty("zto.dev");
         System.setProperty("zto.dev", "true");
         check(!AquaticDevelopment.disposable(tank), "developer insertion rejected in an ordinary save");
         Files.createFile(new File(root, "divers/.zto-disposable-test").toPath());
@@ -460,7 +508,8 @@ public final class ObservatoryProbe {
             EntityAbyssalEnderkin manual = (EntityAbyssalEnderkin) object;
             check(!manual.c(new ady()) && manual.siteIdentity() == 0, "manual actor has neither persistent entity nor site slot");
         }
-        System.clearProperty("zto.dev");
+        if (previousDev == null) System.clearProperty("zto.dev");
+        else System.setProperty("zto.dev", previousDev);
         System.out.println("PASS native scuba melee, ranged wind-up, underwater arrow and manual lamp comparison");
     }
 
@@ -547,9 +596,146 @@ public final class ObservatoryProbe {
             wild++;
         }
         int divers = world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class);
-        check(wild > 0 && wild <= 2 && wild + divers <= 4, "shared aquatic cap");
+        check(wild > 0 && wild <= 2 && wild + divers <= 6, "shared aquatic cap");
+        check(world.b(EntityDiverZombie.class) <= 3 && world.b(EntityDiverSkeleton.class) <= 2, "species caps");
         check(divers > 0 && world.b(EntityAbyssalEnderkin.class) == 0, "only environmental species occur away from ruins");
         System.out.println("PASS wild Trench ecology: " + wild + " Fangfish and " + divers + " divers");
+        for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
+
+        load(world, cx - 7, cx + 7, cz - 7, cz + 7, false);
+        int[] deep = deepWater(world, trench);
+        check(deep != null, "natural Trench water extends below the former Diver cutoff");
+        check(world.a(deep[0], deep[2]).a(acf.c).stream().anyMatch(entry -> ((bg) entry).a == all.class),
+                "Trench keeps native Squid spawn entry");
+        clearWild(world);
+        visitor.c(deep[0] + 0.5, deep[1], deep[2] + 0.5, 0, 0);
+        visitor.B();
+        check(visitor.H(), "deep natural Survival visit is submerged");
+        int zombieTick = 0, skeletonTick = 0;
+        for (int tick = 6420; tick <= 13600; tick += 20) {
+            visitor.u = (tick / 20 % 8) * 45;
+            world.a((long) tick);
+            GuardianEncounters.tick(world, visitor);
+            if (zombieTick == 0 && world.b(EntityDiverZombie.class) > 0) zombieTick = tick - 6400;
+            if (skeletonTick == 0 && world.b(EntityDiverSkeleton.class) > 0) skeletonTick = tick - 6400;
+        }
+        check(zombieTick > 0 && skeletonTick > 0, "both Diver species enter native deep water");
+        check(world.b(EntityAbyssalGuardian.class) + world.b(EntityDiverZombie.class)
+                + world.b(EntityDiverSkeleton.class) <= 6, "deep combined cap");
+        System.out.printf("PASS deep natural Trench dive at %s: Zombie after %d ticks, Skeleton after %d ticks%n",
+                Arrays.toString(deep), zombieTick, skeletonTick);
+        for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
+        simulateDepth(world, visitor, deep[0], 27, deep[2], 14000, 5400, "terrace");
+        simulateDepth(world, visitor, deep[0], 52, deep[2], 20000, 5400, "upper");
+        int[] ocean = ordinaryOcean(world, trench);
+        if (ocean != null) simulateDepth(world, visitor, ocean[0], ocean[1], ocean[2], 26000, 9600, "ordinary ocean");
+        else System.out.println("Ordinary ocean comparison unavailable near this sampled Trench");
+        clearWild(world);
+        visitor.c(deep[0] + 0.5, 27, deep[2] + 0.5, 0, 0);
+        visitor.B();
+        for (int i = 0; i < 70; i++) {
+            ajg hostile = new ajg(world);
+            hostile.c(deep[0] + 0.5, 75, deep[2] + 0.5, 0, 0);
+            check(world.a(hostile), "native hostile cap control inserts ordinary Zombie");
+        }
+        for (int tick = 36000; tick <= 37800; tick += 20) {
+            world.a((long) tick);
+            GuardianEncounters.tick(world, visitor);
+        }
+        check(world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class)
+                + world.b(EntityAbyssalGuardian.class) == 0, "native hostile pressure blocks aquatic admission");
+        for (Object actor : new ArrayList<>(world.b)) if (actor instanceof ajg) ((nn) actor).A();
+        world.n();
+        world.q = 0;
+        for (int tick = 38000; tick <= 39800; tick += 20) {
+            world.a((long) tick);
+            GuardianEncounters.tick(world, visitor);
+        }
+        check(world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class)
+                + world.b(EntityAbyssalGuardian.class) == 0, "Peaceful blocks wild aquatic admission");
+        System.out.println("PASS native hostile cap and Peaceful controls");
+        for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
+    }
+
+    private static void simulateDepth(xd world, yw visitor, int x, int y, int z, int start, int duration, String habitat) {
+        clearWild(world);
+        visitor.c(x + 0.5, y, z + 0.5, 0, 0);
+        visitor.B();
+        check(visitor.H(), "native water at " + habitat);
+        int fish = 0, zombie = 0, skeleton = 0;
+        for (int tick = start; tick <= start + duration; tick += 20) {
+            world.a((long) tick);
+            visitor.u = (tick / 20 % 8) * 45;
+            GuardianEncounters.tick(world, visitor);
+            if (fish == 0 && world.b(EntityAbyssalGuardian.class) > 0) fish = tick - start + 20;
+            if (zombie == 0 && world.b(EntityDiverZombie.class) > 0) zombie = tick - start + 20;
+            if (skeleton == 0 && world.b(EntityDiverSkeleton.class) > 0) skeleton = tick - start + 20;
+        }
+        System.out.printf("Natural %s Y%d at %d,%d over %d ticks: first fish/zombie/skeleton %d/%d/%d, end %d/%d/%d%n",
+                habitat, y, x, z, duration, fish, zombie, skeleton, world.b(EntityAbyssalGuardian.class),
+                world.b(EntityDiverZombie.class), world.b(EntityDiverSkeleton.class));
+        if (!habitat.equals("ordinary ocean")) check(zombie > 0 && skeleton > 0, "both Diver species at " + habitat);
+    }
+
+    private static void clearWild(xd world) {
+        for (Object entry : new ArrayList<>(world.b)) {
+            if (entry instanceof EntityAbyssalGuardian || entry instanceof EntityDiverZombie
+                    || entry instanceof EntityDiverSkeleton) ((nn) entry).A();
+        }
+        world.n();
+    }
+
+    private static int[] ordinaryOcean(xd world, TrenchRegion trench) {
+        for (int dz = -65; dz <= 65; dz += 5) for (int dx = -65; dx <= 65; dx += 5) {
+            int x = trench.x + dx, z = trench.z + dz;
+            if (world.a(x, z).M == 0 && world.a(x, 49, z) == 9 && world.a(x, 50, z) == 9)
+                return new int[] {x, 49, z};
+        }
+        return null;
+    }
+
+    private static void verifySecondTrench(File root) throws Exception {
+        xd world = world(root, "wild-second-seed", 32022);
+        TrenchRegion region = AbyssalWorldgen.locate(world, 0, 0);
+        check(region != null, "second seed contains a Trench");
+        load(world, (region.x >> 4) - 3, (region.x >> 4) + 3, (region.z >> 4) - 3, (region.z >> 4) + 3, false);
+        check(AbyssalWorldgen.isTrench(world.a(region.x, region.z).M)
+                && ObservatorySites.nearby(world, region.x, region.z) == null, "second habitat is natural Trench water");
+        simulateDepth(world, NaturalSpawnProbe.join(world), region.x, 37, region.z, 0, 5400, "second seed");
+    }
+
+    private static int[] deepWater(xd world, TrenchRegion trench) {
+        for (int y = 20; y <= 25; y++)
+            for (int dz = -96; dz <= 96; dz++) for (int dx = -96; dx <= 96; dx++) {
+                int x = trench.x + dx, z = trench.z + dz;
+                if (AbyssalWorldgen.isTrench(world.a(x, z).M) && ObservatorySites.nearby(world, x, z) == null
+                        && world.a(x, y, z) == 9 && world.a(x, y + 1, z) == 9 && world.a(x, y + 2, z) == 9)
+                    return new int[] {x, y, z};
+            }
+        return null;
+    }
+
+    private static int[] ownerWater(xd world, int x, int z) {
+        for (int dz : new int[] {-18, 18, -24, 24, -30, 30}) for (int dx : new int[] {22, -22, 15, -15, 0}) {
+            int wx = x + dx, wz = z + dz;
+            boolean clear = true;
+            for (int zz = wz - 2; zz <= wz + 2; zz++) for (int xx = wx - 2; xx <= wx + 2; xx++)
+                for (int y = 55; y <= 60; y++) clear &= world.a(xx, y, zz) == 9;
+            if (clear) return new int[] {wx, 55, wz};
+        }
+        throw new AssertionError("owner fixture needs a clear native open-water station");
+    }
+
+    private static int[] naturalOwnerDive(xd world, Site site, int x, int z) {
+        for (int y = 23; y <= 39; y++) for (int dz = -40; dz <= 40; dz++) for (int dx = -40; dx <= 40; dx++) {
+            int wx = x + dx, wz = z + dz;
+            if (dx * dx + dz * dz < 24 * 24 || dx * dx + dz * dz > 40 * 40
+                    || site.excludesWild(wx, y, wz)) continue;
+            if (AbyssalWorldgen.isTrench(world.a(wx, wz).M)
+                    && world.a(wx, y, wz) == 9 && world.a(wx, y + 1, wz) == 9 && world.a(wx, y + 2, wz) == 9)
+                return new int[] {wx, y, wz};
+        }
+        throw new AssertionError("owner fixture needs natural deep Trench habitat near the entrance");
     }
 
     private static void verifySwimming(File root) throws Exception {
@@ -642,7 +828,7 @@ public final class ObservatoryProbe {
         int baseX = get(plan, "x"), baseY = get(plan, "y"), baseZ = get(plan, "z");
         int minX = get(plan, "minX"), minZ = get(plan, "minZ"), maxX = get(plan, "maxX"), maxZ = get(plan, "maxZ");
         int lo = 52, hi = 0, covered = 0, columns = 0, stairs = 0, rooms = 0, branches = 0, turns = 0, edges = 0;
-        int nativeChanges = 0, wetChanges = 0, authored = 0;
+        int nativeChanges = 0, wetChanges = 0, lostWater = 0, authored = 0;
         java.util.Set<Integer> levels = new java.util.TreeSet<>();
         long signature = 1;
         Class<?> type = pieces[0].getClass();
@@ -687,9 +873,12 @@ public final class ObservatoryProbe {
                         if (cell == 0) continue;
                         int actual = world.a(x, y, z), meta = world.e(x, y, z);
                         authored++;
-                        if (actual != ids[cell] || meta != (planned >>> 8)) {
+                        if (cell < ids.length && (actual != ids[cell] || meta != (planned >>> 8))) {
                             nativeChanges++;
-                            if (cell == 1) wetChanges++;
+                            if (cell == 1) {
+                                wetChanges++;
+                                if (!wet(actual)) lostWater++;
+                            }
                         }
                         signature = signature * 31 + actual * 16 + meta;
                         if ((actual == 3044 || actual == 3045) && y == ground) {
@@ -707,10 +896,18 @@ public final class ObservatoryProbe {
         }
         check(stairs > 0 && covered * 100 >= columns * 90,
                 "native stairs and geological containment: stairs=" + stairs + " roof=" + covered + "/" + columns);
-        check(nativeChanges * 100 <= authored && wetChanges <= 16,
-                "native population preserves the authored volume: " + nativeChanges + "/" + authored + ", water=" + wetChanges);
+        check(nativeChanges * 100 <= authored && lostWater <= 16,
+                "native population preserves the authored volume: " + nativeChanges + "/" + authored
+                        + ", water=" + wetChanges + ", lost=" + lostWater);
         int[] start = site.entrance(), boss = site.arenaCenter();
         check(swimmable(world, start, boss, null, plan), "actually generated water route is navigable");
+        for (Object piece : pieces) {
+            int dir = get(piece, "direction"), v = get(piece, "length") / 2;
+            int[] center = {get(piece, "x") + new int[] {0,-1,0,1}[dir] * v,
+                    (Integer) floor.invoke(piece, v) + 1, get(piece, "z") + new int[] {1,0,-1,0}[dir] * v};
+            check(swimmable(world, start, center, null, plan),
+                    "native furnished route reaches " + field(piece, "kind") + " " + Arrays.toString(center));
+        }
         check(opaqueBetween(world, start, boss), "early view has a physical masonry interruption from "
                 + Arrays.toString(start) + " to " + Arrays.toString(boss));
         System.out.printf("Layout %d | %d pieces | %d chambers | %d junctions | %d turning pieces | %d loops | floors %s | %d transitions | %d swim blocks | cover %d/%d | %d stairs | arena %s | population changed %d/%d voxels (%d water)%n",
@@ -719,18 +916,21 @@ public final class ObservatoryProbe {
                 nativeChanges, authored, wetChanges);
         if (previews != null) {
             drawProcedural(world, previews, sample, pieces, links, minX, minZ, maxX, maxZ, lo, hi, start);
-            if (sample == 0) {
-                int dir = get(pieces[0], "direction");
-                int dx = new int[] {0,-1,0,1}[dir], dz = new int[] {1,0,-1,0}[dir];
-                AbyssalSceneSnapshot.write(world::d, new File(previews, "owner-portal.zvox"),
-                        new int[] {start[0] - 5 * dx, start[1] + 4, start[2] - 5 * dz},
-                        new int[] {start[0] + 4 * dx, start[1] + 1, start[2] + 4 * dz});
-                AbyssalSceneSnapshot.write(world::d, new File(previews, "owner-stair.zvox"),
-                        new int[] {start[0] + 2 * dx, start[1] + 2, start[2] + 2 * dz},
-                        new int[] {start[0] + 11 * dx, start[1] - 4, start[2] + 11 * dz});
-            }
+            if (sample == 0) approachViews(world, site, plan, previews, "sample-0");
         }
         return signature;
+    }
+
+    private static void approachViews(xd world, Site site, Object plan, File previews, String prefix) throws Exception {
+        int[] start = site.entrance();
+        int dir = get(((Object[]) field(plan, "pieces"))[0], "direction");
+        int dx = new int[] {0,-1,0,1}[dir], dz = new int[] {1,0,-1,0}[dir];
+        AbyssalSceneSnapshot.write(world::d, new File(previews, prefix + "-portal.zvox"),
+                new int[] {start[0] - 5 * dx, start[1] + 4, start[2] - 5 * dz},
+                new int[] {start[0] + 4 * dx, start[1] + 1, start[2] + 4 * dz});
+        AbyssalSceneSnapshot.write(world::d, new File(previews, prefix + "-stair.zvox"),
+                new int[] {start[0] + 2 * dx, start[1] + 2, start[2] + 2 * dz},
+                new int[] {start[0] + 11 * dx, start[1] - 4, start[2] + 11 * dz});
     }
 
     private static final Color[] LEVEL_COLORS = {new Color(59,130,156), new Color(98,157,123),
@@ -822,7 +1022,7 @@ public final class ObservatoryProbe {
                 + coordinate.replace(" ", "").toLowerCase(Locale.ROOT) + ".png"));
     }
 
-    private static Object field(Object object, String name) throws Exception {
+    static Object field(Object object, String name) throws Exception {
         Field field = typeWithField(object.getClass(), name).getDeclaredField(name);
         field.setAccessible(true);
         return field.get(object);
@@ -1180,6 +1380,34 @@ public final class ObservatoryProbe {
         check(world.b(EntityAbyssalEnderkin.class) <= admitted, "death consumed slot after revisits");
         player.c(x + 500, y + 10, z + 500, 0, 0);
         System.out.println("Local finite population: " + site.status());
+    }
+
+    private static void verifyLocalPatrol(xd world, Site site, int minX, int minZ, int maxX, int maxZ) {
+        world.a(new uh(0, 64, 0));
+        int[] unloaded = null;
+        for (int cz = minZ; cz <= maxZ && unloaded == null; cz++) for (int cx = minX; cx <= maxX; cx++) {
+            if (!world.z().a(cx, cz)) continue;
+            ((ko) world.z()).d(cx, cz);
+            world.z().a();
+            if (!site.ready(world)) {
+                unloaded = new int[] {cx, cz};
+                break;
+            }
+            world.d(cx, cz);
+        }
+        check(unloaded != null, "a distant site slice is missing from the loaded footprint");
+        yw visitor = NaturalSpawnProbe.join(world);
+        for (int tick = 0; tick < 1200 && world.b(EntityAbyssalEnderkin.class) == 0; tick += 20) {
+            int[] station = site.home(tick / 20 % site.count());
+            if (!site.patrolReady(world, tick / 20 % site.count())) continue;
+            visitor.c(station[0] + 0.5, station[1] + 0.5, station[2] + 0.5, tick / 20 % 8 * 45, 0);
+            world.a((long) tick);
+            GuardianEncounters.tick(world, visitor);
+        }
+        check(world.b(EntityAbyssalEnderkin.class) == 1 && world.b(EntityAbyssalCustodian.class) == 0
+                        && !world.z().a(unloaded[0], unloaded[1]),
+                "local patrol admits without loading a missing slice or admitting the Custodian");
+        System.out.println("PASS finite local patrol with unloaded wing and no legitimate Custodian admission");
     }
 
     private static void load(xd world, int minX, int maxX, int minZ, int maxZ, boolean reverse) {

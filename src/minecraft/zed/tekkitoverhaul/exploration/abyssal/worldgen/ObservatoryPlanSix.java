@@ -11,7 +11,7 @@ import static zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPiece.*
 
 /** An immutable admitted graph. Only its intersecting chunk slices may write blocks. */
 final class ObservatoryPlanSix extends ObservatoryPlan {
-    static final int REVISION = 6, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
+    static final int REVISION = 6, FURNISHED = 7, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
     private static final int[][] STEPS = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
     private final ObservatoryPiece[] pieces;
     private final int[] openings;
@@ -19,10 +19,15 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
     private final int[][] columns;
     private final long slices;
     private final int[] patrols;
+    final ObservatoryFurnishings furnishings;
     private final int arenaIndex, antechamberIndex;
     final int transitions, swimDistance;
 
     ObservatoryPlanSix(long id, int x, int z, List<ObservatoryPiece> layout) {
+        this(id, x, z, layout, REVISION);
+    }
+
+    private ObservatoryPlanSix(long id, int x, int z, List<ObservatoryPiece> layout, int revision) {
         super(id, x, z, FLOOR, layout.get(0).direction, edge(layout, 0), edge(layout, 1), edge(layout, 2), edge(layout, 3));
         pieces = layout.toArray(new ObservatoryPiece[layout.size()]);
         openings = new int[pieces.length];
@@ -53,8 +58,13 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         slices = reserved;
         int[] depths = depths(links);
         transitions = arena < 0 ? -1 : depths[arena];
-        patrols = patrols(depths);
+        furnishings = revision == FURNISHED ? new ObservatoryFurnishings(this, pieces, depths) : null;
+        patrols = furnishings == null ? patrols(depths) : distributedPatrols(depths);
         swimDistance = inspect(depths);
+    }
+
+    ObservatoryPlanSix furnished() {
+        return new ObservatoryPlanSix(id, x, z, Arrays.asList(pieces), FURNISHED);
     }
 
     private static int edge(List<ObservatoryPiece> pieces, int side) {
@@ -114,7 +124,52 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         return Arrays.copyOf(result, next);
     }
 
-    @Override int revision() { return REVISION; }
+    private int[] distributedPatrols(int[] depths) {
+        int[] selected = new int[Math.min(10 + (int) (id & 1), pieces.length - 3)];
+        boolean[] used = new boolean[pieces.length];
+        int count = 0;
+        while (count < selected.length) {
+            int best = -1, bestScore = Integer.MIN_VALUE;
+            for (int i = 2; i < pieces.length; i++) {
+                Kind kind = pieces[i].kind;
+                if (used[i] || kind == Kind.ARENA || kind == Kind.FLIGHT || kind == Kind.LINK) continue;
+                int[] home = center(pieces[i], 1);
+                if (!water(home[0], home[1], home[2])) continue;
+                int separation = 24;
+                for (int j = 0; j < count; j++) {
+                    int[] other = center(pieces[selected[j]], 1);
+                    separation = Math.min(separation, Math.abs(home[0] - other[0]) + Math.abs(home[1] - other[1])
+                            + Math.abs(home[2] - other[2]));
+                }
+                int score = 3 * separation + (kind.chamber() || kind == Kind.CROSSING ? 18 : 0)
+                        + (kind == Kind.ANTECHAMBER ? 18 : 0)
+                        + (depths[i] <= 3 && count > 0 ? 9 : 0)
+                        + (int) (TrenchRegion.hash(id ^ 0xEC429D95L, i, depths[i]) & 7);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+            if (best < 0) break;
+            used[best] = true;
+            selected[count++] = best;
+        }
+        return Arrays.copyOf(selected, count);
+    }
+
+    ObservatoryPiece patrolRoom(int slot) { return pieces[patrols[slot]]; }
+    boolean portOpen(int room, int port) { return (openings[room] & 1 << port) != 0; }
+
+    String pieceAt(int wx, int wy, int wz) {
+        if (!coversColumn(wx, wz)) return null;
+        for (int i : columns[column(wx, wz)]) {
+            ObservatoryPiece p = pieces[i];
+            if (wy >= p.minY && wy <= p.maxY) return p.kind + " | " + furnishings.role(i);
+        }
+        return null;
+    }
+
+    @Override int revision() { return furnishings == null ? REVISION : FURNISHED; }
     @Override int population() { return patrols.length; }
     @Override int stationRoom(int slot) { return patrols[slot]; }
     @Override int[] station(int slot) { return center(pieces[patrols[slot]], 1); }
@@ -158,11 +213,19 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
 
     @Override int voxel(int u, int h, int v, int seabed) {
         int wx = x + u, wz = z + v;
+        if (furnishings != null && coversColumn(wx, wz) && FLOOR + h > FLOOR && FLOOR + h < CEILING) {
+            ObservatoryFurnishings.Cell cell = furnishings.at(wx, FLOOR + h, wz);
+            if (cell != null) return cell.kind.code;
+        }
+        return masonry(wx, FLOOR + h, wz);
+    }
+
+    int masonry(int wx, int wy, int wz) {
         if (!coversColumn(wx, wz)) return UNTOUCHED;
         for (int i : columns[column(wx, wz)]) {
             ObservatoryPiece piece = pieces[i];
-            if (FLOOR + h < piece.minY || FLOOR + h > piece.maxY) continue;
-            int cell = piece.voxel(wx, FLOOR + h, wz, openings[i], id);
+            if (wy < piece.minY || wy > piece.maxY) continue;
+            int cell = piece.voxel(wx, wy, wz, openings[i], id);
             if (cell != UNTOUCHED) return cell;
         }
         return UNTOUCHED;
@@ -223,7 +286,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         return swim >= 60 ? swim : -1;
     }
 
-    private int index(int wx, int h, int wz) { return column(wx, wz) + (h - FLOOR) * columns.length; }
+    int index(int wx, int h, int wz) { return column(wx, wz) + (h - FLOOR) * columns.length; }
 
     private boolean water(int wx, int h, int wz) {
         return h > FLOOR && h < CEILING - 1 && cell(wx - x, h - FLOOR, wz - z, 0) == WATER
@@ -265,6 +328,10 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
     }
 
     static ObservatoryPlanSix read(DataInputStream in, long id, int x, int z) throws IOException {
+        return read(in, id, x, z, REVISION);
+    }
+
+    static ObservatoryPlanSix read(DataInputStream in, long id, int x, int z, int revision) throws IOException {
         int count = in.readUnsignedByte();
         if (count < 12 || count > MAX_PIECES) throw new IOException("Invalid Observatory piece count");
         List<ObservatoryPiece> pieces = new ArrayList<ObservatoryPiece>(count);
@@ -283,7 +350,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
             for (ObservatoryPiece p : pieces) if (p.intersects(piece)) throw new IOException("Overlapping Observatory pieces");
             pieces.add(piece);
         }
-        ObservatoryPlanSix restored = new ObservatoryPlanSix(id, x, z, pieces);
+        ObservatoryPlanSix restored = new ObservatoryPlanSix(id, x, z, pieces, revision);
         if (!restored.connected(false)) throw new IOException("Disconnected Observatory structure");
         return restored;
     }

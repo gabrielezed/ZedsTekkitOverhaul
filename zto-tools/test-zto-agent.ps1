@@ -18,8 +18,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($CustodianOwnerSave -and $Focus -ne 'custodian') {
-    throw 'CustodianOwnerSave requires -Focus custodian.'
+if ($CustodianOwnerSave -and $Focus -notin 'observatory','custodian') {
+    throw 'CustodianOwnerSave requires -Focus observatory or custodian.'
 }
 if ($IndustrialProfileBaseline -and $Focus -ne 'industrial-profile') {
     throw 'IndustrialProfileBaseline requires -Focus industrial-profile.'
@@ -83,6 +83,7 @@ try {
         if ($Focus -eq 'trench') { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/AbyssalWorldgenProbe.java' }
         if ($Focus -in 'observatory','custodian') {
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/ObservatoryProbe.java'
+            $headlessSources += Join-Path $PSScriptRoot 'zto-agent/ObservatoryFurnishingProbe.java'
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/CustodianProbe.java'
         }
         if ($Focus -eq 'abyssal') { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/AbyssalDecorationProbe.java' }
@@ -136,15 +137,15 @@ try {
                 if ($Focus -in 'observatory','custodian') {
                     $previews = if ($ObservatoryPreviewDirectory) {
                         [IO.Path]::GetFullPath($ObservatoryPreviewDirectory, $root)
-                    } else { Join-Path $root 'dist-zto/observatory-beta1-previews' }
+                    } else { Join-Path $root 'dist-zto/observatory-beta2-previews' }
                     $ownerArgs = @()
                     if ($CustodianOwnerSave) { $ownerArgs += 'owner-save' }
-                    & $PackJava '-Xverify:all' '-Djava.awt.headless=true' "-javaagent:$agent" -cp $furnaceClasspath ObservatoryProbe $fixture.FullName $previews $Focus @ownerArgs
+                    & $PackJava '-Xverify:all' '-Djava.awt.headless=true' '-Dzto.dev=true' "-javaagent:$agent" -cp $furnaceClasspath ObservatoryProbe $fixture.FullName $previews $Focus @ownerArgs
                     if ($LASTEXITCODE) { throw 'Native Observatory fixture failed.' }
                     if ($CustodianOwnerSave) {
                         Add-Type -AssemblyName System.IO.Compression.FileSystem
-                        $artifact = Join-Path $root "dist-zto/observatory-procedural-owner-$([guid]::NewGuid().ToString('N')).zip"
-                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Sunken Observatory - Procedural'),
+                        $artifact = Join-Path $root "dist-zto/observatory-beta2-owner-$([guid]::NewGuid().ToString('N')).zip"
+                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Sunken Observatory - Life and Remnants'),
                             $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                         Write-Output "Owner save: $artifact"
                     }

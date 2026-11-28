@@ -32,11 +32,18 @@ public final class AbyssalWaterFaces {
         int nz = z + Facing.offsetsZForSide[side];
         Block neighbor = block(access, nx, ny, nz);
         if (side == 1 && solidMasonry(neighbor)) return false;
-        if (!partial(neighbor)) {
-            return !furnishing(neighbor, side)
-                    || !floodedFurnishingJoin(access, x, y, z, nx, ny, nz, side);
+        if (partial(neighbor)) {
+            return allowsPartialFace(access, x, y, z, nx, ny, nz, side, neighbor)
+                    && !floodedAlcove(access, x, y, z, nx, ny, nz, side);
         }
+        return !furnishing(neighbor, side)
+                || !(floodedFurnishingJoin(access, x, y, z, nx, ny, nz, side)
+                        || floodedAlcove(access, x, y, z, nx, ny, nz, side))
+                || !touchesMasonry(access, nx, ny, nz, side ^ 1);
+    }
 
+    private static boolean allowsPartialFace(IBlockAccess access, int x, int y, int z,
+            int nx, int ny, int nz, int side, Block neighbor) {
         if (side >= 2) {
             boolean floodedOverNeighbor = wet(access, nx, ny + 1, nz);
             boolean alongside = wetAlongside(access, nx, ny, nz, side ^ 1);
@@ -93,23 +100,49 @@ public final class AbyssalWaterFaces {
             if (access.getBlockId(2 * nx - x, ny, 2 * nz - z) == 0) return false;
         }
         // The two water cells on a perpendicular edge connect the source to water past the furnishing.
-        boolean connected = false;
         for (int edge = 0; edge < 6; edge++) {
             if ((edge >> 1) == (side >> 1)) continue;
             int dx = Facing.offsetsXForSide[edge], dy = Facing.offsetsYForSide[edge], dz = Facing.offsetsZForSide[edge];
             if (wet(access, x + dx, y + dy, z + dz) && wet(access, nx + dx, ny + dy, nz + dz)
                     // A low grate can cover the source while the water continues above its exposed edge.
                     && (covered || wet(access, x + dx, y + 1, z + dz))) {
-                connected = true;
-                break;
+                return true;
             }
         }
-        if (!connected) return false;
+        return false;
+    }
+
+    /** Mixed pillar, grate and furnishing corners can cover the direct route around a face. */
+    private static boolean floodedAlcove(IBlockAccess access, int x, int y, int z,
+            int nx, int ny, int nz, int side) {
+        boolean reachesFloodedWater = false;
+        for (int face = 0; face < 6; face++) {
+            int dx = Facing.offsetsXForSide[face], dy = Facing.offsetsYForSide[face], dz = Facing.offsetsZForSide[face];
+            if (face != side) {
+                Block sourceEdge = block(access, x + dx, y + dy, z + dz);
+                if (!boundsWater(sourceEdge)) return false;
+                if (sourceEdge.blockMaterial == Material.water
+                        && boundsWater(block(access, x + dx, y + dy + 1, z + dz))) reachesFloodedWater = true;
+            }
+            if (face != (side ^ 1) && !boundsWater(block(access, nx + dx, ny + dy, nz + dz))) return false;
+            // Dry shoulders beside the cap leave a real water edge around a column or grate.
+            if (side >= 2 && face >= 2 && (face >> 1) != (side >> 1)
+                    && !boundsWater(block(access, nx + dx, ny + 1, nz + dz))) return false;
+        }
+        return reachesFloodedWater;
+    }
+
+    private static boolean boundsWater(Block block) {
+        return block != null && (block.blockMaterial == Material.water || block.isOpaqueCube()
+                || partial(block) || furnishing(block, 1));
+    }
+
+    private static boolean touchesMasonry(IBlockAccess access, int x, int y, int z, int sourceFace) {
         // Limit the native furnishing exception to pieces touching Abyssal architecture.
         for (int face = 0; face < 6; face++) {
-            if (face == (side ^ 1)) continue;
-            Block support = block(access, nx + Facing.offsetsXForSide[face], ny + Facing.offsetsYForSide[face],
-                    nz + Facing.offsetsZForSide[face]);
+            if (face == sourceFace) continue;
+            Block support = block(access, x + Facing.offsetsXForSide[face], y + Facing.offsetsYForSide[face],
+                    z + Facing.offsetsZForSide[face]);
             if (solidMasonry(support) || partial(support)) return true;
         }
         return false;

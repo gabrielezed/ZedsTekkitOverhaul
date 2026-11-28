@@ -475,6 +475,18 @@ public final class ObservatoryProbe {
         renderCell(water, 1040, 83, 1039, 0);
         renderCell(water, 1040, 83, 1041, 0);
         check(AbyssalWaterFaces.allowsFace(water, 1040, 82, 1040, 5), "bars under a dry-edged grate keep their water face");
+        // A water cell beneath bars can continue straight back into the aisle beside a column base.
+        for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++)
+            renderCell(water, 1040 + dx, 82 + dy, 1040 + dz, 3036);
+        renderCell(water, 1040, 82, 1040, 9);
+        renderCell(water, 1039, 82, 1040, 9);
+        renderCell(water, 1040, 83, 1040, 101);
+        renderCell(water, 1041, 82, 1040, 3051);
+        check(!renderer.n(pb.B, 1040, 82, 1040), "the fully flooded pedestal corner emits no blue quad");
+        renderCell(water, 1039, 83, 1040, 0);
+        check(renderer.n(pb.B, 1040, 82, 1040), "a real surface in the aisle retains the pedestal contact");
+        renderCell(water, 1039, 82, 1040, 3036);
+        check(renderer.n(pb.B, 1040, 82, 1040), "an isolated source retains the pedestal contact");
         System.out.println("PASS pinned OptiFine water faces on six sides of seven vanilla, IC2 and BuildCraft furnishings");
     }
 
@@ -502,6 +514,47 @@ public final class ObservatoryProbe {
                 }
             }
         }
+        int[][] alcoves = {
+                {4768, 21, 2845, 3, 3051}, // Power room pedestal under bars.
+                {4797, 21, 2851, 3, BuildCraftTransport.genericPipeBlock.bO},
+                {4797, 21, 2851, 4, 3051},
+                {4807, 18, 2831, 4, 3050}, // Low archive grates and inset column bases.
+                {4806, 18, 2833, 2, 3051},
+                {4803, 18, 2835, 3, 3051},
+                {4802, 18, 2837, 5, 3050},
+                {4797, 19, 2837, 0, 3050}, // Undersides visible from the flooded aisle.
+                {4806, 21, 2831, 0, 3050},
+                {4803, 21, 2837, 0, 3050}
+        };
+        for (int[] face : alcoves) {
+            int x = face[0], y = face[1], z = face[2], side = face[3];
+            int[] offset = offsets[side];
+            int nx = x + offset[0], ny = y + offset[1], nz = z + offset[2];
+            check(wet(world.a(x, y, z)) && world.a(nx, ny, nz) == face[4],
+                    "remaining screenshot contact matches native terrain " + Arrays.toString(face));
+            check(!AbyssalWaterFaces.allowsFace(world, x, y, z, side),
+                    "flooded alcove suppresses remaining water face " + Arrays.toString(face));
+        }
+        // Audit the photographed recesses as volumes so the test also covers the adjacent trim.
+        int[][] volumes = {{4767, 19, 2838, 11, 9, 11}, {4792, 19, 2848, 13, 9, 12}, {4795, 16, 2831, 16, 9, 16}};
+        for (int[] volume : volumes) for (int x = volume[0]; x < volume[0] + volume[3]; x++) {
+            for (int y = volume[1]; y < volume[1] + volume[4]; y++) for (int z = volume[2]; z < volume[2] + volume[5]; z++) {
+                int fluid = world.a(x, y, z);
+                if (!wet(fluid)) continue;
+                for (int side = 0; side < offsets.length; side++) {
+                    int nx = x + offsets[side][0], ny = y + offsets[side][1], nz = z + offsets[side][2];
+                    int block = world.a(nx, ny, nz);
+                    if (!(block >= 3044 && block <= 3051 || block == 54 || block == 101 || block == 102
+                            || block == ic2.common.Ic2Items.insulatedCopperCableBlock.c
+                            || block == BuildCraftTransport.genericPipeBlock.bO || block == BuildCraftEnergy.engineBlock.bO
+                            || block == BuildCraftFactory.tankBlock.bO)) continue;
+                    check(!pb.m[fluid].a((ali) world, nx, ny, nz, side) || !AbyssalWaterFaces.allowsFace(world, x, y, z, side),
+                            "remaining native water quad in a photographed room at " + x + "," + y + "," + z
+                                    + " side " + side + " against " + block);
+                }
+            }
+        }
+        System.out.println("PASS all ten reproduced sides and undersides, with no native furnishing quad left in the three photographed recesses");
         System.out.println("PASS screenshot coordinates have continuous water at the native archive, cable and BuildCraft contacts");
     }
 

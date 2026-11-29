@@ -9,7 +9,6 @@ final class ItemOxygenTank extends DivingArmor {
     @Override
     @SuppressWarnings("unchecked")
     public void addInformation(ItemStack stack, List lines) {
-        lines.add("Oxygen: " + OxygenCharge.get(stack) + " / " + UnderwaterBalance.OXYGEN_CAPACITY + " ticks");
-        lines.add("20 ticks = 1 second");
+        lines.add(OxygenCharge.display(OxygenCharge.get(stack)));
     }
 }

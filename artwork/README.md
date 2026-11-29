@@ -94,3 +94,7 @@ The engine and sprites sample the installed textures at runtime. Coordinates are
 | IC2 1.97, `ic2/sprites/block_machine.png` | Compressor casing (94,56), shaded casing (95,62), mechanical panel (82,58) |
 
 Run `python artwork/tools/motorboat_assets.py` to regenerate the editable motor PNGs and the original synthesized running cue. Run `python artwork/tools/machine_panels.py` for the GUI, followed by `python artwork/tools/textures.py export` and `python artwork/tools/textures.py validate`. Keep any composed comparison sheet under ignored `artwork/previews/`.
+
+## Expedition Boat
+
+Run `python artwork/tools/expedition_assets.py` for the original hull, engine, helm, alternator and belt inventory atlas and three local preview sheets. Export with `python artwork/tools/textures.py export` and validate the packaged atlas through the selected profile. The world models sample installed vanilla, BuildCraft and IC2 textures at runtime. [Geometry and texture references](../docs/engineering/expedition-boat.md#artwork-and-verification)

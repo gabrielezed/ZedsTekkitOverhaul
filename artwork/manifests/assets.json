@@ -1,5 +1,16 @@
 [
   {
+    "id": "expedition-items",
+    "source": "source/expedition/items.png",
+    "runtime": "zed/textures/expedition/items.png",
+    "size": [256, 256],
+    "alpha": "cutout",
+    "role": "Expedition Boat, Diesel Engine, Helm, Alternator and Drive Belt item atlas",
+    "palette": "industrial",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
     "id": "distillation-panel",
     "source": "source/interfaces/distillation.png",
     "runtime": "zed/gui/distillation.png",

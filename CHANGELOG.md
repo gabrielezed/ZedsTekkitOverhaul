@@ -1,5 +1,11 @@
 # ZedsTekkitOverhaul changelog
 
+## 0.5.1-beta.5 — Offshore Expeditions
+
+- Added the Expedition Boat, a walkable hull with a bounded construction deck and single-chest storage.
+- Added a physical helm, Diesel propulsion, anchoring and optional belt-driven LV power for a BatBox and an Air Compressor.
+- Oxygen Tank and Air Compressor readouts now show seconds. The Oxygen Tank icon uses the native item charge overlay.
+
 ## 0.5.1-beta.4 — The Living Abyss
 
 - Maintain local, independently replenishing Fangfish, Diver Zombie and Diver Skeleton populations in new and existing Abyssal Trench terrain.

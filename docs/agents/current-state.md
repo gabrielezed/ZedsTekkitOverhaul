@@ -1,5 +1,7 @@
 # Current implementation
 
+The `0.5.1-beta.5` candidate adds an entity-owned walkable Expedition Boat and optional Diesel, LV and diving equipment. Oxygen indicators use seconds and the native item overlay. [Candidate and owner walkthrough](survival-051-beta5.md)
+
 The `0.5.1-beta.4` candidate composes underwater woodlands and four complementary landscapes within the existing Trench terrain. Independent renewable populations inhabit new and saved Trench chunks. New Custodians start at 150 HP. [Candidate and owner walkthrough](survival-051-beta4.md)
 
 The `0.5.1-beta.3` candidate adds the revision-nine Observatory sanctuary, a seven-move tactical Custodian and continuous aquatic animation. [Candidate, verification and owner walkthrough](survival-051-beta3.md)
@@ -47,6 +49,7 @@ Survival 0.2.3 added physical industrial sabotage, furnace fuel priority and a w
 | `hopper`, `render`, `power`, `distillation`, `fluids`, `emc` | Experimental machines, Foundry visuals and pack adapters. Preserve IDs, NBT and economic behavior. [Integration boundaries](integrations.md) |
 | `exploration.underwater` | Diving equipment, persistent item oxygen, water-specific hooks and the LV Air Compressor. [Underwater equipment](survival-051-alpha1.md) |
 | `exploration.motorboat` | Gasoline-powered travel, recoverable fuel tank, native boat hull and fueling container. [Motorboat](../engineering/motorboat.md) |
+| `exploration.expedition` | Ship-local construction, native moving-platform contacts, Diesel navigation and bounded onboard inventory and LV adapters. [Expedition Boat](../engineering/expedition-boat.md) |
 | `devbridge`, lunar debug views | Numpad 1 opens the local Debug Hub. Dev Bridge provides optional observations and gated disposable-world tools. [Diagnostics protocol](dev-bridge.md) |
 
 Run `zto-tools/test-config.ps1` and `zto-tools/test-lunar-calendar.bat` for fast settings and lunar checks. Use `zto-tools/build-and-deploy.bat` for compilation, reobfuscation and packaging. Select the relevant silent Tekkit Dev probes from the [test map](testing.md).

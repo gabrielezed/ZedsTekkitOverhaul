@@ -61,7 +61,9 @@ public final class ZtoConfigLoader {
             ZtoConfig config = new ZtoConfig(primary, legacy, hopperAssets, log, entries);
             Map<String, String> additions = new LinkedHashMap<String, String>();
             for (String key : new String[] {"block.hopper", "block.airCompressor", "item.underwaterMask",
-                    "item.oxygenTank", "item.flippers", "item.outboardMotor", "item.motorboat", "entity.motorboat"}) {
+                    "item.oxygenTank", "item.flippers", "item.outboardMotor", "item.motorboat", "entity.motorboat",
+                    "item.expeditionHull", "item.expeditionEngine", "item.expeditionHelm", "item.expeditionAlternator",
+                    "item.expeditionBelt", "entity.expeditionBoat"}) {
                 if (entries.containsKey(key) && !primary.containsKey(key)) additions.put(key, entries.get(key));
             }
             for (String key : config.abyssalRegistryKeys()) {

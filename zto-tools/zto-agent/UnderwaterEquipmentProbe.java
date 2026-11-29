@@ -79,12 +79,7 @@ public final class UnderwaterEquipmentProbe {
             DistillationVisualProbe.run(root, world, client);
             return;
         }
-        // Use BuildCraft's own item registration without constructing its OpenGL pipe renderer.
-        Method createPipe = BuildCraftTransport.class.getDeclaredMethod("createPipe", int.class, Class.class,
-                String.class, Object.class, Object.class, Object.class);
-        createPipe.setAccessible(true);
-        BuildCraftTransport.pipeItemsDiamond = (yr) createPipe.invoke(null, DefaultProps.PIPE_ITEMS_DIAMOND_ID,
-                PipeItemsDiamond.class, "Diamond Transport Pipe", yr.n, pb.M, yr.n);
+        registerDiamondPipe();
         UnderwaterRegistry.register(ZtoConfigLoader.load(new File(root, "config").toPath(), false,
                 Logger.getLogger("underwater-fixture")));
         verifyRecipes();
@@ -96,6 +91,15 @@ public final class UnderwaterEquipmentProbe {
         verifySwimming(world, diver);
         verifyTangleweed(world, diver);
         verifyMachine(root, world, diver);
+    }
+
+    static void registerDiamondPipe() throws Exception {
+        // Use BuildCraft's own item registration without constructing its OpenGL pipe renderer.
+        Method createPipe = BuildCraftTransport.class.getDeclaredMethod("createPipe", int.class, Class.class,
+                String.class, Object.class, Object.class, Object.class);
+        createPipe.setAccessible(true);
+        BuildCraftTransport.pipeItemsDiamond = (yr) createPipe.invoke(null, DefaultProps.PIPE_ITEMS_DIAMOND_ID,
+                PipeItemsDiamond.class, "Diamond Transport Pipe", yr.n, pb.M, yr.n);
     }
 
     private static void verifyNativeFog(Minecraft client, Fixture world, File root) throws Exception {

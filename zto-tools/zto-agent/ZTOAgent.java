@@ -54,6 +54,40 @@ public final class ZTOAgent {
     private static volatile WeakReference<Predicate<Object>> swim = new WeakReference<>(null);
     private static volatile WeakReference<Predicate<Object>> entanglement = new WeakReference<>(null);
     private static volatile WeakReference<Predicate<Object>> fog = new WeakReference<>(null);
+    private static volatile WeakReference<ToIntBiFunction<Object, Integer>> oxygenOverlay = new WeakReference<>(null);
+    private static volatile WeakReference<BiConsumer<Object[], java.util.List<?>>> expeditionCollision = new WeakReference<>(null);
+    private static volatile WeakReference<Consumer<Float>> expeditionPick = new WeakReference<>(null);
+
+    public static void registerExpedition(BiConsumer<Object[], java.util.List<?>> collision, Consumer<Float> pick) {
+        expeditionCollision = new WeakReference<>(collision);
+        expeditionPick = new WeakReference<>(pick);
+    }
+
+    public static synchronized boolean expeditionActive(ClassLoader loader) {
+        Map<String, Boolean> status = STATUS.get(loader);
+        return status != null && Boolean.TRUE.equals(status.get(ExpeditionCollisionHook.TARGET));
+    }
+
+    public static java.util.List<?> expeditionCollisions(java.util.List<?> result, Object world, Object mover, Object query) {
+        BiConsumer<Object[], java.util.List<?>> collision = expeditionCollision.get();
+        if (collision != null) collision.accept(new Object[] {world, mover, query}, result);
+        return result;
+    }
+
+    public static void expeditionPick(float partialTick) {
+        Consumer<Float> pick = expeditionPick.get();
+        if (pick != null) pick.accept(partialTick);
+    }
+
+    public static void registerOxygenOverlay(ToIntBiFunction<Object, Integer> callback) {
+        oxygenOverlay = new WeakReference<>(callback);
+    }
+
+    public static int oxygenOverlayValue(Object stack, int nativeValue, int field) {
+        ToIntBiFunction<Object, Integer> callback = oxygenOverlay.get();
+        int value = callback == null ? -1 : callback.applyAsInt(stack, field);
+        return value == -1 ? nativeValue : value;
+    }
     private static float swimThrust = 1F, fogDistance = 1F;
 
     private static volatile WeakReference<BiConsumer<Object[], int[]>> maskLight = new WeakReference<>(null);
@@ -150,7 +184,9 @@ public final class ZTOAgent {
         boolean lunar = LunarHook.matches(name);
         if (!inventory && !lunar && industrial == null && !NaturalSpawnHook.TARGET.equals(name)
                 && !TitleBrandingHook.TARGET.equals(name) && !JetpackHook.TARGET.equals(name) && !FurnaceTransferHook.TARGET.equals(name)
-                && ProvenanceHook.find(name) == null && !UnderwaterHook.matches(name) && !TrenchHook.TARGET.equals(name)
+                && ProvenanceHook.find(name) == null && !UnderwaterHook.matches(name) && !OxygenOverlayHook.TARGET.equals(name)
+                && !ExpeditionCollisionHook.TARGET.equals(name)
+                && !TrenchHook.TARGET.equals(name)
                 && !ObservatorySaveHook.TARGET.equals(name) && !AbyssalCeilingHook.TARGET.equals(name)) return null;
         byte[] transformed = patchKnownClass(name, bytes, industrial, inventory, lunar);
         record(loader, name, true);
@@ -183,6 +219,10 @@ public final class ZTOAgent {
         if (AbyssalCeilingHook.TARGET.equals(name) && AbyssalCeilingHook.SHA256.equals(hash))
             return AbyssalCeilingHook.patch(bytes);
         if (UnderwaterHook.accepts(name, hash)) return UnderwaterHook.patch(name, bytes);
+        if (OxygenOverlayHook.TARGET.equals(name) && OxygenOverlayHook.SHA256.equals(hash))
+            return OxygenOverlayHook.patch(bytes);
+        if (ExpeditionCollisionHook.TARGET.equals(name) && ExpeditionCollisionHook.SHA256.equals(hash))
+            return ExpeditionCollisionHook.patch(bytes);
         if (industrial != null && industrial.hash.equals(hash)) return IndustrialHooks.patch(industrial, bytes);
         throw new IllegalArgumentException("unsupported class fingerprint");
     }

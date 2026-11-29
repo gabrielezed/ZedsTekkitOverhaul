@@ -62,6 +62,8 @@ Booleans accept either capitalization. Key codes use LWJGL values 0–255. Zero 
 | `item.underwaterMask`, `item.oxygenTank`, `item.flippers` | 22012–22014 (stack IDs 22268–22270). Existing configurations receive missing keys. |
 | `item.outboardMotor`, `item.motorboat` | 22015, 22016 (stack IDs 22271, 22272). |
 | `entity.motorboat` | 240 (range 1–254). The entity saves under `ZTO.Motorboat`. |
+| `item.expeditionHull`, `item.expeditionEngine`, `item.expeditionHelm`, `item.expeditionAlternator`, `item.expeditionBelt` | 22025–22029 (stack IDs 22281–22285). |
+| `entity.expeditionBoat` | 241 (range 1–254). The native entity saves under `ZTO.ExpeditionBoat`. |
 | `integration.buildcraftOilBucketItemId` | -1 for autodetection, or the registered runtime item ID from 0–31999 |
 | `emc.profile` | Empty for compatibility values. Use escaped newlines between directives. See the [EMC profile guide](../engineering/emc-profile.md). |
 

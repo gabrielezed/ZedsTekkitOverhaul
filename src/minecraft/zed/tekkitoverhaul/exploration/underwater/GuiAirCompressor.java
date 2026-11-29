@@ -23,10 +23,13 @@ final class GuiAirCompressor extends GuiContainer {
         fontRenderer.drawString(title, (xSize - fontRenderer.getStringWidth(title)) / 2, 6, TEXT_COLOR);
         fontRenderer.drawString("Oxygen " + charge + "/" + UnderwaterBalance.OXYGEN_CAPACITY + " ticks", 42, 21, TEXT_COLOR);
         fontRenderer.drawString("Buffer " + machine.storedEU() + "/" + UnderwaterBalance.EU_CAPACITY + " EU", 42, 44, TEXT_COLOR);
-        String status = tank == null ? "Insert an Oxygen Tank" : charge == UnderwaterBalance.OXYGEN_CAPACITY
-                ? "Tank full" : machine.canCharge() ? "Charging" : "Connect an LV EU supply";
-        int statusColor = machine.canCharge() ? 0x385326
-                : tank != null && charge < UnderwaterBalance.OXYGEN_CAPACITY ? 0x743829 : TEXT_COLOR;
+        boolean charging = machine.canCharge();
+        boolean blockedIntake = !charging && !machine.hasAirIntake();
+        String status = charging ? "Charging" : blockedIntake ? "Give the grille open air"
+                : tank == null ? "Insert an Oxygen Tank" : charge == UnderwaterBalance.OXYGEN_CAPACITY
+                ? "Tank full" : "Connect an LV EU supply";
+        int statusColor = charging ? 0x385326
+                : blockedIntake || (tank != null && charge < UnderwaterBalance.OXYGEN_CAPACITY) ? 0x743829 : TEXT_COLOR;
         fontRenderer.drawString(status, 8, 59, statusColor);
         fontRenderer.drawString("Inventory", 8, 76, TEXT_COLOR);
     }

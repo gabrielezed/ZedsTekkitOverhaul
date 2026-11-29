@@ -4,7 +4,9 @@ import ic2.api.Direction;
 import ic2.api.EnergyNet;
 import ic2.api.IEnergySink;
 import net.minecraft.src.EntityPlayer;
+import net.minecraft.src.Facing;
 import net.minecraft.src.ItemStack;
+import net.minecraft.src.Material;
 import net.minecraft.src.NBTTagCompound;
 import net.minecraft.src.NBTTagInt;
 import net.minecraft.src.TileEntity;
@@ -33,7 +35,19 @@ public final class TileAirCompressor extends TileEntity implements IEnergySink, 
 
     boolean canCharge() {
         return OxygenCharge.isTank(tank) && OxygenCharge.get(tank) < UnderwaterBalance.OXYGEN_CAPACITY
-                && storedEU >= UnderwaterBalance.EU_PER_CYCLE;
+                && storedEU >= UnderwaterBalance.EU_PER_CYCLE && hasAirIntake();
+    }
+
+    boolean hasAirIntake() {
+        if (worldObj == null) return false;
+        int metadata = worldObj.getBlockMetadata(xCoord, yCoord, zCoord);
+        return airAt(BlockAirCompressor.frontFace(metadata)) || (metadata == 0 && airAt(2));
+    }
+
+    private boolean airAt(int side) {
+        int x = xCoord + Facing.offsetsXForSide[side];
+        int z = zCoord + Facing.offsetsZForSide[side];
+        return worldObj.blockExists(x, yCoord, z) && worldObj.getBlockMaterial(x, yCoord, z) == Material.air;
     }
 
     int storedEU() { return storedEU; }
@@ -46,7 +60,7 @@ public final class TileAirCompressor extends TileEntity implements IEnergySink, 
 
     @Override
     public boolean demandsEnergy() {
-        return connected && !isInvalid() && storedEU < UnderwaterBalance.EU_CAPACITY;
+        return connected && !isInvalid() && storedEU < UnderwaterBalance.EU_CAPACITY && hasAirIntake();
     }
 
     @Override

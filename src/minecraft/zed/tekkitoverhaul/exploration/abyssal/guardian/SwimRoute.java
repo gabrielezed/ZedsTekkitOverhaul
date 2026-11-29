@@ -54,6 +54,10 @@ final class SwimRoute {
     void reset() { route.clear(); refresh = 0; }
 
     boolean steer(EntityLiving actor, double x, double y, double z, double speed) {
+        return steer(actor, x, y, z, speed, null);
+    }
+
+    boolean steer(EntityLiving actor, double x, double y, double z, double speed, CustodianArena arena) {
         double dx = x - actor.posX, dy = y - actor.posY, dz = z - actor.posZ;
         double range = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (range < 0.25) return true;
@@ -77,14 +81,14 @@ final class SwimRoute {
         if (refresh > 0) refresh--;
         if (next == null && refresh == 0) {
             refresh = 16 + (actor.entityId & 7);
-            search(actor, floor(x), floor(y), floor(z));
+            search(actor, floor(x), floor(y), floor(z), arena);
             next = route.peekFirst();
         }
         if (next != null) {
             thrust(actor, next.x + 0.5 - actor.posX, next.y + 0.08 - actor.posY, next.z + 0.5 - actor.posZ, speed);
             return true;
         }
-        return feeler(actor, dx / range, dy / range, dz / range, speed);
+        return feeler(actor, dx / range, dy / range, dz / range, speed, arena);
     }
 
     private static boolean reachable(EntityLiving actor, Node node) {
@@ -92,13 +96,14 @@ final class SwimRoute {
                 node.x + 0.5 - actor.posX, node.y + 0.08 - actor.posY, node.z + 0.5 - actor.posZ);
     }
 
-    private boolean feeler(EntityLiving actor, double dx, double dy, double dz, double speed) {
+    private boolean feeler(EntityLiving actor, double dx, double dy, double dz, double speed, CustodianArena arena) {
         for (int side = 0; side < 4; side++) {
             int sign = (side & 1) == 0 ? 1 : -1;
             double x = side < 2 ? dx * 0.55 - dz * sign : dx * 0.55;
             double z = side < 2 ? dz * 0.55 + dx * sign : dz * 0.55;
             double y = side < 2 ? dy * 0.35 : sign * 0.8;
-            if (swept(actor, actor.posX, actor.posY, actor.posZ, x, y, z)) {
+            if (within(actor, arena, actor.posX + x, actor.posY + y, actor.posZ + z)
+                    && swept(actor, actor.posX, actor.posY, actor.posZ, x, y, z)) {
                 thrust(actor, x, y, z, speed * 0.75);
                 return false;
             }
@@ -106,7 +111,7 @@ final class SwimRoute {
         return false;
     }
 
-    private void search(EntityLiving actor, int tx, int ty, int tz) {
+    private void search(EntityLiving actor, int tx, int ty, int tz, CustodianArena arena) {
         route.clear();
         PriorityQueue<Node> open = new PriorityQueue<Node>();
         Set<Long> visited = new HashSet<Long>();
@@ -127,7 +132,8 @@ final class SwimRoute {
                 Node child = new Node(node.x + direction[0], node.y + direction[1], node.z + direction[2],
                         node, tx, ty, tz);
                 if (child.y < minY || child.y > maxY) continue;
-                if (visited.add(child.key()) && clear(actor, child.x + 0.5, child.y + 0.08, child.z + 0.5))
+                if (within(actor, arena, child.x + 0.5, child.y + 0.08, child.z + 0.5)
+                        && visited.add(child.key()) && clear(actor, child.x + 0.5, child.y + 0.08, child.z + 0.5))
                     open.add(child);
             }
         }
@@ -138,6 +144,10 @@ final class SwimRoute {
         } while (best != start);
         if (actor.getDistanceSq(start.x + 0.5, start.y + 0.08, start.z + 0.5) > 0.12)
             route.addFirst(start);
+    }
+
+    private static boolean within(EntityLiving actor, CustodianArena arena, double x, double y, double z) {
+        return arena == null || arena.contains(x, y, z, actor.width, actor.height);
     }
 
     static void thrust(EntityLiving actor, double x, double y, double z, double speed) {

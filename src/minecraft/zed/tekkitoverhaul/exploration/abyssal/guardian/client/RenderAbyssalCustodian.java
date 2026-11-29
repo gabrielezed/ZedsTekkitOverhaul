@@ -27,10 +27,11 @@ public final class RenderAbyssalCustodian extends RenderAquaticLiving {
         EntityAbyssalCustodian boss = (EntityAbyssalCustodian) actor;
         float direction = actor.prevRotationYaw
                 + EntityAbyssalCustodian.wrap(actor.rotationYaw - actor.prevRotationYaw) * partial;
-        if (boss.pose() == EntityAbyssalCustodian.ATTACK
-                && boss.poseTick() >= Attack.STRIKE.windup - CustodianBalance.STRIKE_LOCK
-                && boss.poseTick() <= Attack.STRIKE.windup + Attack.STRIKE.active + 14)
-            direction = boss.strikeYaw();
+        if (boss.pose() >= EntityAbyssalCustodian.ATTACK) {
+            Attack attack = Attack.values()[boss.pose() - EntityAbyssalCustodian.ATTACK];
+            float align = CustodianBalance.physicalAlignment(attack, boss.animationTick(partial));
+            direction += EntityAbyssalCustodian.wrap(boss.strikeYaw() - direction) * align;
+        }
         super.rotateCorpse(actor, age, direction, partial);
     }
 

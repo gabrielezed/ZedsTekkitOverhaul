@@ -123,6 +123,7 @@ public final class ObservatoryProbe {
         verifyLegacy(root, 5);
         verifyLegacy(root, 6);
         verifyLegacy(root, 7);
+        verifyLegacy(root, 8);
         ObservatoryFurnishingProbe evidence = new ObservatoryFurnishingProbe();
         long[] ownerLocation = null;
         int ownerScore = -1;
@@ -146,7 +147,7 @@ public final class ObservatoryProbe {
                 System.out.println("Unready native candidate at " + x + ", " + z + ": " + (site == null ? "unadmitted" : site.status()));
                 continue;
             }
-            check(site.revision() == 8 && site.count() >= 10 && site.count() <= 11, "furnished procedural plan and finite allocation");
+            check(site.revision() == 9 && site.count() >= 10 && site.count() <= 11, "furnished procedural plan and finite allocation");
             plan = field(site, "plan");
             System.out.printf("Native site seed=%d entrance=%d,%d,%d id=%x allocated=%d generation=%.0f ms%n",
                     seed, x, y, z, site.identity(), site.count(), (System.nanoTime() - generation) / 1e6);
@@ -200,6 +201,9 @@ public final class ObservatoryProbe {
                 check(saved.status().equals(site.status()), "population ledger survived save and reopen");
                 evidence.verifyReload(reopened, furniture, weed);
                 CustodianProbe.reopened(reopened, saved);
+                int[] shrine = saved.shrineChest();
+                check(pb.m[54].removeBlockByPlayer(reopened, null, shrine[0], shrine[1], shrine[2]),
+                        "native sanctuary chest can be mined after emptying");
                 verifyCaster(reopened, saved);
                 reopened.q = 0;
                 for (Object entry : new ArrayList<>(reopened.b)) {
@@ -212,6 +216,8 @@ public final class ObservatoryProbe {
                 xd terminal = world(root, name, seed);
                 load(terminal, minX, maxX, minZ, maxZ, true);
                 CustodianProbe.terminal(terminal, ObservatorySites.nearby(terminal, x, z));
+                check(terminal.a(shrine[0], shrine[1], shrine[2]) != 54 && terminal.b(shrine[0], shrine[1], shrine[2]) == null,
+                        "native reload cannot restore a destroyed sanctuary chest");
                 if (!custodianOnly) verifyWild(root, seed);
             }
             completed++;
@@ -232,6 +238,9 @@ public final class ObservatoryProbe {
             check(site != null && site.ready(owner), "owner fixture native site");
             int[] entrance = site.entrance();
             approachViews(owner, site, field(site, "plan"), previews, "owner");
+            int[] eye = site.arenaCenter();
+            eye[1] += 1;
+            AbyssalSceneSnapshot.write(owner::d, new File(previews, "owner-sanctuary.zvox"), eye, site.shrineChest());
             int[] openWater = ownerWater(owner, x, z);
             CustodianProbe.ownerSave(root, owner, site, config, x, z, entrance, openWater);
             evidence.ownerCoordinates(new File(root, CustodianProbe.OWNER_SAVE), field(site, "plan"));
@@ -290,7 +299,7 @@ public final class ObservatoryProbe {
             check(old.furnishingStatus().equals("Historical interior"), "no furnishing plan attached to an old revision");
         } else {
             check(!old.furnishingStatus().equals("Historical interior"), "revision seven keeps its native furnishings");
-            check(firstTangleweed(legacy, field(old, "plan")) == null, "revision seven's original layout has no Tangleweed");
+            if (revision == 7) check(firstTangleweed(legacy, field(old, "plan")) == null, "revision seven's original layout has no Tangleweed");
         }
         yw player = NaturalSpawnProbe.join(legacy);
         int[] approach = revision >= 6 ? old.home(1) : new int[] {x, y + 2, z};
@@ -301,6 +310,7 @@ public final class ObservatoryProbe {
         }
         check(revision == 1 ? legacy.b(EntityAbyssalGuardian.class) > 0 && legacy.b(EntityAbyssalEnderkin.class) == 0
                 : legacy.b(EntityAbyssalEnderkin.class) > 0, "historical site population species");
+        check(old.shrineChest() == null && old.rewardsDefeat(), "historical site retains the native defeat reward");
         CustodianProbe.legacy(legacy, old, player);
         System.out.println("PASS revision-" + revision + " architecture, Custodian and terminal slot compatibility");
     }

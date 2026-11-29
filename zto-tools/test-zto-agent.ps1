@@ -137,15 +137,15 @@ try {
                 if ($Focus -in 'observatory','custodian') {
                     $previews = if ($ObservatoryPreviewDirectory) {
                         [IO.Path]::GetFullPath($ObservatoryPreviewDirectory, $root)
-                    } else { Join-Path $root 'dist-zto/observatory-beta2-previews' }
+                    } else { Join-Path $root 'dist-zto/observatory-beta3-previews' }
                     $ownerArgs = @()
                     if ($CustodianOwnerSave) { $ownerArgs += 'owner-save' }
                     & $PackJava '-Xverify:all' '-Djava.awt.headless=true' '-Dzto.dev=true' "-javaagent:$agent" -cp $furnaceClasspath ObservatoryProbe $fixture.FullName $previews $Focus @ownerArgs
                     if ($LASTEXITCODE) { throw 'Native Observatory fixture failed.' }
                     if ($CustodianOwnerSave) {
                         Add-Type -AssemblyName System.IO.Compression.FileSystem
-                        $artifact = Join-Path $root "dist-zto/observatory-beta2-owner-$([guid]::NewGuid().ToString('N')).zip"
-                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Sunken Observatory - Expedition'),
+                        $artifact = Join-Path $root "dist-zto/observatory-beta3-owner-$([guid]::NewGuid().ToString('N')).zip"
+                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Sunken Observatory - Guardian'),
                             $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                         Write-Output "Owner save: $artifact"
                     }

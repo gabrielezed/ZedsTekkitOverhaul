@@ -20,6 +20,10 @@ final class ObservatoryLoot {
     private ObservatoryLoot() {}
 
     static void fill(TileEntityChest chest, ObservatoryFurnishings.Cell cell) {
+        if (cell.role == ObservatoryFurnishings.Role.SANCTUARY) {
+            chest.setInventorySlotContents(13, new ItemStack(Item.enderPearl, 2 + (int) (cell.seed & 1)));
+            return;
+        }
         List<Entry> pool = new ArrayList<Entry>();
         add(pool, Item.coal, 0, 1, 4, 13);
         add(pool, Item.ingotIron, 0, 1, 3, 10);

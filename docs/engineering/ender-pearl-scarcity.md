@@ -1,14 +1,14 @@
 # Ender Pearl scarcity
 
-The revision-seven Observatory chest pools use a local allowlist of ordinary materials and modest components. The builder rejects the effective native pearl and eye identities. Vanilla Stronghold treasure retains its own pools. Generated IC2 and BuildCraft salvage follows normal recovery and existing EMC mappings. The site-owned Custodian remains the Observatory's pearl source. [Treasure pools](observatory-furnishing.md)
+Revision-nine Observatories generate one vanilla chest in the terminal sanctuary. Its single stack contains two or three Ender Pearls determined by the immutable site layout. The native TileEntity owns collection and persistence. Divers can steal the treasure while the Custodian lives, break the chest or lose the pearls through ordinary item behavior. The stamped slice and one-time furnishing callback prevent replacement of the chest or its contents. Revision-nine defeat records the terminal encounter without issuing a pearl.
 
-Survival 0.5.1-alpha.4 makes the first legitimate defeat of an authorized Custodian yield one vanilla Ender Pearl per eligible Observatory. The provisional rule operates independently per site. The world-wide budget, selection of rewarding regions or sites and recovery of lost pearls remain open design decisions.
+Revisions 1–8 keep their original layouts and the single site-owned Custodian pearl. Ordinary side-room chest pools use their existing allowlist and exclude pearls and eyes. Vanilla Stronghold treasure retains its own pools. Generated IC2 and BuildCraft salvage follows normal recovery and existing EMC mappings. The world-wide budget and policy for lost pearls remain open design decisions. [Treasure pools](observatory-furnishing.md)
 
 ## Defeat and duplicates
 
-The native death path reaches the Custodian's ordinary drop callback. Only the canonical actor with the reserved encounter UUID can atomically commit the terminal site record. ZTO then submits one Ender Pearl to the native drop list, independent of Looting. A death callback replay or another actor with that UUID sees the terminal record. Peaceful, unload, administrative removal and manual fixture creatures cannot claim a reward.
+The native drop callback lets only the canonical actor with the reserved encounter UUID commit the terminal site record. For revisions 1–8, ZTO then submits one pearl to the native drop list, independent of Looting. A repeated callback or duplicate actor sees the terminal record. Peaceful, unload, administrative removal and manual creatures carry no Observatory reward.
 
-A durable terminal record means the opportunity has been consumed. The actual item is subject to normal collection, storage, destruction, despawn and native save timing. A crash after the record commits and before the item persists can lose the item. A corrupt record disables the encounter. A crash between admission and native entity persistence can leave a reservation with no actor. Neither case grants an automatic replacement.
+Persistence favors finite treasure if a saved chunk or actor snapshot is lost. A crash after recording a historical defeat can lose its item. An interrupted initial slice or furnishing can lose a revision-nine chest. An interrupted actor insertion can leave a reservation without a living guardian. These cases use ordinary world recovery and grant no automatically restored resources.
 
 ## Sources and EE2
 

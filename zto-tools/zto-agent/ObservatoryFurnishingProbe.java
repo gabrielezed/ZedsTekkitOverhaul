@@ -98,7 +98,9 @@ final class ObservatoryFurnishingProbe {
                 roleCounts.merge(roles[i].toString(), 1, Integer::sum);
         }
         int chestCount = count.getOrDefault("CHEST", 0);
-        check(chestCount >= 4 && chestCount <= 8, "site has four to eight native chests: " + count);
+        check(chestCount >= 5 && chestCount <= 9, "site retains the side-room chests plus the shrine: " + count);
+        check(cells.stream().filter(c -> c.kind == Kind.CHEST && c.role.equals("SANCTUARY")).count() == 1,
+                "single sanctuary chest");
         for (At at : cells) {
             if (at.kind != Kind.ITEM_PIPE && at.kind != Kind.FLUID_PIPE) continue;
             for (int[] step : new int[][] {{1,0},{0,1}}) {
@@ -140,12 +142,17 @@ final class ObservatoryFurnishingProbe {
                     aan stack = chest.k_(slot);
                     if (stack == null) continue;
                     stacks++;
+                    if (at.role.equals("SANCTUARY")) {
+                        check(stack.c == 368 && (stack.a == 2 || stack.a == 3), "native sanctuary pearl stack");
+                        continue;
+                    }
                     check(stack.c != 368 && stack.c != 381 && yr.e[stack.c] != null && stack.a > 0,
                             "allowlisted native loot has no pearl or eye");
                     if (stack.c == Ic2Items.reBattery.c) check(stack.i() == Ic2Items.reBattery.i(),
                             "native RE-Battery is uncharged");
                 }
-                check(stacks >= 2 && stacks <= 5, "weighted native chest has two to five stacks");
+                if (at.role.equals("SANCTUARY")) check(stacks == 1, "one guaranteed stack in the shrine");
+                else check(stacks >= 2 && stacks <= 5, "weighted native chest has two to five stacks");
                 at.contents = contents(chest);
                 break;
             case GENERATOR:
@@ -205,8 +212,8 @@ final class ObservatoryFurnishingProbe {
 
     void salvage(xd world, Sample sample) {
         List<At> treasure = sample.cells.stream().filter(c -> c.kind == Kind.CHEST).collect(toList());
-        sample.emptied = treasure.get(0);
-        sample.removed = treasure.get(1);
+        sample.emptied = treasure.stream().filter(c -> c.role.equals("SANCTUARY")).findFirst().get();
+        sample.removed = treasure.stream().filter(c -> c != sample.emptied).findFirst().get();
         hb chest = (hb) world.b(sample.emptied.x, sample.emptied.y, sample.emptied.z);
         for (int i = 0; i < chest.a(); i++) chest.a(i, null);
         world.g(sample.removed.x, sample.removed.y, sample.removed.z, 9);

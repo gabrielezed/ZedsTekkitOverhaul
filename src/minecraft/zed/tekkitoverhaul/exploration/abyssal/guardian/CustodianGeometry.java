@@ -13,9 +13,19 @@ final class CustodianGeometry {
 
     static Vec3D shoulder(EntityAbyssalCustodian boss, int side, float yaw) {
         double angle = Math.toRadians(yaw);
-        return Vec3D.createVector(boss.posX - side * CustodianBalance.SHOULDER * Math.cos(angle),
-                boss.boundingBox.minY + CustodianBalance.SHOULDER_Y,
-                boss.posZ - side * CustodianBalance.SHOULDER * Math.sin(angle));
+        double offset = side * CustodianBalance.SHOULDER * boss.bodyScale();
+        return Vec3D.createVector(boss.posX - offset * Math.cos(angle),
+                boss.boundingBox.minY + CustodianBalance.SHOULDER_Y * boss.bodyScale(),
+                boss.posZ - offset * Math.sin(angle));
+    }
+
+    static Vec3D tentacleRoot(EntityAbyssalCustodian boss, int limb, float yaw) {
+        double angle = Math.toRadians(yaw);
+        double x = CustodianBalance.tentacleX(limb) * boss.bodyScale() / 16;
+        double z = CustodianBalance.tentacleZ(limb) * boss.bodyScale() / 16;
+        return Vec3D.createVector(boss.posX + x * Math.cos(angle) + z * Math.sin(angle),
+                boss.boundingBox.minY + (CustodianBalance.SHOULDER_Y - CustodianBalance.SWEEP_ROOT_Y / 16) * boss.bodyScale(),
+                boss.posZ + x * Math.sin(angle) - z * Math.cos(angle));
     }
 
     static Vec3D point(Vec3D origin, float yaw, float pitch, double length) {
@@ -25,12 +35,15 @@ final class CustodianGeometry {
     }
 
     static double clearReach(World world, Vec3D origin, float yaw, float pitch) {
-        double radius = CustodianBalance.STRIKE_THICKNESS;
+        return clearReach(world, origin, yaw, pitch, CustodianBalance.STRIKE_REACH, CustodianBalance.STRIKE_THICKNESS);
+    }
+
+    static double clearReach(World world, Vec3D origin, float yaw, float pitch, double reach, double radius) {
         ArrayList<AxisAlignedBB> collisions = new ArrayList<AxisAlignedBB>();
         double clear = 0;
-        int steps = (int) Math.ceil(CustodianBalance.STRIKE_REACH * 12);
+        int steps = (int) Math.ceil(reach * 10);
         for (int step = 0; step <= steps; step++) {
-            double length = CustodianBalance.STRIKE_REACH * step / steps;
+            double length = reach * step / steps;
             Vec3D at = point(origin, yaw, pitch, length);
             AxisAlignedBB box = AxisAlignedBB.getBoundingBoxFromPool(at.xCoord - radius, at.yCoord - radius,
                     at.zCoord - radius, at.xCoord + radius, at.yCoord + radius, at.zCoord + radius);
@@ -60,7 +73,10 @@ final class CustodianGeometry {
     }
 
     static double hitDistance(EntityPlayer player, Vec3D origin, Vec3D end) {
-        double r = CustodianBalance.STRIKE_THICKNESS;
+        return hitDistance(player, origin, end, CustodianBalance.STRIKE_THICKNESS);
+    }
+
+    static double hitDistance(EntityPlayer player, Vec3D origin, Vec3D end, double r) {
         AxisAlignedBB box = player.boundingBox.expand(r, r, r);
         if (box.isVecInside(origin)) return 0;
         MovingObjectPosition hit = box.calculateIntercept(origin, end);

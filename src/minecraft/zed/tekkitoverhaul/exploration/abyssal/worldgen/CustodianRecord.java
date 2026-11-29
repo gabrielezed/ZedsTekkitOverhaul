@@ -56,7 +56,7 @@ public final class CustodianRecord {
     }
 
     public String status() {
-        return unavailable ? "unavailable" : defeated ? "defeated / reward consumed"
+        return unavailable ? "unavailable" : defeated ? "defeated"
                 : actor == null ? "unvisited" : "reserved";
     }
 

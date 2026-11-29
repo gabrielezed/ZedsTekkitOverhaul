@@ -426,7 +426,7 @@
     "runtime": "zed/textures/abyssal/custodian.png",
     "size": [128, 128],
     "alpha": "cutout",
-    "role": "Custodian enderic body, gills and articulated limb UVs",
+    "role": "Custodian enderic body, inset vents and articulated limb UVs",
     "palette": "abyssal",
     "origin": "zto-original",
     "jar": true

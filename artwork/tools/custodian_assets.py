@@ -8,8 +8,8 @@ import wave
 
 from PIL import Image, ImageDraw
 from enderic_art import (
-    ARM, HAND, LEG, SABOTEUR_HEAD, SABOTEUR_TORSO, THIEF_HEAD, THIEF_TORSO,
-    donor, embellish_gills, faces, remap,
+    ARM, HAND, LEG, SABOTEUR_HEAD, SABOTEUR_TORSO, THIEF_TORSO,
+    donor, faces, remap,
 )
 
 ART = Path(__file__).resolve().parents[1]
@@ -18,9 +18,7 @@ SOUNDS = ART.parent / "src/minecraft/zed/sounds/custodian"
 
 # UV origin, width, height, depth, material. These match CustodianModel.
 PARTS = {
-    "head": (0, 0, 14, 12, 16),
-    "left gill": (62, 0, 3, 8, 6),
-    "right gill": (81, 0, 3, 8, 6),
+    "head": (0, 0, 16, 13, 14),
     "neck": (102, 0, 6, 8, 6),
     "torso": (0, 29, 14, 22, 10),
     "mantle": (103, 30, 4, 12, 8),
@@ -52,6 +50,10 @@ CUES = {
     "resonance_release": (0.94, 123, 0.90, 1.992, 0.07, 0.06),
     "compression_charge": (1.22, 112, 0.30, 1.338, 0.23, 0.38),
     "compression_release": (1.04, 48, 2.00, 1.438, 0.16, 0.19),
+    "sweep_charge": (0.71, 73, 1.7, 1.83, 0.18, 0.25),
+    "sweep_release": (0.38, 106, 0.48, 1.35, 0.42, 0.06),
+    "lunge_charge": (0.65, 82, 1.3, 1.41, 0.16, 0.14),
+    "lunge_release": (0.35, 96, 0.43, 1.72, 0.28, 0.03),
 }
 
 
@@ -61,7 +63,7 @@ def atlas():
     thief, saboteur = donor("thief"), donor("saboteur")
     for part, uv in PARTS.items():
         if part == "head":
-            source, region = thief, THIEF_HEAD
+            source, region = saboteur, SABOTEUR_HEAD
         elif part in ("neck", "waist", "mantle"):
             source, region = saboteur, SABOTEUR_TORSO
         elif part == "torso":
@@ -73,11 +75,14 @@ def atlas():
         else:
             source, region = thief, ARM
         remap(image, source, region, uv)
-        if "gill" in part:
-            embellish_gills(image, uv)
-    remap(eyes, donor("thief_eyes"), THIEF_HEAD, PARTS["head"])
-    # Pale ribs follow the donor's violet-gray shading without replacing the skin.
+    remap(eyes, donor("saboteur_eyes"), SABOTEUR_HEAD, PARTS["head"])
+    # Keep the face bare. Recessed vents are painted into the side faces only.
     draw = ImageDraw.Draw(image)
+    for face in (0, 2):
+        x, y, w, h = faces(*PARTS["head"])[face]
+        for row in (7, 9, 11):
+            draw.line((x + w // 2 - 2, y + row, x + w // 2 + 2, y + row - 1), fill="#211c2a")
+            draw.point((x + w // 2 + 2, y + row), fill="#393342")
     x, y, _, _ = faces(*PARTS["torso"])[1]
     for i in range(5):
         r = 5 + i * 3
@@ -99,10 +104,12 @@ def atlas():
     eyes.save(SOURCES / "custodian_eyes.png")
 
 
-def audio():
+def audio(only=None):
     SOUNDS.mkdir(parents=True, exist_ok=True)
     rate = 22050
     for index, (cue, params) in enumerate(CUES.items()):
+        if only is not None and cue not in only:
+            continue
         duration, frequency, ratio, harmonic, noise, attack = params
         random = Random(5100 + index)
         phase = low = 0.0

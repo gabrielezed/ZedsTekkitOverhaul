@@ -1,5 +1,12 @@
 # ZedsTekkitOverhaul changelog
 
+## 0.5.1-beta.3 — The Guardian of the Abyss
+
+- Give the Custodian distinct Guardian and Hunter tactics, mobile recovery, bounded flanking and Riftstep, recurring physical Compression and coordinated pressure from surviving Enderkin.
+- Add Tentacle Sweep and Abyssal Lunge, improve the five existing moves and keep native melee and projectile damage.
+- Remap the Custodian's earless head from the Enderkin family and smooth swimming, attack and hurt animation on both aquatic Enderkin.
+- Build a revision-nine sanctuary with one lootable chest containing two or three Ender Pearls. Keep the one-pearl defeat reward for historical revisions and preserve EE2 scarcity and terminal encounter records.
+
 ## 0.5.1-beta.2 — Life and Remnants of the Abyss
 
 - Restore natural Diver Zombie and Diver Skeleton encounters throughout the Abyssal Trench with an independent undead schedule and placement based on the local seabed and water column.

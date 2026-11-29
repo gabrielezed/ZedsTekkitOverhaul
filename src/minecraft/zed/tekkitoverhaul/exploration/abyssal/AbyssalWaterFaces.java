@@ -31,7 +31,8 @@ public final class AbyssalWaterFaces {
         int ny = y + Facing.offsetsYForSide[side];
         int nz = z + Facing.offsetsZForSide[side];
         Block neighbor = block(access, nx, ny, nz);
-        if (side == 1 && solidMasonry(neighbor)) return false;
+        if (side == 1 && (solidMasonry(neighbor)
+                || neighbor instanceof BlockAbyssalGrowth && neighbor.isOpaqueCube())) return false;
         if (partial(neighbor)) {
             return allowsPartialFace(access, x, y, z, nx, ny, nz, side, neighbor)
                     && !floodedAlcove(access, x, y, z, nx, ny, nz, side);

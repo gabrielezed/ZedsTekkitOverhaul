@@ -83,6 +83,7 @@ try {
         if ($Focus -eq 'trench') { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/AbyssalWorldgenProbe.java' }
         if ($Focus -in 'observatory','custodian') {
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/ObservatoryProbe.java'
+            $headlessSources += Join-Path $PSScriptRoot 'zto-agent/LivingAbyssSurvey.java'
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/ObservatoryFurnishingProbe.java'
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/CustodianProbe.java'
         }
@@ -144,8 +145,8 @@ try {
                     if ($LASTEXITCODE) { throw 'Native Observatory fixture failed.' }
                     if ($CustodianOwnerSave) {
                         Add-Type -AssemblyName System.IO.Compression.FileSystem
-                        $artifact = Join-Path $root "dist-zto/observatory-beta3-owner-$([guid]::NewGuid().ToString('N')).zip"
-                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Sunken Observatory - Guardian'),
+                        $artifact = Join-Path $root "dist-zto/living-abyss-owner-$([guid]::NewGuid().ToString('N')).zip"
+                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO The Living Abyss'),
                             $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                         Write-Output "Owner save: $artifact"
                     }

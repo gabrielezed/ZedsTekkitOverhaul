@@ -2,7 +2,7 @@ package zed.tekkitoverhaul.exploration.abyssal.guardian;
 
 /** Shared server and model dimensions and timing, in blocks and ticks. */
 public final class CustodianBalance {
-    public static final int HEALTH = 80, SECOND_PHASE = 40;
+    public static final int HEALTH = 150, SECOND_PHASE = 75;
     public static final float WIDTH = 1.55F, HEIGHT = 4.45F;
     public static final double SHOULDER = 0.6875, SHOULDER_Y = 3.375;
     public static final double DETECTION = 17, STRIKE_REACH = 4.85, STRIKE_THICKNESS = 0.17, PRESSURE_RADIUS = 5.2;

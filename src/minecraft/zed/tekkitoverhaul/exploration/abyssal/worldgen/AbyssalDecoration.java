@@ -40,6 +40,7 @@ final class AbyssalDecoration {
             }
         }
         coatCliffs(chunk, plan, startX, startZ);
+        AbyssalLandscape.decorate(chunk, plan);
         formation(chunk, plan, seed);
         for (int z = 1; z < 15; z++) {
             for (int x = 1; x < 15; x++) {
@@ -137,6 +138,7 @@ final class AbyssalDecoration {
                 int dip = (roll & 256) == 0 ? -1 : 1;
                 for (int z = Math.max(0, anchorZ - reach); z <= Math.min(15, anchorZ + reach); z++) {
                     for (int x = Math.max(0, anchorX - reach); x <= Math.min(15, anchorX + reach); x++) {
+                        if (plan.openArch[x + z * 16]) continue;
                         if (plan.observatory != null && plan.observatory.coversColumn(startX + x, startZ + z)) continue;
                         int y = plan.floor[(z << 4) | x];
                         if (y < 14 || y > 47 || !coated(chunk.getBlockID(x, y, z))) continue;
@@ -178,7 +180,7 @@ final class AbyssalDecoration {
                 || id == MaterialType.PETRIFIED_CORAL.block().blockID;
     }
 
-    private static boolean water(Chunk chunk, int x, int y, int z) {
+    static boolean water(Chunk chunk, int x, int y, int z) {
         return AbyssalWorldgen.isWater(chunk.getBlockID(x, y, z)) && chunk.getBlockMetadata(x, y, z) == 0;
     }
 

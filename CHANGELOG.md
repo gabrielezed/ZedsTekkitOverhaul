@@ -1,5 +1,12 @@
 # ZedsTekkitOverhaul changelog
 
+## 0.5.1-beta.4 — The Living Abyss
+
+- Maintain local, independently replenishing Fangfish, Diver Zombie and Diver Skeleton populations in new and existing Abyssal Trench terrain.
+- Compose underwater woodlands, coral gardens, Leviathan fossils, hydrothermal vents and swim-through stone arches using continuous habitats and the existing native seabed.
+- Add recoverable Abysswood, porous crowns and vent chimneys with restrained local bubbles and ambient water sounds.
+- Raise new Custodians to 150 HP with the Hunter phase at 75 HP. Preserve saved health, combat moves and terminal rewards.
+
 ## 0.5.1-beta.3 — The Guardian of the Abyss
 
 - Give the Custodian distinct Guardian and Hunter tactics, mobile recovery, bounded flanking and Riftstep, recurring physical Compression and coordinated pressure from surviving Enderkin.

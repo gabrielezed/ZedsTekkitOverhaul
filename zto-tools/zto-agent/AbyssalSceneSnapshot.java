@@ -22,7 +22,7 @@ final class AbyssalSceneSnapshot {
         ack eye = provider.apply(camera[0] >> 4, camera[2] >> 4);
         for (int y = camera[1]; y <= Math.min(61, camera[1] + 12); y++) {
             int id = eye.a(camera[0] & 15, y, camera[2] & 15);
-            if (id == 8 || id == 9 || id >= 3039 && id <= 3043) {
+            if (id == 8 || id == 9 || id >= 3039 && id <= 3043 || id == 3052 || id == 3054) {
                 camera[1] = y;
                 break;
             }

@@ -20,6 +20,8 @@ final class BlockAbyssalMaterial extends Block {
 
     @Override public int getBlockTextureFromSideAndMetadata(int side, int meta) {
         if (blockIndexInTexture == 16 && side < 2) return 17;
+        if (meta == 1 && blockIndexInTexture == 2) return 30;
+        if (meta == 1 && blockIndexInTexture == 3) return 31;
         if (blockIndexInTexture != 6) return blockIndexInTexture;
         if (side < 2) return 24;
         return meta == 0 || side == meta ? 6 : 23;

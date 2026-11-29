@@ -17,9 +17,9 @@ import net.minecraft.src.WorldType;
 /** The native biome layers are the unmodified ocean mask. New chunks own the generated identity. */
 public final class AbyssalWorldgen {
     private static final int SEA_SURFACE = 62;
-    // A floor is at most 50 blocks below the water line. A 16-block halo
-    // contains the complete reach of the 4-rise-per-block envelope.
-    private static final int HALO = 16;
+    // The original height envelope has a maximum reach of thirteen blocks.
+    // Retain that margin even around the farthest landscape voxel.
+    private static final int HALO = 48;
     private static final int SIDE = 16 + HALO * 2;
     private static final int ORTHOGONAL_RISE = 4;
     private static final int DIAGONAL_RISE = 6;
@@ -28,14 +28,14 @@ public final class AbyssalWorldgen {
     private static final int COAST_QUARTS = 8;
     private static final BiomeGenBase[] OPEN_OCEAN = new BiomeGenBase[0];
     private static final int COAST_SIDE = 4 + 2 * COAST_QUARTS;
-    private static final Map<World, Map<Long, byte[]>> TERRAIN = new WeakHashMap<World, Map<Long, byte[]>>();
+    private static final Map<World, Map<Long, RawTerrain>> TERRAIN = new WeakHashMap<World, Map<Long, RawTerrain>>();
 
-    private static synchronized Map<Long, byte[]> terrainCache(World world) {
-        Map<Long, byte[]> result = TERRAIN.get(world);
+    private static synchronized Map<Long, RawTerrain> terrainCache(World world) {
+        Map<Long, RawTerrain> result = TERRAIN.get(world);
         if (result == null) {
-            result = new LinkedHashMap<Long, byte[]>(64, 0.75F, true) {
-                @Override protected boolean removeEldestEntry(Map.Entry<Long, byte[]> eldest) {
-                    return size() > 64;
+            result = new LinkedHashMap<Long, RawTerrain>(192, 0.75F, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<Long, RawTerrain> eldest) {
+                    return size() > 192;
                 }
             };
             TERRAIN.put(world, result);
@@ -145,6 +145,7 @@ public final class AbyssalWorldgen {
         }
         Chunk chunk = (Chunk) objects[0];
         Plan plan = (Plan) objects[1];
+        if (plan == null) return null;
         AbyssalDecoration.decorate(chunk, plan, biome.biomeID);
         if (plan != null && plan.observatory != null) ObservatorySites.build(chunk, plan, plan.observatory);
         return null;
@@ -172,43 +173,36 @@ public final class AbyssalWorldgen {
         if (!candidate) return null;
 
         WorldChunkManager manager = world.getWorldChunkManager();
-        BiomeGenBase[] ocean = manager.getBiomeGenAt(null, startX - HALO, startZ - HALO, SIDE, SIDE, false);
         int[] nativeFloor = new int[SIDE * SIDE];
         int[] desired = new int[SIDE * SIDE];
         double[] strength = new double[256];
-        Map<Long, byte[]> density = terrainCache(world);
+        Map<Long, RawTerrain> density = terrainCache(world);
         ChunkProviderGenerate sampler = null;
-        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-            int wx = startX + dx * 16, wz = startZ + dz * 16;
-            BiomeGenBase[] shore = coast(manager, wx, wz);
-            // Raw density sampling only. This never requests or populates a chunk.
+        int haloChunks = HALO / 16;
+        for (int dz = -haloChunks; dz <= haloChunks; dz++) for (int dx = -haloChunks; dx <= haloChunks; dx++) {
             long key = ((long) (chunkX + dx) << 32) | ((chunkZ + dz) & 0xffffffffL);
-            byte[] raw = density.get(key);
+            RawTerrain raw = density.get(key);
             if (raw == null) {
                 if (sampler == null) sampler = new ChunkProviderGenerate(world, seed, false);
-                raw = new byte[32768];
-                sampler.generateTerrain(chunkX + dx, chunkZ + dz, raw);
+                raw = new RawTerrain(sampler, manager, seed, chunkX + dx, chunkZ + dz);
                 density.put(key, raw);
             }
             boolean owned = dx == 0 && dz == 0;
             for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-                int index = (z + (dz + 1) * 16) * SIDE + x + (dx + 1) * 16;
-                int offset = (x << 11) | (z << 7);
-                BiomeGenBase nativeBiome = owned ? biomes[x + z * 16] : ocean[index];
-                int floor = seabed(raw, offset);
+                int index = (z + (dz + haloChunks) * 16) * SIDE + x + (dx + haloChunks) * 16;
+                int column = x + z * 16;
+                int floor = raw.floor[column], safe = raw.cut[column];
                 nativeFloor[index] = floor;
-                double influence = nativeBiome == BiomeGenBase.ocean && raw[offset + SEA_SURFACE + 1] == 0
-                        && isWater(raw[offset + SEA_SURFACE] & 255)
-                        ? TrenchRegion.influence(seed, wx + x, wz + z) * coastWeight(shore, x, z) : 0;
-                if (owned) strength[x + z * 16] = influence;
-                int target = influence < 0.015 ? floor : Math.max(12, TrenchRegion.seabed(
-                        TrenchRegion.relief(seed, wx + x, wz + z), floor, influence));
-                // Keep every cut cell in continuous native geological substrate.
-                int safe = floor;
-                while (safe > target && geology(raw[offset + safe] & 255)
-                        && geology(raw[offset + safe - 1] & 255)
-                        && (!owned || (geology(terrain[offset + safe] & 255)
-                        && geology(terrain[offset + safe - 1] & 255)))) safe--;
+                if (owned) {
+                    if (biomes[column] != BiomeGenBase.ocean) safe = floor;
+                    strength[column] = raw.influence[column];
+                    int offset = (x << 11) | (z << 7);
+                    for (int y = floor; y > safe; y--) {
+                        if (geology(terrain[offset + y] & 255) && geology(terrain[offset + y - 1] & 255)) continue;
+                        safe = y;
+                        break;
+                    }
+                }
                 desired[index] = safe;
             }
         }
@@ -226,6 +220,34 @@ public final class AbyssalWorldgen {
             for (int y = target + 1; y <= floor; y++) terrain[offset + y] = (byte) Block.waterStill.blockID;
         }
         return plan;
+    }
+
+    /** Cache the unmodified native substrate and its pre-envelope result, independent of chunk ownership. */
+    private static final class RawTerrain {
+        final int[] floor = new int[256], cut = new int[256];
+        final double[] influence = new double[256];
+
+        RawTerrain(ChunkProviderGenerate sampler, WorldChunkManager manager, long seed, int cx, int cz) {
+            int wx = cx << 4, wz = cz << 4;
+            byte[] raw = new byte[32768];
+            sampler.generateTerrain(cx, cz, raw);
+            BiomeGenBase[] shore = coast(manager, wx, wz);
+            BiomeGenBase[] ocean = manager.getBiomeGenAt(null, wx, wz, 16, 16, false);
+            for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                int column = x + z * 16, offset = (x << 11) | (z << 7);
+                int base = seabed(raw, offset);
+                floor[column] = base;
+                double strength = ocean[column] == BiomeGenBase.ocean && raw[offset + SEA_SURFACE + 1] == 0
+                        && isWater(raw[offset + SEA_SURFACE] & 255)
+                        ? TrenchRegion.influence(seed, wx + x, wz + z) * coastWeight(shore, x, z) : 0;
+                influence[column] = strength;
+                int target = strength < 0.015 ? base : Math.max(12, TrenchRegion.seabed(
+                        TrenchRegion.relief(seed, wx + x, wz + z), base, strength));
+                while (base > target && geology(raw[offset + base] & 255) && geology(raw[offset + base - 1] & 255))
+                    base--;
+                cut[column] = base;
+            }
+        }
     }
 
     private static int seabed(byte[] terrain, int offset) {
@@ -264,6 +286,7 @@ public final class AbyssalWorldgen {
     static final class Plan {
         final long seed;
         final int[] floor = new int[256];
+        final boolean[] openArch = new boolean[256];
         final double[] influence = new double[256];
         ObservatorySites.Site observatory;
 

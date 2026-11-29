@@ -23,14 +23,14 @@ import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 /** Exercises the reobfuscated Custodian in the existing disposable native Observatory fixture. */
 final class CustodianProbe {
     private static final int PEARL = 368, EYE = 381;
-    static final String OWNER_SAVE = "ZTO Sunken Observatory - Guardian";
+    static final String OWNER_SAVE = "ZTO The Living Abyss";
 
     static void ownerSave(File root, xd world, Site site, ZtoConfig config, int x, int z, int[] entrance,
                           int[] openWater) throws Exception {
         yw diver = fixturePlayer(world);
         admit(world, site, diver);
         EntityAbyssalCustodian boss = actor(world);
-        check(boss.bb() == 80, "owner fixture contains a legitimate full-health Custodian");
+        check(boss.bb() == CustodianBalance.HEALTH, "owner fixture contains a legitimate full-health Custodian");
         world.b(diver);
 
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
@@ -58,6 +58,7 @@ final class CustodianProbe {
         chest.a(23, new aan(ic2.common.Ic2Items.insulatedCopperCableItem.c, 4,
                 ic2.common.Ic2Items.insulatedCopperCableItem.i()));
         chest.a(24, new aan(263, 12, 0));
+        chest.a(25, new aan(333, 1, 0));
         world.g(x - 1, 65, z + 1, 54);
         hb advanced = (hb) world.b(x - 1, 65, z + 1);
         Method ic2 = Class.forName("ic2.api.Items").getMethod("getItem", String.class);
@@ -208,7 +209,7 @@ final class CustodianProbe {
         check(world.b(EntityAbyssalCustodian.class) == 1, "historical Custodian admission");
         EntityAbyssalCustodian boss = actor(world);
         int before = pearls(world);
-        boss.a(md.a(player), 100);
+        boss.a(md.a(player), CustodianBalance.HEALTH + 20);
         check(pearls(world) == before + 1 && !site.custodian().available(),
                 "historical native death still issues exactly one pearl");
     }
@@ -281,7 +282,7 @@ final class CustodianProbe {
         EntityAbyssalCustodian boss = new EntityAbyssalCustodian(world);
         boss.c(x, y, z, 0, 0);
         check(AquaticDevelopment.insertManual(boss), "insert actor in flooded tactical fixture");
-        if (phaseTwo) boss.l(40);
+        if (phaseTwo) boss.l(CustodianBalance.SECOND_PHASE);
         ArrayList<nm> shots = new ArrayList<>();
         int hits = 0, breaks = 0, counters = 0, launched = 0;
         int lastHealth = boss.bb(), lastDiverHealth = player.bb();
@@ -360,7 +361,7 @@ final class CustodianProbe {
         }
         admit(world, site, player);
         EntityAbyssalCustodian boss = actor(world);
-        check(boss.bb() == 80 && site.custodian().status().equals("reserved"), "native admission and health");
+        check(boss.bb() == CustodianBalance.HEALTH && site.custodian().status().equals("reserved"), "native admission and health");
         int[] shrine = site.shrineChest();
         if (shrine != null) {
             hb chest = (hb) world.b(shrine[0], shrine[1], shrine[2]);
@@ -433,7 +434,7 @@ final class CustodianProbe {
         begin.invoke(combat, Attack.BLINK);
         advance(advance, combat, Attack.BLINK.windup + 1);
         double span = Math.sqrt(square(boss.o - x) + square(boss.p - y) + square(boss.q - z));
-        check(span >= CustodianBalance.BLINK_MIN && span <= CustodianBalance.BLINK_MAX && boss.bb() == 80,
+        check(span >= CustodianBalance.BLINK_MIN && span <= CustodianBalance.BLINK_MAX && boss.bb() == CustodianBalance.HEALTH,
                 "Riftstep changes native position while preserving health");
         advance(advance, combat, Attack.BLINK.recover);
         place(boss, x, y, z);
@@ -441,26 +442,34 @@ final class CustodianProbe {
         verifyPhysical(world, boss, player, combat, begin, advance);
         verifyResonance(world, boss, begin, advance, combat);
         verifyCompression(world, boss, combat, begin, advance);
-        boss.l(40);
+        boss.l(CustodianBalance.SECOND_PHASE);
         boss.B();
         method(combat, "tick").invoke(combat);
         method(combat, "tick").invoke(combat);
-        check(boss.pose() == EntityAbyssalCustodian.TRANSITION && boss.bb() == 40,
+        check(boss.pose() == EntityAbyssalCustodian.TRANSITION && boss.bb() == CustodianBalance.SECOND_PHASE,
                 "phase two transforms without healing");
 
         place(player, x, y + 25, z);
         player.B();
         method(combat, "tick").invoke(combat);
-        check(boss.pose() == EntityAbyssalCustodian.DORMANT && boss.bb() == 40, "retreat stops the attack without healing");
+        check(boss.pose() == EntityAbyssalCustodian.DORMANT && boss.bb() == CustodianBalance.SECOND_PHASE, "retreat stops the attack without healing");
         world.q = 0;
         boss.J_();
-        check(!boss.G && boss.bb() == 40 && pearls(world) == 0, "Peaceful suspends boss without a reward or health reset");
+        check(!boss.G && boss.bb() == CustodianBalance.SECOND_PHASE && pearls(world) == 0, "Peaceful suspends boss without a reward or health reset");
         world.q = 2;
 
         Method resize = method(boss, "resize", float.class);
         check((Boolean) resize.invoke(boss, CustodianBalance.COMPRESSED_SCALE), "save the actual arena actor compressed");
         ady tag = new ady();
         check(boss.c(tag), "site-owned boss writes native NBT");
+        for (int legacyHealth : new int[] {80, 61, 0}) {
+            tag.a("Health", (short) legacyHealth);
+            EntityAbyssalCustodian migrated = new EntityAbyssalCustodian(world);
+            migrated.e(tag);
+            check(migrated.bb() == legacyHealth && migrated.M() == (legacyHealth > 0),
+                    "legacy health is preserved and zero health stays terminal");
+        }
+        tag.a("Health", (short) boss.bb());
         EntityAbyssalCustodian duplicate = new EntityAbyssalCustodian(world);
         duplicate.e(tag);
         check(world.a(duplicate), "insert duplicate for reconciliation");
@@ -472,7 +481,7 @@ final class CustodianProbe {
 
     static void reopened(xd world, Site site) throws Exception {
         EntityAbyssalCustodian boss = actor(world);
-        check(boss.bb() == 40 && (Boolean) field(boss, "phaseTwo") && Math.abs(boss.bodyScale() - 0.38F) < 0.001F,
+        check(boss.bb() == CustodianBalance.SECOND_PHASE && (Boolean) field(boss, "phaseTwo") && Math.abs(boss.bodyScale() - 0.38F) < 0.001F,
                 "native world reload preserves HP, phase and physical Compression");
         yw player = fixturePlayer(world);
         place(player, boss.o, boss.p + 1.2, boss.q + 3);
@@ -480,7 +489,7 @@ final class CustodianProbe {
         aan looting = new aan(267, 1, 0);
         looting.a(jt.n, 3);
         player.ap.a[player.ap.c] = looting;
-        boss.a(md.a(player), 100);
+        boss.a(md.a(player), CustodianBalance.HEALTH + 20);
         check(pearls(world) == pearls && site.custodian().status().startsWith("defeated"),
                 "revision-nine native defeat is terminal and drops no pearl");
         boss.a(md.a(player));

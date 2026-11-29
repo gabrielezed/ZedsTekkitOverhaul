@@ -26,7 +26,10 @@ public final class AbyssalRegistry {
         CARVED("abyssalCarved", "Carved Abyssal Bricks", 18, 2.0F),
         FRIEZE("abyssalFrieze", "Abyssal Frieze", 19, 2.0F),
         GRATE("abyssalGrate", "Abyssal Grate", 20, 2.0F),
-        PEDESTAL("abyssalPedestal", "Abyssal Pedestal", 21, 2.0F);
+        PEDESTAL("abyssalPedestal", "Abyssal Pedestal", 21, 2.0F),
+        ABYSSWOOD("abysswood", "Abysswood", 25, 1.5F),
+        CROWN("abysswoodCrown", "Abysswood Crown", 27, 0.2F),
+        VENT("ventChimney", "Vent Chimney", 28, 1.5F);
 
         final String key, displayName;
         final int texture;
@@ -51,6 +54,10 @@ public final class AbyssalRegistry {
         return block instanceof BlockMarineOrganism;
     }
 
+    public static boolean showsInMarineCatalog(Block block) {
+        return block != null && (isMarineOrganism(block) || block == MaterialType.CROWN.block());
+    }
+
     private AbyssalRegistry() {}
 
     public static void register(ZtoConfig config, int marineModel) {
@@ -72,6 +79,10 @@ public final class AbyssalRegistry {
                 case STAIRS: type.block = new AbyssalArchitecture.Stairs(id, MaterialType.BRICKS.block, type.key); break;
                 case ERODED_STAIRS: type.block = new AbyssalArchitecture.Stairs(id, MaterialType.ERODED_BRICKS.block, type.key); break;
                 case SLAB: case GRATE: case PEDESTAL: type.block = new AbyssalArchitecture.Partial(id, type); break;
+                case ABYSSWOOD: case CROWN: case VENT:
+                    type.block = new BlockAbyssalGrowth(id, type.texture, type.key, type == MaterialType.CROWN,
+                            type == MaterialType.VENT);
+                    break;
                 default:
                     type.block = new BlockAbyssalMaterial(id, type.texture, type.key, type.hardness, sediment,
                             type == MaterialType.LAMP ? 5 : 0);

@@ -108,6 +108,13 @@ public final class ObservatorySites {
         return new ObservatoryPlanFive(id, x, z, 0, 12, ObservatoryPlanFive.FRAMES, 1);
     }
 
+    /** Leave the potential site and its approaches clear regardless of reservation order. */
+    static boolean reservesLandscape(long seed, int x, int z, int reach) {
+        ObservatoryPlan plan = candidate(seed, Math.floorDiv(x, GRID), Math.floorDiv(z, GRID));
+        int margin = ObservatoryPlanSix.RADIUS + 8 + reach;
+        return plan != null && Math.abs(x - plan.x) <= margin && Math.abs(z - plan.z) <= margin;
+    }
+
     static Site prepare(World world, int cx, int cz) {
         if (!supported(world)) return null;
         int gx = Math.floorDiv(cx << 4, GRID), gz = Math.floorDiv(cz << 4, GRID);

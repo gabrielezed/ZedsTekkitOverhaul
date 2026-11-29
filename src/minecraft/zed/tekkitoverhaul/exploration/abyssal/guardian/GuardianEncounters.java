@@ -40,7 +40,7 @@ public final class GuardianEncounters {
             if (ready || site.usesLocalPatrols()) materialize(world, player, site);
         }
         long tick = world.getWorldTime();
-        if (tick % 100 == 0 || tick % 120 == 0 || tick % 320 == 0) WildAquaticEncounters.tick(world, player, x, z, site, tick);
+        WildAquaticEncounters.tick(world, player, x, z, site, tick);
     }
 
     private static void materialize(World world, EntityPlayer player, Site site) {

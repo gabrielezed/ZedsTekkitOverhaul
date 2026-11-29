@@ -49,6 +49,8 @@ def textures(furnishings=()):
 
 def tile(block, axis, sign, metadata):
     if 3032 <= block <= 3043:
+        if metadata == 1 and block in (3034, 3035):
+            return 14 + block - 3034, 1
         if block == 3038 and (axis == 1 or metadata and (axis, sign) != {
             2: (2, -1), 3: (2, 1), 4: (0, -1), 5: (0, 1)
         }.get(metadata)):
@@ -57,7 +59,8 @@ def tile(block, axis, sign, metadata):
                 3043: 13}.get(block, block - 3032), 0
     return {
         3044: (4, 0), 3045: (5, 0), 3046: (4, 0), 3047: (1 if axis == 1 else 0, 1),
-        3048: (2, 1), 3049: (3, 1), 3050: (4, 1), 3051: (6 if axis == 1 else 5, 1)
+        3048: (2, 1), 3049: (3, 1), 3050: (4, 1), 3051: (6 if axis == 1 else 5, 1),
+        3053: (10 if axis == 1 else 9, 1), 3055: (13 if axis == 1 and sign > 0 else 12, 1)
     }.get(block, (1 if block in (3, 12, 13) else 0, 0))
 
 
@@ -83,6 +86,12 @@ def cutouts(block, data, above, origin, ray):
         planes = ((.0625, .0625, .9375, .9375), (.9375, .0625, .0625, .9375))
         height = 1
         cell = 7 if above == 3039 else 8
+    elif block == 3054:
+        planes = ((.05, .05, .95, .95), (.95, .05, .05, .95))
+        height, cell = 1, 27
+    elif block == 3052:
+        planes = ((.125, .125, .875, .875), (.875, .125, .125, .875))
+        height, cell = 1, 15
     else:
         planes = ((.125, .125, .875, .875), (.875, .125, .125, .875))
         height, cell = (.5625, 9) if block == 3040 else (.5, 13)
@@ -207,11 +216,11 @@ def render(blocks, camera, target, path, size=(480, 300), furnishings=None, faci
                 if block in WATER:
                     continue
                 origin = camera[0] - x, camera[1] - y, camera[2] - z
-                if block in (3039, 3040, 3041, 3043):
+                if block in (3039, 3040, 3041, 3043, 3052, 3054):
                     above = blocks.get((x, y + 1, z), (0, 0, 0))[0]
                     hits = sorted(cutouts(block, metadata, above, origin, ray))
-                    visible = [(d, palette[c, 0][s, t]) for d, s, t, c in hits
-                               if d >= distance - 1e-6 and palette[c, 0][s, t][3]]
+                    visible = [(d, palette[c % 16, c // 16][s, t]) for d, s, t, c in hits
+                               if d >= distance - 1e-6 and palette[c % 16, c // 16][s, t][3]]
                     if not visible:
                         continue
                     distance, (r, g, b, alpha) = visible[0]

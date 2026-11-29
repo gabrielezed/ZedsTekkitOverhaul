@@ -17,12 +17,21 @@ The undead inherit the classic Zombie and Skeleton classes. The attached mask, l
 
 The shared swimmer derives width and height from each creature's current collision box. It first sweeps its clearance through water, tries short local alternatives, and uses a cached path of at most 18 steps and 192 expanded nodes. Native collision resolves actual movement. A full-height diver requires more clearance than a Fangfish or Enderkin. Each species keeps its own targeting, attack and recovery behavior. Land Zombies, Skeletons and player arrows keep their native handling.
 
-In beta.1, the Trench's ordinary encounter roll succeeded once per seven 320-tick evaluations. A candidate could rise at most two blocks above the player and was rejected below Y28. A player at Y25 or lower had no possible Diver placement.
+In beta.1, a swimmer at Y25 or lower could never get a Diver encounter. Beta.2 restored deep placement, but Zombie and Skeleton still shared a rare ticket, each species had a low local cap and the combined Trench population stopped at six. A loaded population of 70 native hostiles could deny every Trench admission.
 
-A submerged player in a saved Trench column gets independent opportunities. Fangfish keep their one-in-two ticket every 100 ticks at player Y56 and below, with 12 candidates in Y12–42. Aquatic undead get a one-in-three ticket every 120 ticks at player Y60 and below. The undead search checks at most 16 candidates per group member, tests the actual seabed and water column at Y12–56 and accepts positions 14–32 blocks away. Zombies favor the terrace search. Skeletons favor the water column and require two clear horizontal exits from their candidate. Both must have the full native submerged collision volume and stay outside the swimmer's immediate visible cone. A group roll yields a single Diver in 66% of tickets, two in 29%, and three in 5%, before placement and cap checks.
+Beta.4 replenishes wildlife around a submerged Survival player in a saved Trench column. Each species has its own offset schedule and a bounded search through already loaded chunks.
 
-Within the loaded 48-block neighborhood the Trench permits up to two Fangfish, three Zombies, two Skeletons and six combined. Ordinary oceans keep a one-in-ten ticket per 320 ticks and a combined limit of four. Both paths count successful group insertions immediately and reject new actors at 70 loaded native hostiles. The Trench inherits the native Ocean Squid entry. Earlier Observatory layouts keep their exclusion buffer, and revisions six and seven exclude the actual occupied voxels, leaving the surrounding natural water available. The revision-seven population and readiness rules are covered in [Sunken Observatory](sunken-observatory.md).
+| Species | Ticks between opportunities | Local cap | Group roll |
+| --- | ---: | ---: | ---: |
+| Diver Zombie | 100 | 10 | 2–4 |
+| Diver Skeleton | 120 | 6 | 1–3 |
+| Abyssal Fangfish | 140 | 5 | 1–2 |
+| Combined | — | 18 | — |
+
+The local census uses the player's box expanded by 48 blocks. The admission budget leaves up to two openings for each other species. Groups first try their preferred habitats, with an opportunity to use other Trench water. Zombies stay near actual solid support, Skeletons choose higher water with room for their full body and Fangfish favor the lower water column. Sites near a submerged overhang can supply a separate pocket. Leaders start 21–46 blocks from the swimmer, with the visible forward cone excluded inside 36 blocks. Followers are spaced around the leader. The normal swimming and despawn code owns the actors after successful native insertion.
+
+The independent Trench budget applies even when native hostile counts are high. The ordinary Ocean path keeps its one-in-ten ticket per 320 ticks, four-actor combined cap and native hostile gate. The Trench inherits the native Ocean Squid entry. Earlier Observatory layouts keep their exclusion buffer, and newer layouts exclude their actual occupied voxels. Finite wildlife and Custodian readiness remain governed by the [Sunken Observatory](sunken-observatory.md).
 
 Use `-Dzto.dev=true` and **Numpad 1 → Biome Ecology → Observatory** for the layout revision, ledger, nearest aquatic actor and local block, metadata and block light. A save marked `.zto-disposable-test` also exposes a four-species selector and fixture spawn button. Manual actors require clear submerged positions, are capped locally, and leave no persisted actor or Observatory slot.
 
-**Wild Spawns** shows session counters for evaluations, tickets, successful species, native and local caps, habitat, depth, loaded chunks, water, clearance, ruin exclusion, distance, visibility and native insertion. See the [candidate's pinned-runtime observations](../agents/survival-051-beta2.md).
+**Wild Spawns** shows the live local census and session counts for per-species cycles, candidate attempts and successful insertions. Rejection counters cover caps, habitat preference, unloaded chunks, water, clearance, ruin exclusion, distance, visibility and native insertion. See the [candidate walkthrough](../agents/survival-051-beta4.md).

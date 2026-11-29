@@ -230,9 +230,9 @@ final class CustodianCombat {
                     && GuardianEncounters.casters(target, true) == 0 && !responders().isEmpty())
                 utility[Attack.RESONANCE.ordinal()] = 58 + (range > 6 ? 13 : 0) - (arrowThreat ? 19 : 0);
 
-            if (arrowThreat && hunter && range > 3.5 && !theft) {
+            if (arrowThreat && hunter && !theft) {
                 utility[Attack.STRIKE.ordinal()] -= 13;
-                utility[Attack.LUNGE.ordinal()] -= compressed ? 11 : 20;
+                utility[Attack.LUNGE.ordinal()] -= compressed && previous == Attack.BLINK ? 8 : 25;
             }
 
             Attack best = null;
@@ -316,11 +316,15 @@ final class CustodianCombat {
         double away = Math.atan2(boss.posZ - diver.zCoord, boss.posX - diver.xCoord);
         double score = Double.NEGATIVE_INFINITY;
         Vec3D best = null;
+        boolean kite = intent == 0 && arrowThreat && boss.secondPhase();
+        double rangeNow = center().distanceTo(diver);
+        double turn = intent < 0 ? 0.55 : kite ? rangeNow < 6.5 ? 0.91 : 1.93 : 1.52;
+        double gap = intent < 0 ? 5.3 : kite ? 7.4 : 4.6;
         for (int i = 0; i < 8; i++) {
             int sign = ((i & 1) == 0) == strafeRight ? 1 : -1;
-            double angle = away + sign * (intent < 0 ? 0.55 : 1.52);
-            double height = i < 2 ? 0.35 : i < 4 ? 1.9 : i < 6 ? -1.65 : 0;
-            double span = arrowThreat || intent < 0 ? 3.5 : 2.8;
+            double angle = away + sign * turn;
+            double height = i < 2 ? 0.35 : i < 4 ? 2.2 : i < 6 ? -1.9 : 0;
+            double span = kite ? 4.1 : arrowThreat || intent < 0 ? 3.5 : 2.8;
             double x = arena.xWithin(boss.posX + Math.cos(angle) * span, boss.width);
             double y = arena.yWithin(feet + height, boss.height);
             double z = arena.zWithin(boss.posZ + Math.sin(angle) * span, boss.width);
@@ -329,7 +333,7 @@ final class CustodianCombat {
             Vec3D at = Vec3D.createVector(x, y + boss.height * 0.5, z);
             double range = at.distanceTo(diver);
             boolean cover = !CustodianGeometry.visible(boss.worldObj, at, diver);
-            double value = -Math.abs(range - (intent < 0 ? 5.3 : 4.6))
+            double value = -Math.abs(range - gap)
                     + Math.abs(y - feet) * (arrowThreat || boss.secondPhase() ? 0.95 : 0.14)
                     + (cover ? arrowThreat || intent < 0 ? 1.5 : -1.1 : 0.35)
                     + (sign == (strafeRight ? 1 : -1) ? 0.45 : 0);
@@ -585,7 +589,8 @@ final class CustodianCombat {
             double opposite = (x - diver.xCoord) * (boss.posX - diver.xCoord)
                     + (z - diver.zCoord) * (boss.posZ - diver.zCoord);
             boolean exposed = CustodianGeometry.visible(boss.worldObj, arrival, diver);
-            double candidate = -Math.abs(range - (arrowThreat ? 5.1 : 4.2))
+            double idealRange = !arrowThreat ? 4.2 : boss.secondPhase() && boss.bodyScale() >= 0.99 ? 6.4 : 5.1;
+            double candidate = -Math.abs(range - idealRange)
                     + Math.abs(y - boss.boundingBox.minY) * (boss.secondPhase() || arrowThreat ? 0.85 : 0.35)
                     + (opposite < 0 ? 1.65 : 0) + (exposed ? 1.7 : arrowThreat ? 2.0 : -1.1);
             if (arena.shrine != null && !boss.secondPhase() && shrineThreat(diver))

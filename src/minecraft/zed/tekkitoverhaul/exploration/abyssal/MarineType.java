@@ -11,7 +11,8 @@ public enum MarineType {
     ALGAE("ribbonAlgae", "Ribbon Algae", "ribbonAlgaeCutting", "Ribbon Algae Cutting", 9, 1, 9),
     FAN_CORAL("deepwaterFanCoral", "Deepwater Fan Coral", "fanCoralFragment", "Fan Coral Fragment", 10, 2, 14),
     SPONGE("tubeSponge", "Tube Sponge", "spongeCutting", "Sponge Cutting", 14, 3, 11),
-    ANEMONE("ghostAnemone", "Ghost Anemone", "luminousPolyp", "Luminous Polyp", 13, 4, 8);
+    ANEMONE("ghostAnemone", "Ghost Anemone", "luminousPolyp", "Luminous Polyp", 13, 4, 8),
+    TANGLEWEED("tangleweed", "Tangleweed", "tangleweedCutting", "Tangleweed Cutting", 15, 6, 16);
 
     final String key, displayName, itemKey, itemName;
     final int tile, itemTile, height;
@@ -30,6 +31,10 @@ public enum MarineType {
 
     public Block block() {
         return organism;
+    }
+
+    public int occupiedWaterMetadata() {
+        return organism.occupiedMetadata(0);
     }
 
     /** Generation-only placement. The caller supplies an owned, unlit native chunk. */

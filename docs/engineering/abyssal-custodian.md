@@ -20,7 +20,7 @@ The beta.1 second pass adds a deeper head, flared gills and a ribbed shoulder ma
 
 The redesigned body carries four individually phased four-part tentacles. Front and rear roots are separated in depth and width. Tapered upper arms and separate forearms deform around the shoulder and elbow. The narrow neck allows independent head tracking. The body turns at bounded rates while the renderer interpolates across the shortest yaw arc. The strike commits its own direction and shares shoulder coordinates between Java hit geometry and model.
 
-The body and eye atlases are 128 × 128. Their faces remap original Thief and Saboteur textures at nearest-neighbor resolution. The gills and ribs add small original accents. The renderer observes the authoritative strike length, elevation clearance and body scale. Mono cues include Compression contraction and re-expansion.
+The body and eye atlases are 128 × 128. Their faces remap original Thief and Saboteur textures at nearest-neighbor resolution. The gills and ribs add small original accents. The model holds the torso, neck and shoulders at fixed anatomical dimensions. Awakening, phase change, Riftstep and Resonance use lean, arm lift and tentacle spread. The renderer reads authoritative strike length and whole-body scale. Horizontal slip, vertical movement and turn rate shape the swimming pose and tentacle follow-through. The head tracks the diver independently.
 
 Run `python artwork/tools/custodian_assets.py` then export the textures. After MCP compilation, run `python artwork/tools/custodian_previews.py` for poses, scale and the enderic family sheet under `artwork/previews/custodian`. Set `ZTO_REFINEMENT_BASELINE` to the old local mod JAR to include the previous Enderkin atlas. The preview recorder uses the authored Java model and native UV quads.
 
@@ -30,7 +30,7 @@ Beta.1 adds small mineral-grey accents along the tentacles. Successive joints tr
 
 ## Combat
 
-The creature starts at 80 HP. A vulnerable diver within 17 blocks who enters the chamber territory can trigger a 24-tick awakening. Phase two starts once at 40 HP or below after the active attack cycle. It has a 28-tick transformation, shorter Riftstep cooldown and more frequent repositioning. Damage values and recovery windows carry across both phases.
+The creature starts at 80 HP. A vulnerable diver within 17 blocks who enters the chamber territory can trigger a 24-tick awakening. Phase two starts once at 40 HP or below after the active attack cycle. It has a 28-tick transformation, shorter Riftstep cooldown and more frequent repositioning. Damage values and attack timings carry across both phases.
 
 | Attack | Wind-up / active / recovery | Effect |
 | --- | --- | --- |
@@ -41,6 +41,8 @@ The creature starts at 80 HP. A vulnerable diver within 17 blocks who enters the
 | Enderic Resonance | 26 / 1 / 32 ticks | Signals at most two living, loaded, same-site Enderkin for 48 ticks. Eligible actors approach using their existing swimming, pursuit and casting constraints. Independent cooldown is 220 ticks after recovery. Revision-one fish cannot respond. |
 
 Context and cooldowns affect attack choice. The previous selection receives lower weight. The player can break line of sight, move out of the locked strike, use vertical space or retreat. The Custodian applies no oxygen cost, forced player displacement through blocks, arena lock, healing, replacement minions or boss bar.
+
+The combat controller tracks recent damage taken from its diver. Two sustained melee hits can prompt Repulsion or a brief swim away. Two accepted projectile hits can prompt a lateral and vertical maneuver, Compression or Riftstep. A reactive maneuver spends a 96-tick opportunity in phase one or 78 ticks in phase two. Committed attacks resolve before reactive movement; an eligible recovery can already start repositioning. Swim destinations use loaded-water sweeps. Riftstep samples up to 16 full-body landings, favors a useful angle and elevation, then rechecks clearance and diver distance on release. Compression samples paths for its smaller collision box and resumes pursuit only after a validated expansion. It remains possible to wound the boss during every phase.
 
 Compression preserves the feet anchor, native identity, health, damage eligibility and encounter state. Expansion takes at least 24 ticks, followed by recovery. If geometry blocks expansion, the Custodian remains smaller and looks for clearance. The native scale is saved in entity NBT. Original alpha.4 actors from before the resize field reopen at 55% and use the same validated expansion path. Compression cooldown is 280 ticks in phase one and 205 in phase two.
 

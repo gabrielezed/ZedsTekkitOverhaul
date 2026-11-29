@@ -1,5 +1,9 @@
 # Sunken Observatory
 
+## Revision eight
+
+New reservations layer sheltered Tangleweed colonies onto the revision-seven furnished layout. The immutable room graph and native furniture stay keyed to the same site identity. All Trench-qualified anchors now reach the bounded layout survey. The earlier lottery kept five of eight possible hash tickets. Earlier site records keep their accepted revision, even when the rest of their reserved slices are first generated after the update. [Specification audit and survey](../agents/survival-051-spec-audit.md)
+
 The Observatory gives the Abyssal Trench a destination for a diving expedition. Follow the weathered columns to the entrance and learn the route through flooded chambers, junctions and changes of level. Oxygen, lights, temporary refuges, mining and advanced Tekkit equipment remain ordinary sandbox tools.
 
 ## Revision seven

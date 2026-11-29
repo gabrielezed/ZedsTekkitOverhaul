@@ -7,12 +7,12 @@ public final class CustodianBalance {
     public static final double SHOULDER = 0.6875, SHOULDER_Y = 3.375;
     public static final double DETECTION = 17, STRIKE_REACH = 4.85, STRIKE_THICKNESS = 0.17, PRESSURE_RADIUS = 6;
     public static final int STRIKE_DAMAGE = 5, PRESSURE_DAMAGE = 2;
-    public static final double PATROL = 0.09, CRUISE = 0.13, REPOSITION = 0.17, PRESSURE_FORCE = 0.46;
+    public static final double PATROL = 0.09, CRUISE = 0.15, REPOSITION = 0.19, EVADE = 0.23, PRESSURE_FORCE = 0.46;
+    public static final int STRIKE_LOCK = 6;
     public static final int BLINK_MIN = 4, BLINK_MAX = 9, BLINK_CANDIDATES = 16;
     public static final int BLINK_COOLDOWN = 132, BLINK_COOLDOWN_TWO = 92, PRESSURE_COOLDOWN = 108;
     public static final int RESONANCE_COOLDOWN = 220, RESONANCE_LIMIT = 2, RESONANCE_SIGNAL = 48;
     public static final int AWAKEN = 24, TRANSITION = 28;
-    public static final double EXTENDED_HEIGHT = 5.9;
     public static final float COMPRESSED_SCALE = 0.38F;
     public static final int COMPRESSION_EXPAND = 24, COMPRESSION_COOLDOWN = 280, COMPRESSION_COOLDOWN_TWO = 205;
 

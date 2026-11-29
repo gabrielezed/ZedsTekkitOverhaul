@@ -9,24 +9,28 @@ import java.util.Map;
 import net.minecraft.src.Block;
 import static zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPlan.WATER;
 
-/** Frozen furnishing policy for revision seven. Descriptors carry intent, never live inventory state. */
+/** Frozen revision-seven furnishing policy with a final vegetation layer from revision eight. */
 final class ObservatoryFurnishings {
     private static final int FIRST_CODE = 32;
     private static final long ROLE_SALT = 0xA35C3144DAEE301BL, COMPOSITION_SALT = 0xAE05323AECA46979L;
     private static final long MACHINE_SALT = 0xEE575F38D03234B7L, DAMAGE_SALT = 0x65B2376829711187L;
     private static final long LOOT_SALT = 0xE8671321B15EF111L;
+    private static final long COLONY_SALT = 0xA7824A8F28E7DDD7L;
 
     enum Role { QUIET, ARCHIVE, STORAGE, WORKSHOP, POWER, PUMP, GALLERY, CISTERN, COLLAPSED }
 
     enum Kind {
         BOOKSHELF(Block.bookShelf), BARS(Block.fenceIron), TABLE(Block.workbench),
         PLANKS(Block.planks), GLASS(Block.thinGlass), RUBBLE(Block.cobblestoneMossy),
-        CHEST(null), GENERATOR(null), CABLE(null), ITEM_PIPE(null), FLUID_PIPE(null), ENGINE(null), TANK(null);
+        CHEST(null), GENERATOR(null), CABLE(null), ITEM_PIPE(null), FLUID_PIPE(null), ENGINE(null), TANK(null),
+        TANGLEWEED(null);
 
         final Block block;
         final int code = FIRST_CODE + ordinal();
 
         Kind(Block block) { this.block = block; }
+
+        boolean installation() { return block == null && this != TANGLEWEED; }
 
         static Kind from(int code) {
             return code >= FIRST_CODE && code < FIRST_CODE + CATALOG.length ? CATALOG[code - FIRST_CODE] : null;
@@ -117,6 +121,59 @@ final class ObservatoryFurnishings {
                     || role == Role.ARCHIVE || role == Role.COLLAPSED)
                 cache(pieces[i], i, -side(i), pieces[i].length - 3);
         }
+        if (plan.revision() >= ObservatoryPlanSix.RECLAIMED) colonies(pieces);
+    }
+
+    private void colonies(ObservatoryPiece[] pieces) {
+        int colonies = 0;
+        for (int room = 2; room < pieces.length && colonies < 4; room++) {
+            Role role = roles[room];
+            ObservatoryPiece p = pieces[room];
+            boolean sheltered = role == Role.ARCHIVE || role == Role.COLLAPSED || role == Role.POWER
+                    || role == Role.PUMP || role == Role.CISTERN || role == Role.GALLERY;
+            long roll = mix(COLONY_SALT, room, 0);
+            if (!sheltered || p.kind.half < 3 || (roll & 3) == 0) continue;
+            if (colony(p, room, roll)) colonies++;
+        }
+        // Even a heavily occupied layout can keep a single overgrown side recess.
+        for (int room = 2; room < pieces.length && colonies == 0; room++) {
+            ObservatoryPiece p = pieces[room];
+            if (p.kind.chamber() && p.kind != ObservatoryPiece.Kind.ARENA && p.kind != ObservatoryPiece.Kind.ANTECHAMBER
+                    && colony(p, room, mix(COLONY_SALT, room, 1))) colonies++;
+        }
+    }
+
+    private boolean colony(ObservatoryPiece p, int room, long roll) {
+        int side = (roll & 4) == 0 ? 1 : -1;
+        int start = Math.floorMod((int) (roll >> 8), p.length - 2);
+        for (int direction : new int[] {side, -side}) {
+            for (int u = p.kind.half - 1; u >= 2; u--) {
+                int wall = direction * u;
+                for (int offset = 0; offset < p.length - 2; offset++) {
+                    int v = 1 + (start + offset) % (p.length - 2);
+                    if (!plant(p, room, wall, v)) continue;
+                    int adjacent = v + ((roll & 8) == 0 ? 1 : -1);
+                    if (!plant(p, room, wall, adjacent)) plant(p, room, wall, 2 * v - adjacent);
+                    if (u > 2 && (roll & 16) != 0) plant(p, room, wall - direction, adjacent);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean plant(ObservatoryPiece p, int room, int u, int v) {
+        if (!fits(p, room, u, v, 1, Kind.TANGLEWEED)) return false;
+        int x = p.xAt(u, v), y = p.floor(v) + 1, z = p.zAt(u, v);
+        int floor = plan.masonry(x, y - 1, z) & 255;
+        if (floor == WATER || floor == ObservatoryPlan.UNTOUCHED
+                || (plan.masonry(x, y + 1, z) & 255) != WATER || at(x, y + 1, z) != null) return false;
+        // Keep the immediate approaches to chests and interactive machinery clear.
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            Cell neighbor = at(x + dx, y, z + dz);
+            if (neighbor != null && neighbor.kind.installation()) return false;
+        }
+        return put(p, room, u, v, 1, Kind.TANGLEWEED);
     }
 
     private void compose(ObservatoryPiece p, int room) {
@@ -252,9 +309,9 @@ final class ObservatoryFurnishings {
         // Leave the side-port approaches and their turn into the center lane open.
         if (plan.portOpen(room, u < 0 ? 2 : 3) && Math.abs(v - p.length / 2) <= 1) return false;
         int x = p.xAt(u, v), y = p.floor(v) + rise, z = p.zAt(u, v);
-        if (kind.block == null && ((x & 15) == 0 || (x & 15) == 15 || (z & 15) == 0 || (z & 15) == 15)) return false;
+        if (kind.installation() && ((x & 15) == 0 || (x & 15) == 15 || (z & 15) == 0 || (z & 15) == 15)) return false;
         if ((plan.masonry(x, y, z) & 255) != WATER || at(x, y, z) != null) return false;
-        if (kind.block == null && rise == 1 && (plan.masonry(x, y - 1, z) & 255) == WATER) return false;
+        if (kind.installation() && rise == 1 && (plan.masonry(x, y - 1, z) & 255) == WATER) return false;
         if (kind == Kind.CHEST) {
             int inward = u > 0 ? -1 : 1;
             int frontX = p.xAt(u + inward, v), frontZ = p.zAt(u + inward, v);
@@ -278,7 +335,7 @@ final class ObservatoryFurnishings {
         int facing = dz < 0 ? 2 : dz > 0 ? 3 : dx < 0 ? 4 : 5;
         Cell cell = new Cell(kind, roles[room], x, y, z, facing, mix(LOOT_SALT, room, (u + 10) * 32 + v));
         geometry.put(plan.index(x, y, z), cell);
-        if (kind.block == null) {
+        if (kind.installation()) {
             long key = slice(x, z);
             List<Cell> cells = installations.get(key);
             if (cells == null) {

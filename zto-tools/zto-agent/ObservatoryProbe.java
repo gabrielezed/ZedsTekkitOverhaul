@@ -80,6 +80,7 @@ public final class ObservatoryProbe {
         CustodianProbe.verifyCreativeCatalog(config);
         zed.tekkitoverhaul.emc.EnderPearlScarcity.register();
         verifyDamageFeedback(root);
+        CustodianProbe.tacticalSwimming(world(root, "custodian-sparring", 501));
         Class<?> planClass = Class.forName("zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPlan");
         Method candidate = method(ObservatorySites.class, "candidate", long.class, int.class, int.class);
         Method survey = method(ObservatorySites.class, "procedural", xd.class, planClass);
@@ -121,6 +122,7 @@ public final class ObservatoryProbe {
         verifyLegacy(root, 4);
         verifyLegacy(root, 5);
         verifyLegacy(root, 6);
+        verifyLegacy(root, 7);
         ObservatoryFurnishingProbe evidence = new ObservatoryFurnishingProbe();
         long[] ownerLocation = null;
         int ownerScore = -1;
@@ -144,7 +146,7 @@ public final class ObservatoryProbe {
                 System.out.println("Unready native candidate at " + x + ", " + z + ": " + (site == null ? "unadmitted" : site.status()));
                 continue;
             }
-            check(site.revision() == 7 && site.count() >= 10 && site.count() <= 11, "furnished procedural plan and finite allocation");
+            check(site.revision() == 8 && site.count() >= 10 && site.count() <= 11, "furnished procedural plan and finite allocation");
             plan = field(site, "plan");
             System.out.printf("Native site seed=%d entrance=%d,%d,%d id=%x allocated=%d generation=%.0f ms%n",
                     seed, x, y, z, site.identity(), site.count(), (System.nanoTime() - generation) / 1e6);
@@ -183,6 +185,9 @@ public final class ObservatoryProbe {
                 int modifiedX = x, modifiedZ = z;
                 world.g(modifiedX, y + 2, modifiedZ, 5);
                 evidence.salvage(world, furniture);
+                int[] weed = firstTangleweed(world, plan);
+                check(weed != null && zed.tekkitoverhaul.exploration.abyssal.MarineType.valueOf("TANGLEWEED").block()
+                        .removeBlockByPlayer(world, null, weed[0], weed[1], weed[2]), "native colony can be cleared");
                 world.z().a(true, null);
                 ce.a.a();
                 agp.a();
@@ -193,7 +198,7 @@ public final class ObservatoryProbe {
                 check(reopened.a(modifiedX, y + 2, modifiedZ) == 5, "player edit survived without repair");
                 check(reopened.b(EntityAbyssalEnderkin.class) > 0, "living population reopened from native entity NBT");
                 check(saved.status().equals(site.status()), "population ledger survived save and reopen");
-                evidence.verifyReload(reopened, furniture);
+                evidence.verifyReload(reopened, furniture, weed);
                 CustodianProbe.reopened(reopened, saved);
                 verifyCaster(reopened, saved);
                 reopened.q = 0;
@@ -217,7 +222,7 @@ public final class ObservatoryProbe {
         System.out.printf("Native admission: %d of %d surveyed sites exercised to completion%n", completed, surveyed);
         if (ownerSave) {
             long[] sample = ownerLocation;
-            xd owner = world(root, CustodianProbe.OWNER_SAVE, sample[0], 1);
+            xd owner = world(root, CustodianProbe.OWNER_SAVE, sample[0], 0);
             Object anchor = candidate.invoke(null, sample[0], (int) sample[1], (int) sample[2]);
             Object plan = survey.invoke(null, owner, anchor);
             load(owner, get(plan, "minX") >> 4, get(plan, "maxX") >> 4,
@@ -249,7 +254,7 @@ public final class ObservatoryProbe {
         Files.createDirectories(directory.toPath());
         Object plan = method(ObservatorySites.class, "candidate", long.class, int.class, int.class)
                 .invoke(null, seed, -3, 1);
-        if (revision == 6) {
+        if (revision >= 6) {
             plan = method(ObservatorySites.class, "procedural", xd.class,
                     typeWithField(plan.getClass(), "id")).invoke(null, legacy, plan);
             y = 11;
@@ -264,7 +269,7 @@ public final class ObservatoryProbe {
             stream.writeInt(x);
             stream.writeInt(z);
             stream.writeInt(y);
-            if (revision == 6) {
+            if (revision >= 6) {
                 method(plan.getClass(), "write", DataOutputStream.class).invoke(plan, stream);
             } else if (revision >= 4) {
                 stream.writeByte(12);
@@ -281,9 +286,14 @@ public final class ObservatoryProbe {
         Site old = ObservatorySites.nearby(legacy, x, z);
         check(old != null && old.revision() == revision && old.ready(legacy) && old.consumed(0) && old.terminal(0)
                 && (revision >= 3 ? old.count() >= 8 && old.count() <= 12 : old.count() >= 16), "historical layout and finite slot allocation remain readable");
-        check(old.furnishingStatus().equals("Historical interior"), "no furnishing plan attached to an old revision");
+        if (revision < 7) {
+            check(old.furnishingStatus().equals("Historical interior"), "no furnishing plan attached to an old revision");
+        } else {
+            check(!old.furnishingStatus().equals("Historical interior"), "revision seven keeps its native furnishings");
+            check(firstTangleweed(legacy, field(old, "plan")) == null, "revision seven's original layout has no Tangleweed");
+        }
         yw player = NaturalSpawnProbe.join(legacy);
-        int[] approach = revision == 6 ? old.home(1) : new int[] {x, y + 2, z};
+        int[] approach = revision >= 6 ? old.home(1) : new int[] {x, y + 2, z};
         player.c(approach[0] + 0.5, approach[1] + 1, approach[2] + 0.5, 180, 0);
         for (int tick = 0; tick < 1800; tick += 20) {
             legacy.a((long) tick);
@@ -434,6 +444,13 @@ public final class ObservatoryProbe {
         water.d(1031, 82, 1024, 3046);
         check(renderer.n(pb.D, 1030, 82, 1024), "lava retains its native contact quad");
         System.out.println("PASS pinned OptiFine water faces on six sides of five submerged shapes, masonry, open water and lava");
+
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+            renderCell(water, 1040 + dx, 82 + dy, 1040 + dz, 9);
+        water.b(1041, 82, 1040, 3052, 8);
+        check(!renderer.n(pb.B, 1040, 82, 1040), "adjacent occupied water produces no false water quad");
+        renderCell(water, 1040, 83, 1040, 0);
+        check(renderer.n(pb.B, 1040, 82, 1040), "real water surface remains visible beside Tangleweed");
 
         int[] furnishings = {54, 101, 102, ic2.common.Ic2Items.insulatedCopperCableBlock.c,
                 BuildCraftTransport.genericPipeBlock.bO, BuildCraftEnergy.engineBlock.bO, BuildCraftFactory.tankBlock.bO};
@@ -1030,6 +1047,7 @@ public final class ObservatoryProbe {
                 "native population preserves the authored volume: " + nativeChanges + "/" + authored
                         + ", water=" + wetChanges + ", lost=" + lostWater);
         int[] start = site.entrance(), boss = site.arenaCenter();
+        check(firstTangleweed(world, plan) != null, "native interior contains sheltered Tangleweed");
         check(swimmable(world, start, boss, null, plan), "actually generated water route is navigable");
         for (Object piece : pieces) {
             int dir = get(piece, "direction"), v = get(piece, "length") / 2;
@@ -1049,6 +1067,17 @@ public final class ObservatoryProbe {
             if (sample == 0) approachViews(world, site, plan, previews, "sample-0");
         }
         return signature;
+    }
+
+    static int[] firstTangleweed(xd world, Object plan) throws Exception {
+        int weed = zed.tekkitoverhaul.exploration.abyssal.MarineType.valueOf("TANGLEWEED").block().bO;
+        for (int x = get(plan, "minX"); x <= get(plan, "maxX"); x++) {
+            for (int z = get(plan, "minZ"); z <= get(plan, "maxZ"); z++) {
+                if (!world.z().a(x >> 4, z >> 4)) continue;
+                for (int y = 11; y < 52; y++) if (world.a(x, y, z) == weed) return new int[] {x, y, z};
+            }
+        }
+        return null;
     }
 
     private static void approachViews(xd world, Site site, Object plan, File previews, String prefix) throws Exception {

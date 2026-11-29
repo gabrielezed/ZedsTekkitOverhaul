@@ -133,6 +133,8 @@ public final class ZtoConfig {
         abyssalIds.put("block.abyssalGrate", values.block("abyssalGrate", 3050));
         abyssalIds.put("block.abyssalPedestal", values.block("abyssalPedestal", 3051));
         abyssalIds.put("item.creatureEgg", values.item("creatureEgg", 22023));
+        abyssalIds.put("block.tangleweed", values.block("tangleweed", 3052));
+        abyssalIds.put("item.tangleweedCutting", values.item("tangleweedCutting", 22024));
         motorboatEntity = values.integer("entity.motorboat", 240, 1, 254, false);
         for (DistillationPartType type : DistillationPartType.values()) {
             parts[type.index] = values.block(type.modelName, 3010 + type.index);

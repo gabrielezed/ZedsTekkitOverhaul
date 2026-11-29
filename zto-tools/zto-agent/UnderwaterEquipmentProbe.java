@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import zed.tekkitoverhaul.config.ZtoConfigLoader;
 import zed.tekkitoverhaul.distillation.DistillationRegistry;
 import zed.tekkitoverhaul.agent.ZTOAgent;
+import zed.tekkitoverhaul.exploration.abyssal.MarineType;
 import zed.tekkitoverhaul.exploration.underwater.TileAirCompressor;
 import zed.tekkitoverhaul.exploration.underwater.UnderwaterRegistry;
 
@@ -93,6 +94,7 @@ public final class UnderwaterEquipmentProbe {
         verifyBreathing(world, diver);
         verifyTankRecovery(world);
         verifySwimming(world, diver);
+        verifyTangleweed(world, diver);
         verifyMachine(root, world, diver);
     }
 
@@ -158,6 +160,10 @@ public final class UnderwaterEquipmentProbe {
                     "place occupied native water before rendering");
             checkDensity(fog, renderer, density, 0.02F / 3.5F);
             check(uploads.size() == 3, "Kelp enables enhancement without redundant Clear Water upload");
+            world.b(x, y, z, 9, 0);
+            check(MarineType.valueOf("TANGLEWEED").place(world, x, y, z, 0), "plant Tangleweed in camera cell");
+            checkDensity(fog, renderer, density, 0.02F / 3.5F);
+            check(uploads.size() == 3, "Tangleweed preserves native water fog and lightmap");
             Method nativeUpdate = lr.class.getDeclaredMethod("e");
             nativeUpdate.setAccessible(true);
             nativeUpdate.invoke(renderer);
@@ -383,6 +389,55 @@ public final class UnderwaterEquipmentProbe {
             diver.a_(0F, forward);
         }
         return diver.o - 297.5D;
+    }
+
+    private static void verifyTangleweed(Fixture world, yw diver) {
+        int x = 293, y = 6, z = 293;
+        world.g(x, y - 1, z, 1);
+        world.g(x, y, z, 9);
+        world.g(x, y + 1, z, 9);
+        double[] open = tangleweedTravel(diver, x, y, z);
+        MarineType weed = MarineType.valueOf("TANGLEWEED");
+        check(weed.place(world, x, y, z, 0), "cutting places into full submerged water");
+        pb plant = weed.block();
+        check(plant.c(world, x, y, z) == null && world.e(x, y, z) == 8,
+                "full-depth occupied water has no collision box");
+        double[] tangled = tangleweedTravel(diver, x, y, z);
+        for (int axis = 0; axis < 3; axis++)
+            check(Math.abs(tangled[axis] / open[axis] - 0.55) < 1E-6, "repeatable 55% displacement on axis " + axis);
+        for (int i = 3; i < 6; i++)
+            check(Math.abs(tangled[i] - open[i]) < 1E-6, "drag preserves stored velocity on axis " + (i - 3));
+        diver.c(x + .5, y, z + .5, 0, 0);
+        diver.B();
+        check(diver.H(), "player still swims in occupied water");
+        check(plant.a(8, world.r, 0) == 22280, "ordinary harvest supplies a recoverable cutting");
+        check(plant.removeBlockByPlayer(world, diver, x, y, z) && world.a(x, y, z) == 9 && world.e(x, y, z) == 0,
+                "ordinary removal restores native source water");
+        double[] cleared = tangleweedTravel(diver, x, y, z);
+        for (int i = 0; i < open.length; i++)
+            check(Math.abs(cleared[i] - open[i]) < 1E-6, "cleared cell restores native swim " + i);
+        System.out.println("PASS Tangleweed applies 45% drag to all displacement axes without accumulating velocity loss");
+    }
+
+    private static double[] tangleweedTravel(yw diver, int x, int y, int z) {
+        double[] result = new double[6];
+        diver.ap.b[0] = null;
+        diver.r = 0.11;
+        diver.s = 0.24;
+        diver.t = 0.06;
+        for (int tick = 0; tick < 5; tick++) {
+            diver.c(x + .5, y, z + .5, 0, 0);
+            diver.B();
+            double beforeY = diver.p;
+            diver.a_(0F, 1F);
+            result[0] += diver.o - x - .5;
+            result[1] += diver.p - beforeY;
+            result[2] += diver.q - z - .5;
+        }
+        result[3] = diver.r;
+        result[4] = diver.s;
+        result[5] = diver.t;
+        return result;
     }
 
     private static void verifyMachine(File root, Fixture world, yw diver) throws Exception {

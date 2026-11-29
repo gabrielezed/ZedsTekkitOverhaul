@@ -12,11 +12,11 @@ SOLIDS = (
 )
 PLANTS = (
     ("Kelp stem", 7, 16), ("Kelp tip", 8, 16), ("Ribbon Algae", 9, 9),
-    ("Deepwater Fan Coral", 10, 14), ("Tube Sponge", 14, 11), ("Ghost Anemone", 13, 8),
+    ("Deepwater Fan Coral", 10, 14), ("Tube Sponge", 14, 11), ("Ghost Anemone", 13, 8), ("Tangleweed", 15, 16),
 )
 RESOURCES = (
     "Kelp Frond", "Ribbon Algae Cutting", "Fan Coral Fragment",
-    "Sponge Cutting", "Luminous Polyp", "Abyssal Shell",
+    "Sponge Cutting", "Luminous Polyp", "Abyssal Shell", "Tangleweed Cutting",
 )
 
 

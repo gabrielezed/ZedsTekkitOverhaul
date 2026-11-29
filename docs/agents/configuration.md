@@ -71,6 +71,8 @@ Observatories and Abyssal Guardians use the existing Trench biome setting and th
 
 The alpha.2 decoration keys extend the block defaults with 3032–3043 and the item constructor defaults with 22017–22022. See the [complete key and ID table](../engineering/abyssal-decoration.md). Existing configurations receive the new keys while retaining their current assignments.
 
+The beta.2 expedition follow-up appends `block.tangleweed=3052` and `item.tangleweedCutting=22024` (stack ID 22280). Revision-eight Observatory chunks store these plants as ordinary extended block storage with water metadata 8. Earlier site records retain their original revision.
+
 Keep assigned IDs stable for existing worlds. Block IDs use 1–4095, flowing IDs use 1–4094, and item constructor IDs use 0–31743. Inventory item IDs are constructor IDs plus 256. Registry collisions still fail with a diagnostic. Restore the original assignment before opening saves after an ID error. Existing configurations receive missing Motorboat registry keys. The Motorboat saves its own fuel and bucket slots.
 
 ## Legacy ownership inventory

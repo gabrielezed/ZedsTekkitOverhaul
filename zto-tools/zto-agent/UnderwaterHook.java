@@ -14,6 +14,9 @@ final class UnderwaterHook implements Opcodes {
     private static final String LIVING_SHA = "3711d2b407c6ff0a4860094492c10c3a81c49e5032dd5226b4a547f3b945b24b";
     private static final String RENDERER_SHA = "029d4557456bd198178c82958392db88c2ba9b7e16c478470e724184027f81a5";
     private static final int GL_FOG_DENSITY = 2914;
+    private static final String SWIM_MOTION = "rst";
+    // The pinned method uses slots 0–7. This double is confined to the first water move.
+    private static final int WATER_MULTIPLIER = 8;
 
     private UnderwaterHook() {}
 
@@ -29,7 +32,7 @@ final class UnderwaterHook implements Opcodes {
         boolean living = LIVING.equals(target);
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-        int[] calls = new int[5];
+        int[] calls = new int[7];
         reader.accept(new ClassVisitor(ASM9, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
@@ -41,7 +44,8 @@ final class UnderwaterHook implements Opcodes {
                 return out;
             }
         }, 0);
-        if (living ? calls[0] != 1 || calls[1] != 3 : calls[2] != 1 || calls[3] != 1 || calls[4] != 2) {
+        if (living ? calls[0] != 1 || calls[1] != 3 || calls[5] != 3 || calls[6] != 1
+                : calls[2] != 1 || calls[3] != 1 || calls[4] != 2) {
             throw new IllegalStateException("Unexpected underwater call sites in " + target);
         }
         return writer.toByteArray();
@@ -65,14 +69,38 @@ final class UnderwaterHook implements Opcodes {
 
     private static MethodVisitor swim(MethodVisitor out, int[] calls) {
         return new MethodVisitor(ASM9, out) {
+            private boolean waterMove;
+
+            @Override
+            public void visitFieldInsn(int opcode, String owner, String name, String desc) {
+                super.visitFieldInsn(opcode, owner, name, desc);
+                if (waterMove && opcode == GETFIELD && owner.equals(LIVING) && desc.equals("D")
+                        && calls[5] < SWIM_MOTION.length() && name.equals(SWIM_MOTION.substring(calls[5], calls[5] + 1))) {
+                    super.visitVarInsn(DLOAD, WATER_MULTIPLIER);
+                    super.visitInsn(DMUL);
+                    calls[5]++;
+                }
+            }
+
             @Override
             public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-                if (opcode == INVOKEVIRTUAL && owner.equals(LIVING) && name.equals("a") && desc.equals("(FFF)V")
-                        && ++calls[1] == 1) {
+                boolean thrust = opcode == INVOKEVIRTUAL && owner.equals(LIVING) && name.equals("a")
+                        && desc.equals("(FFF)V") && ++calls[1] == 1;
+                if (thrust) {
                     super.visitVarInsn(ALOAD, 0);
                     super.visitMethodInsn(INVOKESTATIC, ZTOAgent.BRIDGE, "underwaterThrust", "(FLjava/lang/Object;)F", false);
                 }
                 super.visitMethodInsn(opcode, owner, name, desc, itf);
+                if (thrust) {
+                    super.visitVarInsn(ALOAD, 0);
+                    super.visitMethodInsn(INVOKESTATIC, ZTOAgent.BRIDGE, "underwaterDisplacement", "(Ljava/lang/Object;)D", false);
+                    super.visitVarInsn(DSTORE, WATER_MULTIPLIER);
+                    waterMove = true;
+                } else if (waterMove && opcode == INVOKEVIRTUAL && owner.equals(LIVING) && name.equals("b")
+                        && desc.equals("(DDD)V")) {
+                    calls[6]++;
+                    waterMove = false;
+                }
             }
         };
     }

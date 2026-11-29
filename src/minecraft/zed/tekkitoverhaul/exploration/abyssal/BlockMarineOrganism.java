@@ -23,7 +23,7 @@ final class BlockMarineOrganism extends Block {
         this.dropId = dropId;
         this.model = model;
         setBlockName("zto." + type.key);
-        setHardness(0.0F);
+        setHardness(type == MarineType.TANGLEWEED ? 0.15F : 0.0F);
         setLightOpacity(3);
         setRequiresSelfNotify();
         setLightValue(type == MarineType.ANEMONE ? 3 / 15.0F : 0);
@@ -89,6 +89,9 @@ final class BlockMarineOrganism extends Block {
     }
 
     private boolean remove(World world, int x, int y, int z) {
+        if (type == MarineType.TANGLEWEED) {
+            return world.setBlockWithNotify(x, y, z, Block.waterStill.blockID);
+        }
         boolean hasSource = sourceAt(world, x, y + 1, z) || sourceAt(world, x - 1, y, z)
                 || sourceAt(world, x + 1, y, z) || sourceAt(world, x, y, z - 1)
                 || sourceAt(world, x, y, z + 1);

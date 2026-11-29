@@ -6,6 +6,7 @@ import net.minecraft.src.EntityLiving;
 import net.minecraft.src.OpenGlHelper;
 import net.minecraft.src.Render;
 import org.lwjgl.opengl.GL11;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance.Attack;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
 
@@ -26,7 +27,9 @@ public final class RenderAbyssalCustodian extends RenderAquaticLiving {
         EntityAbyssalCustodian boss = (EntityAbyssalCustodian) actor;
         float direction = actor.prevRotationYaw
                 + EntityAbyssalCustodian.wrap(actor.rotationYaw - actor.prevRotationYaw) * partial;
-        if (boss.pose() == EntityAbyssalCustodian.ATTACK && boss.poseTick() >= Attack.STRIKE.windup - 6)
+        if (boss.pose() == EntityAbyssalCustodian.ATTACK
+                && boss.poseTick() >= Attack.STRIKE.windup - CustodianBalance.STRIKE_LOCK
+                && boss.poseTick() <= Attack.STRIKE.windup + Attack.STRIKE.active + 14)
             direction = boss.strikeYaw();
         super.rotateCorpse(actor, age, direction, partial);
     }

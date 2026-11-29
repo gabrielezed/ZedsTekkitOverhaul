@@ -13,6 +13,7 @@ import java.util.Map;
 import zed.tekkitoverhaul.config.ZtoConfig;
 import zed.tekkitoverhaul.emc.EmcIntegration;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.AquaticDevelopment;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance.Attack;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalEnderkin;
@@ -22,7 +23,7 @@ import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 /** Exercises the reobfuscated Custodian in the existing disposable native Observatory fixture. */
 final class CustodianProbe {
     private static final int PEARL = 368, EYE = 381;
-    static final String OWNER_SAVE = "ZTO Sunken Observatory - Life and Remnants";
+    static final String OWNER_SAVE = "ZTO Sunken Observatory - Expedition";
 
     static void ownerSave(File root, xd world, Site site, ZtoConfig config, int x, int z, int[] entrance,
                           int[] openWater) throws Exception {
@@ -52,6 +53,11 @@ final class CustodianProbe {
         chest.a(18, new aan(config.abyssalId("block.abyssalLamp"), 8, 0));
         chest.a(19, new aan(261, 1, 0));
         chest.a(20, new aan(262, 32, 0));
+        chest.a(21, new aan(config.airCompressor, 1, 0));
+        chest.a(22, new aan(ic2.common.Ic2Items.generator.c, 1, ic2.common.Ic2Items.generator.i()));
+        chest.a(23, new aan(ic2.common.Ic2Items.insulatedCopperCableItem.c, 4,
+                ic2.common.Ic2Items.insulatedCopperCableItem.i()));
+        chest.a(24, new aan(263, 12, 0));
         world.g(x - 2, 65, z, 3047);
         world.g(x - 2, 66, z, 3038);
         world.g(x - 2, 67, z, 3049);
@@ -64,11 +70,13 @@ final class CustodianProbe {
         world.g(openWater[0], 64, openWater[2], 3047);
         world.g(openWater[0], 65, openWater[2], 3038);
         ArrayList<String> locations = new ArrayList<>();
-        locations.add("Disposable Creative world. Equip the mask, flippers and a charged tank from the platform chest.");
-        locations.add("Switch to Survival for combat. The Observatory has a legitimate Custodian.");
+        locations.add("Disposable Survival world. Equip the mask, flippers and a charged tank from the platform chest.");
+        locations.add("The chest also contains a bow and iron sword, plus a Generator, insulated copper cable, coal and an Air Compressor.");
+        locations.add("The Observatory has a legitimate Custodian. Use a return dive to compare sword and bow tactics.");
         locations.add("Platform " + x + ", 65, " + z);
         locations.add("Entrance " + java.util.Arrays.toString(entrance));
         locations.add("Open water for Creative Spawn Eggs " + java.util.Arrays.toString(openWater));
+        locations.add("Sheltered Tangleweed " + java.util.Arrays.toString(ObservatoryProbe.firstTangleweed(world, field(site, "plan"))));
         nearbyHabitats(world, x, z, locations);
         world.a(true, null);
         world.n();
@@ -185,9 +193,87 @@ final class CustodianProbe {
         check(world.b(EntityAbyssalCustodian.class) == 1, "revision-one Custodian admission");
     }
 
+    static void tacticalSwimming(xd world) throws Exception {
+        double x = 1024.5, y = 84.08, z = 1024.5;
+        for (int cx = 63; cx <= 65; cx++) for (int cz = 63; cz <= 65; cz++) world.d(cx, cz);
+        for (int bx = 1014; bx <= 1034; bx++) for (int bz = 1014; bz <= 1034; bz++)
+            for (int by = 79; by <= 95; by++) world.g(bx, by, bz, by == 79 ? 1 : 9);
+        int[] melee = spar(world, x, y, z, false, false);
+        int[] bow = spar(world, x, y, z, true, false);
+        int[] phaseTwo = spar(world, x, y, z, true, true);
+        check(melee[0] >= 2 && melee[1] > 0 && melee[2] > 0,
+                "sustained sword pressure permits damage and prompts disengagement and counterattacks");
+        check(bow[0] >= 2 && bow[3] >= 2 && bow[4] >= 3,
+                "native arrows can wound the Custodian while it changes range and elevation");
+        check(phaseTwo[0] >= 2 && phaseTwo[3] >= 2,
+                "phase-two repositioning leaves projectile counterplay");
+    }
+
+    private static int[] spar(xd world, double x, double y, double z, boolean bow, boolean phaseTwo) throws Exception {
+        world.r.setSeed(501L);
+        yw player = fixturePlayer(world);
+        double playerZ = z + (bow ? 4.5 : 2.5);
+        place(player, x, y + 1.3, playerZ);
+        player.ap.a[0] = new aan(bow ? 261 : 267, 1, 0);
+        EntityAbyssalCustodian boss = new EntityAbyssalCustodian(world);
+        boss.c(x, y, z, 0, 0);
+        check(AquaticDevelopment.insertManual(boss), "insert actor in flooded tactical fixture");
+        if (phaseTwo) boss.l(40);
+        ArrayList<nm> shots = new ArrayList<>();
+        int hits = 0, breaks = 0, counters = 0, launched = 0;
+        int lastHealth = boss.bb(), lastDiverHealth = player.bb();
+        double minY = y, maxY = y, minX = x, maxX = x, minZ = z, maxZ = z;
+        boolean close = false;
+        for (int tick = 0; tick < 220 && boss.M(); tick++) {
+            bo.b();
+            place(player, x, y + 1.3, playerZ);
+            if (player.bb() < 8) {
+                player.l(20);
+                lastDiverHealth = 20;
+            }
+            double distance = Math.hypot(player.o - boss.o, player.q - boss.q);
+            boolean nowClose = distance < 3.2 && Math.abs(boss.p - y) < 2.5;
+            if (tick > 27 && close && !nowClose) breaks++;
+            close = nowClose;
+            if (tick >= 26 && tick % 15 == 11) {
+                if (bow) {
+                    nm arrow = new nm(world, player, boss, 1.6F, 0);
+                    arrow.b(2);
+                    check(world.a(arrow), "insert a native arrow");
+                    launched++;
+                    shots.add(arrow);
+                } else if (close) {
+                    player.k(boss);
+                }
+            }
+            for (nm shot : shots) if (!shot.G) shot.J_();
+            if (boss.bb() < lastHealth) hits++;
+            lastHealth = boss.bb();
+            if (boss.M()) boss.J_();
+            minY = Math.min(minY, boss.p);
+            maxY = Math.max(maxY, boss.p);
+            minX = Math.min(minX, boss.o);
+            maxX = Math.max(maxX, boss.o);
+            minZ = Math.min(minZ, boss.q);
+            maxZ = Math.max(maxZ, boss.q);
+            if (player.bb() < lastDiverHealth) counters++;
+            lastDiverHealth = player.bb();
+        }
+        for (nm shot : shots) world.b(shot);
+        world.b(boss);
+        world.b(player);
+        double horizontal = Math.hypot(maxX - minX, maxZ - minZ);
+        System.out.printf(java.util.Locale.ROOT,
+                "Custodian spar %s phase %d | %d accepted blows / %d arrows | %d close escapes | %d counter hits | "
+                        + "%.2f vertical range, %.2f horizontal range | %d HP%n",
+                bow ? "bow" : "sword", phaseTwo ? 2 : 1, hits, launched, breaks, counters, maxY - minY, horizontal,
+                lastHealth);
+        return new int[] {hits, breaks, counters, (int) (maxY - minY), (int) horizontal};
+    }
+
     static void exercise(xd world, Site site) throws Exception {
         yw player = fixturePlayer(world);
-        if (site.revision() == 6 && site.custodian().available()) {
+        if (site.revision() >= 6 && site.custodian().available()) {
             int[] entrance = site.entrance();
             place(player, entrance[0] + .5, entrance[1] + 1, entrance[2] + .5);
             world.a(2000L);

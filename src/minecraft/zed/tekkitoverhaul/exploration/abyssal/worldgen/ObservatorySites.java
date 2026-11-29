@@ -29,6 +29,7 @@ import net.minecraft.src.World;
 import net.minecraft.src.forge.ISaveEventHandler;
 import net.minecraft.src.forge.MinecraftForge;
 import zed.tekkitoverhaul.exploration.abyssal.AbyssalRegistry;
+import zed.tekkitoverhaul.exploration.abyssal.MarineType;
 
 /** The world owner is the only writer. Records are independent of the asynchronous Anvil queue. */
 public final class ObservatorySites {
@@ -101,7 +102,6 @@ public final class ObservatorySites {
 
     private static ObservatoryPlan candidate(long seed, int gx, int gz) {
         long id = TrenchRegion.hash(seed ^ SALT, gx, gz);
-        if ((id & 7) >= 5) return null;
         int x = gx * GRID + 136 + (int) ((id >>> 8) % 241);
         int z = gz * GRID + 136 + (int) ((id >>> 24) % 241);
         if (TrenchRegion.influence(seed, x, z) < 0.77 || TrenchRegion.relief(seed, x, z) > 35) return null;
@@ -183,7 +183,7 @@ public final class ObservatorySites {
             stream = new DataInputStream(Files.newInputStream(file.toPath()));
             if (stream.readInt() != MAGIC) throw new IOException("Unrecognized site header");
             int revision = stream.readInt();
-            if ((revision < 1 || revision > ObservatoryPlanSix.FURNISHED) || stream.readLong() != candidate.id
+            if ((revision < 1 || revision > ObservatoryPlanSix.RECLAIMED) || stream.readLong() != candidate.id
                     || stream.readInt() != candidate.x || stream.readInt() != candidate.z)
                 throw new IOException("Unrecognized site revision or identity");
             int floor = stream.readInt();
@@ -309,8 +309,14 @@ public final class ObservatorySites {
             ExtendedBlockStorage section = storage[y >> 4];
             if (section == null) section = storage[y >> 4] = new ExtendedBlockStorage(y & ~15);
             ObservatoryFurnishings.Kind furniture = ObservatoryFurnishings.Kind.from(cell);
-            int block = furniture != null ? furniture.block == null ? Block.waterStill.blockID : furniture.block.blockID
-                    : cell == ObservatoryPlan.WATER ? Block.waterStill.blockID : ObservatoryPlan.material(cell);
+            int block;
+            if (furniture == ObservatoryFurnishings.Kind.TANGLEWEED) {
+                block = MarineType.TANGLEWEED.block().blockID;
+            } else if (furniture != null && furniture.block != null) {
+                block = furniture.block.blockID;
+            } else {
+                block = furniture != null || cell == ObservatoryPlan.WATER ? Block.waterStill.blockID : ObservatoryPlan.material(cell);
+            }
             section.setExtBlockID(x, y & 15, z, block);
             section.setExtBlockMetadata(x, y & 15, z, writes[i] >>> 8);
             section.setExtBlocklightValue(x, y & 15, z, 0);
@@ -323,7 +329,7 @@ public final class ObservatorySites {
         }
         if (plan.revision() >= 2) lightAcrossSeams(chunk, plan, emission);
         STAMPS.put(chunk, plan.id);
-        if (plan.revision() == ObservatoryPlanSix.FURNISHED
+        if (plan.revision() >= ObservatoryPlanSix.FURNISHED
                 && !((ObservatoryPlanSix) plan).furnishings.inChunk(chunk.xPosition, chunk.zPosition).isEmpty())
             INITIAL_FURNISHINGS.put(chunk, site);
     }
@@ -467,7 +473,7 @@ public final class ObservatorySites {
             return stamp != null && stamp.longValue() == plan.id && chunk.isTerrainPopulated;
         }
 
-        public boolean usesLocalPatrols() { return revision() == ObservatoryPlanSix.FURNISHED; }
+        public boolean usesLocalPatrols() { return revision() >= ObservatoryPlanSix.FURNISHED; }
 
         public boolean patrolReady(World world, int slot) {
             if (!complete()) return false;

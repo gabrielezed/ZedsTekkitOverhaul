@@ -7,11 +7,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import zed.tekkitoverhaul.exploration.abyssal.MarineType;
 import static zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPiece.*;
 
 /** An immutable admitted graph. Only its intersecting chunk slices may write blocks. */
 final class ObservatoryPlanSix extends ObservatoryPlan {
-    static final int REVISION = 6, FURNISHED = 7, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
+    static final int REVISION = 6, FURNISHED = 7, RECLAIMED = 8, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
     private static final int[][] STEPS = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
     private final ObservatoryPiece[] pieces;
     private final int[] openings;
@@ -19,6 +20,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
     private final int[][] columns;
     private final long slices;
     private final int[] patrols;
+    private final int revision;
     final ObservatoryFurnishings furnishings;
     private final int arenaIndex, antechamberIndex;
     final int transitions, swimDistance;
@@ -29,6 +31,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
 
     private ObservatoryPlanSix(long id, int x, int z, List<ObservatoryPiece> layout, int revision) {
         super(id, x, z, FLOOR, layout.get(0).direction, edge(layout, 0), edge(layout, 1), edge(layout, 2), edge(layout, 3));
+        this.revision = revision;
         pieces = layout.toArray(new ObservatoryPiece[layout.size()]);
         openings = new int[pieces.length];
         links = graph(layout);
@@ -58,13 +61,13 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         slices = reserved;
         int[] depths = depths(links);
         transitions = arena < 0 ? -1 : depths[arena];
-        furnishings = revision == FURNISHED ? new ObservatoryFurnishings(this, pieces, depths) : null;
+        furnishings = revision >= FURNISHED ? new ObservatoryFurnishings(this, pieces, depths) : null;
         patrols = furnishings == null ? patrols(depths) : distributedPatrols(depths);
         swimDistance = inspect(depths);
     }
 
     ObservatoryPlanSix furnished() {
-        return new ObservatoryPlanSix(id, x, z, Arrays.asList(pieces), FURNISHED);
+        return new ObservatoryPlanSix(id, x, z, Arrays.asList(pieces), RECLAIMED);
     }
 
     private static int edge(List<ObservatoryPiece> pieces, int side) {
@@ -169,7 +172,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         return null;
     }
 
-    @Override int revision() { return furnishings == null ? REVISION : FURNISHED; }
+    @Override int revision() { return revision; }
     @Override int population() { return patrols.length; }
     @Override int stationRoom(int slot) { return patrols[slot]; }
     @Override int[] station(int slot) { return center(pieces[patrols[slot]], 1); }
@@ -215,7 +218,9 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         int wx = x + u, wz = z + v;
         if (furnishings != null && coversColumn(wx, wz) && FLOOR + h > FLOOR && FLOOR + h < CEILING) {
             ObservatoryFurnishings.Cell cell = furnishings.at(wx, FLOOR + h, wz);
-            if (cell != null) return cell.kind.code;
+            if (cell != null) return cell.kind == ObservatoryFurnishings.Kind.TANGLEWEED
+                    ? cell.kind.code | MarineType.TANGLEWEED.occupiedWaterMetadata() << 8
+                    : cell.kind.code;
         }
         return masonry(wx, FLOOR + h, wz);
     }

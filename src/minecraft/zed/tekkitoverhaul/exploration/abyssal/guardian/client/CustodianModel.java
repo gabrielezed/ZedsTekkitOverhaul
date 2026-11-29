@@ -68,23 +68,24 @@ final class CustodianModel extends ModelBase {
         float tick = boss.animationTick(partial);
         float wave = (float) Math.sin(age * 0.095);
         float contraction = state == EntityAbyssalCustodian.DORMANT ? 0.24F + 0.08F * wave : 0;
-        float tall = 0, spread = 0, lift = 0, lunge = 0, recovery = 0;
-        float torsoTop = -30;
+        float spread = 0, lift = 0, lunge = 0, posture = 0;
+        float torsoTop = (float) (24 - CustodianBalance.SHOULDER_Y * 16);
+        float pelvis = torsoTop + 22;
         Attack attack = state >= EntityAbyssalCustodian.ATTACK ? Attack.values()[state - EntityAbyssalCustodian.ATTACK] : null;
         if (state == EntityAbyssalCustodian.AWAKEN || state == EntityAbyssalCustodian.TRANSITION) {
             int length = state == EntityAbyssalCustodian.AWAKEN ? CustodianBalance.AWAKEN : CustodianBalance.TRANSITION;
-            tall = CustodianBalance.ease(tick / 8) * CustodianBalance.ease((length - tick) / 8);
+            float opening = CustodianBalance.ease(tick / 8) * CustodianBalance.ease((length - tick) / 8);
             if (state == EntityAbyssalCustodian.AWAKEN)
                 contraction = (0.24F + 0.08F * wave) * (1 - CustodianBalance.ease(tick / 12));
-            spread = tall;
-            lift = tall * 0.6F;
+            spread = opening;
+            lift = opening * 0.6F;
+            posture = -opening * 0.17F;
         }
         if (attack != null) {
             float windup = CustodianBalance.ease(tick / attack.windup);
-            recovery = 1 - CustodianBalance.ease((tick - attack.windup - attack.active) / 15);
+            float recovery = 1 - CustodianBalance.ease((tick - attack.windup - attack.active) / 15);
             if (attack == Attack.STRIKE) {
                 lunge = windup * recovery;
-                if (tick < attack.windup) torsoTop += 1.4F * windup;
             } else if (attack == Attack.PRESSURE) {
                 float discharge = CustodianBalance.ease((tick - attack.windup + 1) / 4);
                 contraction = windup * (1 - discharge);
@@ -92,33 +93,36 @@ final class CustodianModel extends ModelBase {
             } else if (attack == Attack.BLINK) {
                 float arrival = CustodianBalance.ease((tick - attack.windup) / 7);
                 contraction = windup * (1 - arrival);
-                tall = arrival * CustodianBalance.ease((attack.end() - tick) / 9);
+                spread = arrival * CustodianBalance.ease((attack.end() - tick) / 9);
+                posture = -0.20F * spread;
             } else if (attack == Attack.COMPRESSION) {
                 contraction = 0.45F * (1 - boss.bodyScale()) / (1 - CustodianBalance.COMPRESSED_SCALE);
             } else {
                 lift = spread = windup * recovery;
-                tall = 0.35F * lift;
+                posture = 0.13F * lift;
             }
         }
         float collapse = CustodianBalance.ease(boss.deathTime / 17F);
         if (boss.deathTime > 0) {
             contraction = collapse;
-            tall = spread = lift = lunge = 0;
+            spread = lift = lunge = posture = 0;
         }
         float flinch = AquaticHurtPose.recoil(boss, partial, 0);
         float trailFlinch = AquaticHurtPose.recoil(boss, partial, 2);
         float lateral = AquaticHurtPose.lateral(boss);
         float backward = AquaticHurtPose.backward(boss);
-        boolean committed = attack == Attack.STRIKE && tick >= Attack.STRIKE.windup - 6;
-        // The pelvis anchors the lower limbs. Torso and shoulders shift independently.
-        float high = boss.highPose() ? tall : tall * 0.19F;
-        torsoTop += 12 * contraction - 17 * high;
-        float pelvis = -8 + 3 * contraction - 2 * high;
+        float alignment = attack == Attack.STRIKE
+                ? CustodianBalance.ease((tick - Attack.STRIKE.windup + CustodianBalance.STRIKE_LOCK + 5) / 5)
+                * (1 - CustodianBalance.ease((tick - Attack.STRIKE.windup - Attack.STRIKE.active - 12) / 8))
+                : 0;
         float thrust = (float) Math.min(1, Math.hypot(boss.motionX, boss.motionZ) * 4);
         float vertical = (float) Math.max(-0.32, Math.min(0.32, (boss.lastTickPosY - boss.posY) * 1.7));
         float turn = EntityAbyssalCustodian.wrap(boss.rotationYaw - boss.prevRotationYaw);
         float bank = Math.max(-0.27F, Math.min(0.27F, turn * 0.03F));
-        float lean = committed ? 0 : vertical - thrust * 0.20F;
+        double facing = Math.toRadians(boss.rotationYaw);
+        float forward = (float) (-Math.sin(facing) * boss.motionX + Math.cos(facing) * boss.motionZ);
+        float sideSlip = (float) (Math.cos(facing) * boss.motionX + Math.sin(facing) * boss.motionZ);
+        float lean = (vertical - forward * 0.95F + posture + 0.20F * contraction) * (1 - alignment);
         GL11.glPushMatrix();
         float size = boss.animatedScale(partial);
         GL11.glTranslatef(0, 24 * scale, 0);
@@ -126,20 +130,20 @@ final class CustodianModel extends ModelBase {
         GL11.glTranslatef(0, -24 * scale, 0);
         GL11.glTranslatef(0, pelvis * scale, 0);
         // Preserve the world-aligned strike rig from commitment through recoil.
-        GL11.glRotatef((float) Math.toDegrees(lean) + (committed ? 0 : 12 * backward * flinch), 1, 0, 0);
-        if (!committed) GL11.glRotatef(bank * 57.29578F - 12 * lateral * flinch, 0, 0, 1);
+        GL11.glRotatef((float) Math.toDegrees(lean) + 12 * backward * flinch * (1 - alignment), 1, 0, 0);
+        GL11.glRotatef((bank * 57.29578F + sideSlip * 35 - 12 * lateral * flinch) * (1 - alignment), 0, 0, 1);
         GL11.glTranslatef(0, -pelvis * scale, 0);
-        head.setRotationPoint(0, torsoTop - 5 - high, 0);
-        head.rotateAngleY = attack == Attack.STRIKE ? 0 : boss.gaze() * 0.017453292F;
-        head.rotateAngleX = Math.max(-0.42F, Math.min(0.42F, pitch * 0.011F - lean))
+        head.setRotationPoint(0, torsoTop - 5, 0);
+        head.rotateAngleY = boss.animatedGaze(partial) * 0.017453292F;
+        head.rotateAngleX = Math.max(-0.60F, Math.min(0.60F, boss.animatedGazePitch(partial) * 0.017453292F - lean))
                 - (0.14F + 0.32F * backward) * flinch;
         head.rotateAngleZ = -0.24F * lateral * flinch;
-        if (attack != null && attack != Attack.STRIKE)
-            head.rotateAngleY *= 0.6F;
         head.render(scale);
         if (!eyes) {
-            scaled(neck, scale, torsoTop - 1, 1 + 0.25F * high);
-            scaled(torso, scale, torsoTop, (pelvis - torsoTop) / 22);
+            neck.setRotationPoint(0, torsoTop - 1, 0);
+            torso.setRotationPoint(0, torsoTop, 0);
+            neck.render(scale);
+            torso.render(scale);
             for (int i = 0; i < 2; i++) {
                 float sign = i == 0 ? -1 : 1;
                 mantle[i].setRotationPoint(sign * 6.2F, torsoTop + 1, 1.5F);
@@ -158,25 +162,24 @@ final class CustodianModel extends ModelBase {
                 float midPulse = (float) Math.sin(phase - 0.60F);
                 float latePulse = (float) Math.sin(phase - 1.35F);
                 float tipPulse = (float) Math.sin(phase - 2.15F);
-                float trailing = thrust * 0.47F - vertical * 0.22F;
+                float trailing = forward * 1.85F - vertical * 0.22F;
                 float stroke = (0.15F + 0.09F * thrust + 0.07F * spread) * (1 - collapse);
                 float curl = contraction * (i < 2 ? 1.00F : 0.76F);
                 tentacle[i].rotateAngleX = end * (-0.42F - 0.35F * spread) + rootPulse * stroke + trailing;
                 tentacle[i].rotateAngleZ = sign * ((i < 2 ? -0.42F : -0.83F) + curl * 0.48F - spread * 0.48F) - bank * 0.32F;
                 joint[i].rotateAngleX = end * (0.16F - curl * 0.74F) + midPulse * stroke * 1.45F
                         + trailing * 0.46F + (0.32F * backward - 0.15F * end) * flinch;
-                joint[i].rotateAngleZ = sign * (0.10F + curl * 0.79F) - bank * 0.56F;
+                joint[i].rotateAngleZ = sign * (0.10F + curl * 0.79F) - bank * 0.56F - sideSlip * 1.15F;
                 taper[i].rotateAngleX = end * (0.34F - curl * 0.86F) + latePulse * stroke * 1.7F;
                 taper[i].rotateAngleZ = sign * (0.29F + curl * 0.52F + 0.48F * trailFlinch) - bank * 0.76F;
                 tip[i].rotateAngleX = end * 0.38F + tipPulse * stroke * 1.96F + (end * 0.24F + 0.32F * backward) * trailFlinch;
-                tip[i].rotateAngleZ = sign * (0.15F - 0.15F * latePulse) - bank;
+                tip[i].rotateAngleZ = sign * (0.15F - 0.15F * latePulse) - bank - sideSlip * 1.45F;
             }
             hips.render(scale);
             for (int index = 0; index < 2; index++) {
                 int side = index == 0 ? -1 : 1;
                 boolean chosen = attack == Attack.STRIKE && side == boss.strikingArm() && boss.deathTime == 0;
                 float reach = chosen ? boss.strikeReach() : 0;
-                float armY = chosen && tick >= Attack.STRIKE.windup ? (float) (24 - CustodianBalance.SHOULDER_Y * 16) : torsoTop;
                 float armX = side * (float) CustodianBalance.SHOULDER * 16;
                 float angle = -0.15F + wave * 0.10F - lift * 2.45F - contraction * 0.65F;
                 float out = -side * (0.36F + 0.44F * spread - 0.20F * contraction);
@@ -194,11 +197,11 @@ final class CustodianModel extends ModelBase {
                     bend *= recoil;
                     units = Math.max(0.05F, reach * 16 + 30 * recoil);
                 }
-                if (!chosen || !committed) {
+                if (!chosen || alignment < 1) {
                     angle -= (0.28F + side * 0.25F * lateral) * flinch;
                     bend -= 0.73F * flinch;
                 }
-                arm(index, scale, armX, armY, angle, out, bend, units);
+                arm(index, scale, armX, torsoTop, angle, out, bend, units);
             }
         }
         GL11.glPopMatrix();

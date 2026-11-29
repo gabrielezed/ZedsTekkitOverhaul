@@ -44,7 +44,7 @@ final class ObservatoryFurnishingProbe {
         ModLoader.registerTileEntity(TileGenericPipe.class, "net.minecraft.src.buildcraft.transport.GenericPipe");
     }
 
-    enum Kind { BOOKSHELF, BARS, TABLE, PLANKS, GLASS, RUBBLE, CHEST, GENERATOR, CABLE, ITEM_PIPE, FLUID_PIPE, ENGINE, TANK }
+    enum Kind { BOOKSHELF, BARS, TABLE, PLANKS, GLASS, RUBBLE, CHEST, GENERATOR, CABLE, ITEM_PIPE, FLUID_PIPE, ENGINE, TANK, TANGLEWEED }
 
     static final class At {
         final Kind kind;
@@ -128,6 +128,10 @@ final class ObservatoryFurnishingProbe {
             case PLANKS: check(id == 5, at.kind + " block"); break;
             case GLASS: check(id == 102, at.kind + " block"); break;
             case RUBBLE: check(id == 48, at.kind + " block"); break;
+            case TANGLEWEED:
+                check(id == 3052 && world.e(at.x, at.y, at.z) == 8 && world.a(at.x, at.y + 1, at.z) == 9,
+                        "Tangleweed remains full-depth water with native water overhead at " + at.where());
+                break;
             case CHEST:
                 check(id == 54 && world.e(at.x, at.y, at.z) == at.facing, "native chest/facing at " + at.where());
                 hb chest = (hb) world.b(at.x, at.y, at.z);
@@ -217,12 +221,16 @@ final class ObservatoryFurnishingProbe {
         }
     }
 
-    void verifyReload(xd world, Sample sample) throws Exception {
+    void verifyReload(xd world, Sample sample, int[] clearedPlant) throws Exception {
         if (world.w() == 0) world.a(1L);
         ic2Validation(world);
         for (At a : sample.cells) {
             if (a == sample.removed || a == sample.salvaged) {
                 check(world.a(a.x, a.y, a.z) == 9 && world.b(a.x, a.y, a.z) == null, "salvage remains absent after reopening");
+            } else if (a.kind == Kind.TANGLEWEED && a.x == clearedPlant[0] && a.y == clearedPlant[1]
+                    && a.z == clearedPlant[2]) {
+                check(world.a(a.x, a.y, a.z) == 9 && world.e(a.x, a.y, a.z) == 0,
+                        "cleared Tangleweed remains source water after reopening");
             } else if (a == sample.emptied) {
                 check(contents((hb) world.b(a.x, a.y, a.z)).isEmpty(), "opened and emptied chest remains empty");
             } else {
@@ -231,7 +239,7 @@ final class ObservatoryFurnishingProbe {
                 if (a.kind == Kind.CHEST) check(a.contents.equals(before), "native chest contents survive reopening");
             }
         }
-        System.out.println("PASS save/reopen preserves untouched loot, emptied chest, salvaged cable, and removed chest");
+        System.out.println("PASS save/reopen preserves loot, salvaged furniture and cleared Tangleweed");
     }
 
     private static void ic2Validation(xd world) throws Exception {

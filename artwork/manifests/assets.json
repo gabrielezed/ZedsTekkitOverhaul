@@ -371,7 +371,7 @@
     "runtime": "zed/textures/abyssal/items.png",
     "size": [256, 256],
     "alpha": "cutout",
-    "role": "Six marine resource icons in row zero",
+    "role": "Seven marine resource icons in row zero, including the Tangleweed Cutting",
     "palette": "abyssal",
     "origin": "zto-original",
     "jar": true

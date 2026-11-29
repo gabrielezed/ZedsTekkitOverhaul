@@ -1,7 +1,7 @@
 """Capture real MCP ModelBox vertices, articulation and UVs with a headless display-list recorder."""
 
 from io import BytesIO
-from math import ceil, floor, radians, cos, sin, sqrt
+from math import ceil, floor, radians, cos, sin, sqrt, dist, isclose
 import os
 from pathlib import Path
 import subprocess
@@ -119,7 +119,8 @@ public final class Capture {
         frame(actor, "hurt follow through", 1, 0, 0, 0, 0, 0);
         actor.hurtTime = 0;
         frame(actor, "contracted", 4 + Attack.PRESSURE.ordinal(), Attack.PRESSURE.windup - 1, 0, 0, 0, 0);
-        frame(actor, "extended", 3, 12, 0, 0, 0, 0);
+        frame(actor, "phase transition", 3, 12, 0, 0, 0, 0);
+        frame(actor, "awakening", 2, 11, 0, 0, 0, 0);
         frame(actor, "direct attack", 4, Attack.STRIKE.windup - 2, -1, 0, -4, 0);
         frame(actor, "fully extended arm", 4, Attack.STRIKE.windup + Attack.STRIKE.active - 1, -1, 4.85F, -4, 0);
         frame(actor, "radial pressure charge", 5, 21, 0, 0, 0, 0);
@@ -206,7 +207,7 @@ public final class Capture {
         watcher.updateObject(22, Integer.valueOf(arm));
         watcher.updateObject(23, Integer.valueOf(Float.floatToIntBits(reach)));
         watcher.updateObject(24, Integer.valueOf(Float.floatToIntBits(pitch)));
-        watcher.updateObject(26, Integer.valueOf(1));
+        watcher.updateObject(26, Integer.valueOf(Float.floatToIntBits(-8)));
         actor.deathTime = death;
         GL11.glPushMatrix();
         if (death > 0) GL11.glRotatef(-78, 0, 0, 1);
@@ -293,13 +294,25 @@ def draw(image, depth, vertices, tex, yaw, pitch, scale, anchor, glow=False):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     frames = capture()
+    # The head, two gills and neck each emit 24 vertices before the torso.
+    dimensions = {}
+    for name in ("neutral", "awakening", "phase transition", "contracted", "direct attack", "teleport arrival",
+                 "recovery", "resonance", "fully compressed", "re-expansion"):
+        torso = [vertex[:3] for vertex in frames[name][96:120]]
+        assert len(torso) == 24, name
+        dimensions[name] = [dist(torso[0], vertex) for vertex in torso]
+    for name, lengths in dimensions.items():
+        ratio = {"fully compressed": 0.38, "re-expansion": 0.8}.get(name, 1)
+        assert all(isclose(length, original * ratio, abs_tol=1e-6)
+                   for length, original in zip(lengths, dimensions["neutral"])), name
+    print("PASS rigid torso during attacks and transitions, and uniform physical Compression")
     skin = Image.open(SOURCES / "custodian.png").convert("RGBA")
     eyes = Image.open(SOURCES / "custodian_eyes.png").convert("RGBA")
     views = [("Neutral front", "neutral", 0), ("Neutral rear", "neutral", 180),
              ("Neutral side", "neutral", 90), ("Three-quarter", "neutral", 35),
              ("From above", "neutral", 26), ("From below", "neutral", 24)]
     views.extend((name.capitalize(), name, yaw) for name, yaw in (
-        ("contracted", 28), ("extended", 25), ("direct attack", 35), ("fully extended arm", 70),
+        ("contracted", 28), ("phase transition", 25), ("awakening", 25), ("direct attack", 35), ("fully extended arm", 70),
         ("radial pressure charge", 30), ("pressure release", 34), ("teleport preparation", 37), ("teleport arrival", 30),
         ("resonance", 23), ("recovery", 52), ("defeated", 16),
         ("compression normal", 27), ("compression intermediate", 27), ("fully compressed", 27), ("re-expansion", 27)))

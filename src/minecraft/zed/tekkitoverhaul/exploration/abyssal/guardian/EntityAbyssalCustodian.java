@@ -17,7 +17,8 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     public static final String NAME = "ZTO.AbyssalCustodian";
     public static final String TEXTURE = "/zed/textures/abyssal/custodian.png";
     static final String SOUND = "zto.custodian.";
-    private static final int POSE = 20, TICK = 21, ARM = 22, REACH = 23, PITCH = 24, YAW = 25, HIGH = 26, SIZE = 27, GAZE = 28;
+    private static final int POSE = 20, TICK = 21, ARM = 22, REACH = 23, PITCH = 24, YAW = 25,
+            GAZE_PITCH = 26, SIZE = 27, GAZE = 28;
     public static final int DORMANT = 0, SWIM = 1, AWAKEN = 2, TRANSITION = 3, ATTACK = 4;
     private final CustodianCombat combat = new CustodianCombat(this);
     private final SwimRoute route = new SwimRoute();
@@ -27,6 +28,7 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     private int homeX, homeZ;
     private boolean phaseTwo;
     private float scale = 1, previousScale = 1;
+    private float observedGaze, observedGazePitch, previousGaze, previousGazePitch;
     private int lastPose, observedPoseTick, previousPoseTick;
 
     public EntityAbyssalCustodian(World world) {
@@ -38,7 +40,7 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
 
     @Override protected void entityInit() {
         super.entityInit();
-        for (int i = POSE; i <= HIGH; i++) dataWatcher.addObject(i, Integer.valueOf(0));
+        for (int i = POSE; i <= GAZE_PITCH; i++) dataWatcher.addObject(i, Integer.valueOf(0));
         dataWatcher.addObject(SIZE, Integer.valueOf(Float.floatToIntBits(1)));
         dataWatcher.addObject(GAZE, Integer.valueOf(0));
     }
@@ -113,11 +115,19 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
         previousPoseTick = lastPose == pose() ? observedPoseTick : poseTick();
         lastPose = pose();
         observedPoseTick = poseTick();
+        previousGaze = observedGaze;
+        previousGazePitch = observedGazePitch;
+        observedGaze = gaze();
+        observedGazePitch = gazePitch();
         particles();
     }
 
     @Override public boolean attackEntityFrom(DamageSource damage, int amount) {
-        return worldObj.difficultySetting != 0 && super.attackEntityFrom(damage, amount);
+        if (worldObj.difficultySetting == 0) return false;
+        int health = getHealth();
+        boolean accepted = super.attackEntityFrom(damage, amount);
+        if (!worldObj.isRemote && accepted && getHealth() < health && isEntityAlive()) combat.hurt(damage);
+        return accepted;
     }
 
     @Override protected void dropFewItems(boolean recentlyHit, int looting) {
@@ -162,17 +172,27 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     public static float wrap(float angle) { return angle - 360 * (float) Math.floor((angle + 180) / 360); }
 
     void lookAt(EntityPlayer player) {
-        float offset = 0;
+        float offset = 0, inclination = 0;
         if (player != null) {
-            float yaw = (float) Math.toDegrees(Math.atan2(posX - player.posX, player.posZ - posZ));
-            offset = Math.max(-30, Math.min(30, wrap(yaw - rotationYaw)));
+            Vec3D at = CustodianGeometry.center(player);
+            double distance = Math.hypot(at.xCoord - posX, at.zCoord - posZ);
+            float yaw = (float) Math.toDegrees(Math.atan2(posX - at.xCoord, at.zCoord - posZ));
+            offset = Math.max(-42, Math.min(42, wrap(yaw - rotationYaw)));
+            inclination = (float) -Math.toDegrees(Math.atan2(at.yCoord - posY - getEyeHeight(), distance));
+            inclination = Math.max(-36, Math.min(36, inclination));
         }
         float previous = gaze();
         float next = previous + Math.max(-6, Math.min(6, offset - previous));
         dataWatcher.updateObject(GAZE, Integer.valueOf(Float.floatToIntBits(next)));
+        previous = gazePitch();
+        next = previous + Math.max(-5, Math.min(5, inclination - previous));
+        dataWatcher.updateObject(GAZE_PITCH, Integer.valueOf(Float.floatToIntBits(next)));
     }
 
     public float gaze() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(GAZE)); }
+    private float gazePitch() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(GAZE_PITCH)); }
+    public float animatedGaze(float partial) { return previousGaze + (gaze() - previousGaze) * partial; }
+    public float animatedGazePitch(float partial) { return previousGazePitch + (gazePitch() - previousGazePitch) * partial; }
 
     public float bodyScale() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(SIZE)); }
 
@@ -193,6 +213,12 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     }
 
     void halt() { motionX = motionY = motionZ = 0; }
+
+    void brake(double retention) {
+        motionX *= retention;
+        motionY *= retention;
+        motionZ *= retention;
+    }
 
     void blink(Vec3D to) {
         halt();
@@ -221,11 +247,6 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     CustodianArena arena() { return arena; }
     long siteIdentity() { return siteIdentity; }
     boolean siteOwned() { return encounter != null; }
-    boolean fullHeight() {
-        return arena.contains(posX, boundingBox.minY, posZ, CustodianBalance.EXTENDED_HEIGHT)
-                && SwimRoute.clear(this, posX, boundingBox.minY + CustodianBalance.EXTENDED_HEIGHT - height, posZ);
-    }
-
     public int pose() { return dataWatcher.getWatchableObjectInt(POSE); }
     public int poseTick() { return dataWatcher.getWatchableObjectInt(TICK); }
     public float animationTick(float partial) {
@@ -236,14 +257,9 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     public float strikeReach() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(REACH)); }
     public float strikePitch() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(PITCH)); }
     public float strikeYaw() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(YAW)); }
-    public boolean highPose() { return dataWatcher.getWatchableObjectInt(HIGH) != 0; }
-
     void pose(int pose, int tick) {
         dataWatcher.updateObject(POSE, Integer.valueOf(pose));
         dataWatcher.updateObject(TICK, Integer.valueOf(tick));
-        dataWatcher.updateObject(HIGH, Integer.valueOf((pose == AWAKEN || pose == TRANSITION
-                || pose == ATTACK + CustodianBalance.Attack.BLINK.ordinal()
-                || pose == ATTACK + CustodianBalance.Attack.RESONANCE.ordinal()) && fullHeight() ? 1 : 0));
     }
 
     void strikePose(int side, double reach, float yaw, float pitch) {

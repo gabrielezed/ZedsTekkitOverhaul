@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.src.AxisAlignedBB;
 import net.minecraft.src.DamageSource;
+import net.minecraft.src.Entity;
 import net.minecraft.src.EntityPlayer;
 import net.minecraft.src.Vec3D;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance.Attack;
@@ -18,10 +19,28 @@ final class CustodianCombat {
     private float yaw, pitch;
     private boolean struck;
     private Vec3D destination;
-    private double swimX, swimY, swimZ;
+    private Vec3D maneuver;
+    private EntityPlayer aggressor;
+    private int meleeHits, projectileHits, lastMelee, lastProjectile, nextEvasion, maneuverEnd;
+    private boolean evading;
     private boolean expansionCue;
 
     CustodianCombat(EntityAbyssalCustodian boss) { this.boss = boss; }
+
+    void hurt(DamageSource source) {
+        Entity attacker = source.getEntity();
+        if (!(attacker instanceof EntityPlayer) || attacker != target && target != null) return;
+        if (aggressor != attacker) meleeHits = projectileHits = 0;
+        aggressor = (EntityPlayer) attacker;
+        int now = boss.ticksExisted;
+        if (source.isProjectile()) {
+            projectileHits = now - lastProjectile <= 90 ? projectileHits + 1 : 1;
+            lastProjectile = now;
+        } else if (source.getSourceOfDamage() == attacker && boss.getDistanceSqToEntity(attacker) < 25) {
+            meleeHits = now - lastMelee <= 75 ? meleeHits + 1 : 1;
+            lastMelee = now;
+        }
+    }
 
     void tick() {
         for (int i = 0; i < cooldown.length; i++) if (cooldown[i] > 0) cooldown[i]--;
@@ -33,24 +52,20 @@ final class CustodianCombat {
         }
         if (target == null) startIntroduction(EntityAbyssalCustodian.AWAKEN, AWAKEN, "awaken");
         target = nearby;
-        boss.lookAt(target);
         if (attack != null) {
             advance();
-            return;
-        }
-        if (introductionLength > 0) {
-            boss.halt();
+        } else if (introductionLength > 0) {
+            boss.brake(0.65);
             face();
             boss.pose(introduction, tick++);
             if (tick >= introductionLength) introductionLength = 0;
-            return;
-        }
-        if (!boss.secondPhase() && boss.getHealth() <= SECOND_PHASE) {
+        } else if (!boss.secondPhase() && boss.getHealth() <= SECOND_PHASE) {
             boss.enterSecondPhase();
             startIntroduction(EntityAbyssalCustodian.TRANSITION, TRANSITION, "phase");
-            return;
+        } else {
+            select();
         }
-        select();
+        boss.lookAt(target);
     }
 
     private boolean valid(EntityPlayer player) {
@@ -88,6 +103,9 @@ final class CustodianCombat {
         if (attack != null) cooldown[attack.ordinal()] = Math.max(30, cooldown[attack.ordinal()]);
         attack = null;
         destination = null;
+        maneuver = null;
+        aggressor = null;
+        meleeHits = projectileHits = 0;
         introductionLength = 0;
         target = null;
         boss.lookAt(null);
@@ -115,6 +133,41 @@ final class CustodianCombat {
         Vec3D center = CustodianGeometry.center(target);
         double distance = boss.getDistance(center.xCoord, center.yCoord - SHOULDER_Y, center.zCoord);
         boolean visible = CustodianGeometry.visible(boss.worldObj, center(), center);
+        int now = boss.ticksExisted;
+        if (maneuver != null && now < maneuverEnd) {
+            swimManeuver();
+            return;
+        }
+        maneuver = null;
+        boolean melee = underMeleePressure();
+        boolean ranged = underProjectilePressure();
+        if (now >= nextEvasion && (melee || ranged)) {
+            spendEvasion();
+            if (melee && visible && distance < 4 && ready(Attack.PRESSURE)) {
+                begin(Attack.PRESSURE);
+                return;
+            }
+            if (ranged && prefersCompression()) {
+                begin(Attack.COMPRESSION);
+                return;
+            }
+            if (ranged && ready(Attack.BLINK) && boss.worldObj.rand.nextBoolean()) {
+                destination = landing();
+                if (destination != null) {
+                    begin(Attack.BLINK);
+                    return;
+                }
+            }
+            if (ready(Attack.COMPRESSION) && (boss.secondPhase() || boss.worldObj.rand.nextBoolean())) {
+                begin(Attack.COMPRESSION);
+                return;
+            }
+            startManeuver(melee, true);
+            if (maneuver != null) {
+                swimManeuver();
+                return;
+            }
+        }
         int[] weights = new int[Attack.values().length];
         if (visible && distance < STRIKE_REACH + 0.35) {
             aim(-side);
@@ -123,16 +176,13 @@ final class CustodianCombat {
         }
         if (visible && distance < PRESSURE_RADIUS && cooldown[Attack.PRESSURE.ordinal()] == 0)
             weights[Attack.PRESSURE.ordinal()] = distance < 3.2 ? 7 : 2;
-        if ((visible || arena.antechamber == null) && cooldown[Attack.BLINK.ordinal()] == 0
-                && (distance > 4.2 || boss.secondPhase())) {
-            destination = landing();
-            if (destination != null) weights[Attack.BLINK.ordinal()] = boss.secondPhase() ? 7 : 3;
-        }
+        if (ready(Attack.BLINK) && (distance > 5 || boss.secondPhase()) && (now & 7) == 0)
+            weights[Attack.BLINK.ordinal()] = boss.secondPhase() ? 7 : 4;
         if (visible && distance > 3 && cooldown[Attack.RESONANCE.ordinal()] == 0
                 && GuardianEncounters.casters(target, true) == 0 && !responders().isEmpty())
             weights[Attack.RESONANCE.ordinal()] = 3;
-        if (visible && cooldown[Attack.COMPRESSION.ordinal()] == 0 && distance > 1.3 && distance < 7)
-            weights[Attack.COMPRESSION.ordinal()] = boss.secondPhase() ? 6 : distance < 4 ? 4 : 2;
+        if (visible && ready(Attack.COMPRESSION) && distance > 2.5 && distance < 7 && (now & 7) == 0)
+            weights[Attack.COMPRESSION.ordinal()] = boss.secondPhase() ? 5 : 2;
         int total = 0;
         for (Attack candidate : Attack.values()) {
             if (candidate == previous) weights[candidate.ordinal()] /= 3;
@@ -144,19 +194,80 @@ final class CustodianCombat {
             for (Attack candidate : Attack.values()) {
                 draw -= weights[candidate.ordinal()];
                 if (draw < 0) {
+                    if (candidate == Attack.BLINK) {
+                        destination = landing();
+                        if (destination == null) {
+                            cooldown[candidate.ordinal()] = 20;
+                            break;
+                        }
+                    }
                     begin(candidate);
                     return;
                 }
             }
         }
         boss.pose(EntityAbyssalCustodian.SWIM, 0);
-        double x = target.posX, z = target.posZ;
-        if (!visible || distance < 2.4) {
-            double orbit = boss.ticksExisted * (boss.secondPhase() ? 0.074 : 0.048);
-            x += Math.cos(orbit) * 3.2;
-            z += Math.sin(orbit) * 3.2;
+        if ((!visible || distance < 2.6 || boss.secondPhase() && distance > 5) && (now & 7) == 0) {
+            startManeuver(distance < 2.6, false);
+            if (maneuver != null) {
+                swimManeuver();
+                return;
+            }
         }
-        boss.steer(x, target.boundingBox.minY - 0.25, z, boss.secondPhase() ? REPOSITION : CRUISE);
+        pursue(center, boss.secondPhase() ? REPOSITION : CRUISE);
+    }
+
+    private boolean ready(Attack move) { return cooldown[move.ordinal()] == 0; }
+
+    private boolean prefersCompression() {
+        return boss.secondPhase() && ready(Attack.COMPRESSION);
+    }
+
+    private boolean underMeleePressure() {
+        return aggressor == target && meleeHits >= 2 && boss.ticksExisted - lastMelee <= 75;
+    }
+
+    private boolean underProjectilePressure() {
+        return aggressor == target && projectileHits >= 2 && boss.ticksExisted - lastProjectile <= 90;
+    }
+
+    private void spendEvasion() {
+        nextEvasion = boss.ticksExisted + (boss.secondPhase() ? 78 : 96);
+        meleeHits = projectileHits = 0;
+    }
+
+    private void pursue(Vec3D player, double speed) {
+        double dx = boss.posX - player.xCoord, dz = boss.posZ - player.zCoord;
+        double range = Math.hypot(dx, dz);
+        double offset = Math.min(range, 2.4) / Math.max(0.01, range);
+        boss.steer(player.xCoord + dx * offset, player.yCoord - SHOULDER_Y, player.zCoord + dz * offset, speed);
+    }
+
+    private void startManeuver(boolean retreat, boolean reactive) {
+        CustodianArena arena = boss.arena();
+        double away = Math.atan2(boss.posZ - target.posZ, boss.posX - target.posX);
+        int side = boss.worldObj.rand.nextBoolean() ? 1 : -1;
+        int rise = boss.worldObj.rand.nextBoolean() ? 1 : -1;
+        for (int attempt = 0; attempt < 6; attempt++) {
+            double angle = away + side * (attempt % 2 == 0 ? 1 : -1) * (retreat ? 0.58 : 1.46);
+            double span = reactive ? 4.0 : 2.8;
+            double x = arena.xWithin(boss.posX + Math.cos(angle) * span, boss.width);
+            double z = arena.zWithin(boss.posZ + Math.sin(angle) * span, boss.width);
+            double y = arena.yWithin(boss.boundingBox.minY + rise * (attempt < 2 ? 2.4 : attempt < 4 ? -1.8 : 0.4),
+                    boss.height);
+            if (boss.getDistanceSq(x, y, z) < 2.25
+                    || !SwimRoute.swept(boss, boss.posX, boss.boundingBox.minY, boss.posZ,
+                            x - boss.posX, y - boss.boundingBox.minY, z - boss.posZ)) continue;
+            maneuver = Vec3D.createVectorHelper(x, y, z);
+            maneuverEnd = boss.ticksExisted + (reactive ? 23 : 13) + boss.worldObj.rand.nextInt(8);
+            evading = reactive;
+            return;
+        }
+    }
+
+    private void swimManeuver() {
+        boss.pose(EntityAbyssalCustodian.SWIM, 0);
+        boss.steer(maneuver.xCoord, maneuver.yCoord, maneuver.zCoord, evading ? EVADE : REPOSITION);
     }
 
     private void begin(Attack selected) {
@@ -164,17 +275,14 @@ final class CustodianCombat {
         previous = selected;
         tick = 0;
         struck = false;
+        maneuver = null;
         if (selected == Attack.COMPRESSION) {
-            double direction = Math.toRadians(boss.rotationYaw + (side < 0 ? 72 : -72));
-            swimX = boss.posX - Math.sin(direction) * 7;
-            swimZ = boss.posZ + Math.cos(direction) * 7;
-            swimY = boss.boundingBox.minY + (boss.worldObj.rand.nextBoolean() ? 2 : -2);
             expansionCue = false;
-            side = -side;
         }
         if (selected == Attack.STRIKE) {
             side = -side;
             aim(side);
+            boss.strikePose(side, 0, yaw, pitch);
         }
         boss.pose(EntityAbyssalCustodian.ATTACK + selected.ordinal(), 0);
         sound(cue(selected) + "_charge");
@@ -185,16 +293,26 @@ final class CustodianCombat {
             compression();
             return;
         }
-        boss.halt();
-        if (attack != Attack.STRIKE) face();
+        if (attack != Attack.STRIKE) {
+            boss.brake(0.55);
+            face();
+        }
         boss.pose(EntityAbyssalCustodian.ATTACK + attack.ordinal(), tick);
         if (attack == Attack.BLINK && destination != null && tick >= attack.windup - 6
                 && tick < attack.windup && tick % 3 == 0)
             boss.riftParticles(destination.xCoord, destination.yCoord, destination.zCoord, 3);
         if (attack == Attack.STRIKE) {
-            if (tick < attack.windup - 6) aim(side);
-            boss.rotationYaw = yaw;
-            boss.rotationPitch = pitch;
+            if (tick < attack.windup - STRIKE_LOCK) {
+                Vec3D player = CustodianGeometry.center(target);
+                if (center().distanceTo(player) > 3.4
+                        && CustodianGeometry.visible(boss.worldObj, center(), player)) pursue(player, CRUISE);
+                else boss.brake(0.6);
+                aim(side);
+                boss.rotationYaw += Math.max(-13, Math.min(13, EntityAbyssalCustodian.wrap(yaw - boss.rotationYaw)));
+            } else if (tick <= attack.windup + attack.active + 14) {
+                boss.halt();
+                boss.rotationYaw = yaw;
+            }
             strike();
         }
         if (tick == attack.windup) {
@@ -203,7 +321,24 @@ final class CustodianCombat {
             if (attack == Attack.BLINK) teleport();
             if (attack == Attack.RESONANCE) resonance();
         }
+        int recovery = tick - attack.windup - attack.active;
+        if (attack == Attack.PRESSURE && recovery == 3 && nearTarget(4)) startManeuver(true, true);
+        if (recovery >= (attack == Attack.STRIKE ? 14 : 8) && boss.ticksExisted >= nextEvasion
+                && (underMeleePressure() || underProjectilePressure() && !prefersCompression())) {
+            startManeuver(underMeleePressure(), true);
+            spendEvasion();
+        }
+        if (recovery >= 3 && maneuver != null && boss.ticksExisted < maneuverEnd) {
+            boss.steer(maneuver.xCoord, maneuver.yCoord, maneuver.zCoord, EVADE);
+        } else if (recovery >= (attack == Attack.STRIKE ? 14 : 8)
+                && (attack != Attack.PRESSURE || recovery >= 18)) {
+            pursue(CustodianGeometry.center(target), attack == Attack.BLINK ? CRUISE : PATROL);
+        }
         if (++tick >= attack.end()) finish();
+    }
+
+    private boolean nearTarget(double radius) {
+        return center().distanceTo(CustodianGeometry.center(target)) < radius;
     }
 
     private void finish() {
@@ -220,11 +355,17 @@ final class CustodianCombat {
         Attack move = Attack.COMPRESSION;
         boss.pose(EntityAbyssalCustodian.ATTACK + move.ordinal(), tick);
         if (tick < move.windup) {
-            boss.halt();
+            boss.brake(0.55);
             boss.resize(1 - (1 - COMPRESSED_SCALE) * ease((tick + 1F) / move.windup));
         } else if (tick < move.windup + move.active) {
-            boss.steer(swimX, swimY, swimZ, 0.23);
+            if (maneuver == null || boss.ticksExisted >= maneuverEnd) {
+                maneuver = null;
+                startManeuver(tick == move.windup, true);
+            }
+            if (maneuver != null) boss.steer(maneuver.xCoord, maneuver.yCoord, maneuver.zCoord, EVADE);
+            else pursue(CustodianGeometry.center(target), REPOSITION);
         } else {
+            maneuver = null;
             float next = Math.min(1, boss.bodyScale() + (1 - COMPRESSED_SCALE) / COMPRESSION_EXPAND);
             if (boss.bodyScale() < 1 && !boss.resize(next)) {
                 moveHome();
@@ -234,7 +375,10 @@ final class CustodianCombat {
                 sound("compression_release");
                 expansionCue = true;
             }
-            boss.halt();
+            boss.brake(0.6);
+            if (boss.bodyScale() >= 1 && tick > move.end() - 12) {
+                pursue(CustodianGeometry.center(target), PATROL);
+            }
         }
         if (++tick >= move.end() && boss.bodyScale() >= 1) finish();
     }
@@ -256,7 +400,10 @@ final class CustodianCombat {
         int activeTick = tick - attack.windup;
         if (activeTick >= 0) {
             double clear = CustodianGeometry.clearReach(boss.worldObj, origin, yaw, pitch);
-            if (activeTick < attack.active) length = clear * ease((activeTick + 1F) / attack.active);
+            if (activeTick < attack.active) {
+                double arm = Math.min(clear, 30 / 16.0);
+                length = arm + (clear - arm) * ease((activeTick + 1F) / attack.active);
+            }
             else length = clear * (1 - ease((activeTick - attack.active) / 12F));
         }
         boss.strikePose(side, length, yaw, pitch);
@@ -304,6 +451,9 @@ final class CustodianCombat {
 
     private Vec3D landing() {
         CustodianArena arena = boss.arena();
+        Vec3D best = null;
+        double score = Double.NEGATIVE_INFINITY;
+        Vec3D diver = CustodianGeometry.center(target);
         for (int i = 0; i < BLINK_CANDIDATES; i++) {
             double angle = boss.worldObj.rand.nextDouble() * Math.PI * 2;
             double radius = BLINK_MIN + boss.worldObj.rand.nextDouble() * (BLINK_MAX - BLINK_MIN);
@@ -312,14 +462,20 @@ final class CustodianCombat {
             double span = boss.getDistance(x, y, z);
             if (span < BLINK_MIN || span > BLINK_MAX || target.getDistanceSq(x, y, z) < 3 * 3
                     || !arena.landing(boss, x, y, z)) continue;
-            // This destination survives the wind-up and the legacy per-frame vector pool reset.
-            return Vec3D.createVectorHelper(x, y, z);
+            Vec3D arrival = Vec3D.createVector(x, y + SHOULDER_Y, z);
+            double candidate = -Math.abs(arrival.distanceTo(diver) - 4.8) + Math.abs(y - boss.posY) * 0.45;
+            if (CustodianGeometry.visible(boss.worldObj, arrival, diver)) candidate += 2;
+            if (candidate <= score) continue;
+            score = candidate;
+            // The destination must survive the legacy vector pool's per-frame reset.
+            best = Vec3D.createVectorHelper(x, y, z);
         }
-        return null;
+        return best;
     }
 
     private void teleport() {
-        if (destination == null || !boss.arena().landing(boss, destination.xCoord, destination.yCoord, destination.zCoord))
+        if (destination == null || target.getDistanceSq(destination.xCoord, destination.yCoord, destination.zCoord) < 9
+                || !boss.arena().landing(boss, destination.xCoord, destination.yCoord, destination.zCoord))
             return;
         boss.blink(destination);
         destination = null;

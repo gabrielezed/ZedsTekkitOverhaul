@@ -52,6 +52,7 @@ public final class ZTOAgent {
     private static volatile WeakReference<BiConsumer<Object[], int[]>> siteUse = new WeakReference<>(null);
     private static volatile WeakReference<ToIntBiFunction<Object, Integer>> air = new WeakReference<>(null);
     private static volatile WeakReference<Predicate<Object>> swim = new WeakReference<>(null);
+    private static volatile WeakReference<Predicate<Object>> entanglement = new WeakReference<>(null);
     private static volatile WeakReference<Predicate<Object>> fog = new WeakReference<>(null);
     private static float swimThrust = 1F, fogDistance = 1F;
 
@@ -213,6 +214,15 @@ public final class ZTOAgent {
     public static float underwaterThrust(float thrust, Object entity) {
         Predicate<Object> hook = swim.get();
         return hook != null && hook.test(entity) ? thrust * swimThrust : thrust;
+    }
+
+    public static void registerSwimEntanglement(Predicate<Object> callback) {
+        entanglement = new WeakReference<>(callback);
+    }
+
+    public static double underwaterDisplacement(Object entity) {
+        Predicate<Object> hook = entanglement.get();
+        return hook != null && hook.test(entity) ? 0.55 : 1.0;
     }
 
     public static float underwaterFog(float density, Object camera) {

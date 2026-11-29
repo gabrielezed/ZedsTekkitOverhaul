@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.function.BiFunction;
 import javax.imageio.ImageIO;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.GuardianEncounters;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.WildAquaticEncounters;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalHabitat;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalWorldgen;
 
@@ -145,6 +146,7 @@ final class LivingAbyssSurvey {
             world.a(tick);
             GuardianEncounters.tick(world, diver);
         }
+        System.out.println("Owner waypoint wildlife | " + WildAquaticEncounters.diagnostics(world, diver)[0]);
         world.d.remove(diver);
         world.a(time);
     }

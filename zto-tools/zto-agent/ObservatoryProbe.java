@@ -828,7 +828,9 @@ public final class ObservatoryProbe {
         vq previousPlayer = client.h;
         try {
             client.f = world;
-            client.h = new vq(client, world, new fc("LivingAbyss", ""), 0);
+            client.h = new vq(client, world, new fc("LivingAbyss", ""), 0) {
+                @Override public void a(ajw stat, int amount) { }
+            };
             world.d.add(client.h);
             GuardianWorldTick.register(client);
             travellingDive(world, client.h, trench);

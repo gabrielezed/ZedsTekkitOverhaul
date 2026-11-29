@@ -54,6 +54,8 @@ The renderer batches two crossed cutouts for Kelp, Algae and Anemone, an axis-al
 
 The Living Abyss registers Abysswood, Abysswood Crown and Vent Chimney at configurable IDs 3053–3055. The materials atlas uses cells 25 and 26 for bark and cut ends, 27 for cutout fronds and 28 and 29 for the chimney side and opening. Bark and chimneys use solid normal cubes. Crown cells use the native crossed-square pass with water material and no collision box. All three drop the decorative block itself. Placing a crown requires a submerged source. Breaking a submerged piece restores stationary water when it touches water. Vents emit sparse visual and positional audio cues above flooded caps.
 
+Skeletal Shellstone and the coral gardens use cells 30 and 31 through metadata 1 on their existing Shellstone and Petrified Coral block IDs. Older natural rock keeps its original faces. Harvesting uses the existing base material, recipes and item IDs.
+
 The Abyssal Trench reuses the registered geological materials and Part I's marine water occupancy rules. The pinned terrain stage places the palette in newly generated chunks. See the [generation contract and owner walkthrough](abyssal-worldgen.md).
 
 Beta.1 separates shelf kelp, deep anemone-and-sponge colonies and sparse algae or fan coral. Rooted fossil spurs, shellstone bands and taller stone stacks share deterministic terrain anchors. Architectural lamps are reserved for placed structures. The generation-only marine placement continues to validate the local support, water above the organism and lateral source-water cells.

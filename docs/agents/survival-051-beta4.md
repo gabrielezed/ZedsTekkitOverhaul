@@ -24,9 +24,26 @@ A newly admitted Custodian has 150 HP. The Hunter starts at 75 HP. Existing acto
 
 Extract the marked **ZTO The Living Abyss** directory into the installed **Tekkit Dev** instance’s `minecraft/saves` directory. Use a fresh copy for each balance comparison. **Dive locations.txt** lists native waypoints and the directions to look. Seed 32022 starts at the equipment platform at **-2327, 65, -329**.
 
+| Habitat | Swim to X, Y, Z | Look toward X, Y, Z |
+| --- | --- | --- |
+| Abyssal Woodland | -2247, 51, -206 | -2250, 51, -188 |
+| Coral Fields | -2314, 44, -229 | -2311, 44, -247 |
+| Fossil Graveyard | -2329, 43, -429 | -2332, 43, -411 |
+| Deep Vent Fields | -2292, 27, -137 | -2295, 27, -119 |
+| Abyssal Expanse | -2553, 46, -86 | -2550, 46, -104 |
+
 1. Take a mask, flippers and charged tank from the platform chest. Bring spare tanks and the boat. Follow the coordinates at the surface, then descend to the listed water waypoint and look toward the formation.
 2. Spend several minutes swimming through woodland, open corridors and deeper rock. Record which species you see and how often they appear ahead of you. With `-Dzto.dev=true`, open **Numpad 1 → Biome Ecology → Wild Spawns** to read nearby counts, opportunities, candidate tests, successful arrivals and rejection reasons.
 3. Swim beneath a rock bridge and through a crown. Check that the crown uses ordinary oxygen and lets you swim through, while the trunk stops movement. Harvest and re-place the crown and wood on a disposable copy, then save and reopen. Check bubbles, highlights and silhouettes with and without the mask.
 4. Enter the Observatory at **-2327, 33, -329**. The sanctuary entrance is **-2358, 17, -294**. Start with the iron sword or bow. Retreat after the Hunter transition and return to check that the same damaged Custodian is waiting.
 
-The generated map and textured snapshots are offline views of native terrain. They can show composition and coordinate relationships. In-game visuals, live audio and manual Survival acceptance are **NOT RUN**.
+## Verification
+
+- The canonical MCP compile, reobfuscation and deployment completed on JDK 8. The installed `local-dev` archive passed the 706-entry streaming check and all 25 manifest checks, including four approved local overrides. Of the installed artwork, audio and model payloads, 102 match the previous installation byte for byte. Only the shared Abyssal materials atlas changed. The installed mod SHA-256 is `730fddc1f051cdc5144955fdc4fa454f631f035e847c65405577d09586084078`. The artwork fingerprint is `1150645cd0a1ec9841cd9ff76d3be8999962e7efeb36f6f64c0bd9245bf2fb0d`.
+- The pinned Tekkit Classic 3.1.2 fixture exercised native Overworld generation, reverse chunk order, Anvil, IC2 and RedPower ores and a targeted native BuildCraft oil control. Seed 32021 matched both pre-decoration height channels of the archived terrain survey. It had 174 connected wood or crown voxel faces across chunk boundaries. The 704 affected chunks averaged 12.1 ms in the measured headless run.
+- The 220-second scripted submerged route exercised the FML world-end tick subscriber with native entity updates. The visitor came within 18 blocks and had native sight to five distinct Fangfish, five Zombies and three Skeletons. First sightings were at 35, 30 and 39 seconds, respectively. Stationary tests covered deep and upper water, the second seed, ordinary Ocean, the native Squid list, Peaceful and 70 already loaded native hostiles. The exported waypoints populated through the ordinary Survival scheduler with local counts of 3–5 Fangfish, 9–10 Zombies and 3–6 Skeletons.
+- Anvil payloads in the exported owner ZIP contain 14 Fangfish, 41 Zombies and 21 Skeletons across the whole surveyed save, plus one Custodian. The ZIP integrity check confirmed the marker, level metadata and directions.
+- Native fixtures passed recoverable block placement, crown immersion and clearance, source restoration, extended IDs, and the OptiFine mask and flooded-face checks. Observatory revisions, saved health at 80, 61 and 0 HP, 75 HP transition, historical reward, terminal defeat and EE2 policy also passed.
+- Reproduce with `zto-tools/test-zto-agent.ps1 -Focus trench`, `-Focus abyssal`, `-Focus underwater` and `-Focus observatory -CustodianOwnerSave`. Render the owner volumes with `artwork/tools/abyssal_scene_previews.py`.
+
+The generated maps and textured snapshots are offline views of native terrain. In-game visuals, live audio and manual Survival acceptance are **NOT RUN**. The primary experience criterion remains the owner dive.

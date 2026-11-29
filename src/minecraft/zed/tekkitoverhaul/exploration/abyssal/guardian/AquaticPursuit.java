@@ -74,6 +74,15 @@ final class AquaticPursuit {
         else if (++blocked > 48) lose();
     }
 
+    void flank(EntityLiving actor, EntityPlayer player, double angle, double height,
+               double hx, double hy, double hz) {
+        double x = player.posX + Math.cos(angle) * 6, y = player.boundingBox.minY + height;
+        double z = player.posZ + Math.sin(angle) * 6;
+        if ((x - hx) * (x - hx) + (y - hy) * (y - hy) + (z - hz) * (z - hz) <= 26 * 26
+                && SwimRoute.clear(actor, x, y, z)) route.steer(actor, x, y, z, 0.17);
+        else approach(actor, player, 0.17);
+    }
+
     void reposition(EntityLiving actor, EntityPlayer player, double speed) {
         double x = actor.posX - player.posX, z = actor.posZ - player.posZ;
         double length = Math.max(0.01, Math.hypot(x, z));

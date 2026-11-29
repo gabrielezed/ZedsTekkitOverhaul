@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL11;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalEnderkin;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.SwimAnimation;
 
 public final class RenderAbyssalEnderkin extends RenderAquaticLiving {
     private RenderAbyssalEnderkin() {
@@ -45,7 +46,9 @@ public final class RenderAbyssalEnderkin extends RenderAquaticLiving {
     }
 
     @Override protected void rotateCorpse(EntityLiving entity, float age, float yaw, float partial) {
-        super.rotateCorpse(entity, age, entity.rotationYaw, partial);
+        float direction = entity.prevRotationYaw
+                + EntityAbyssalCustodian.wrap(entity.rotationYaw - entity.prevRotationYaw) * partial;
+        super.rotateCorpse(entity, age, direction, partial);
     }
 
     private static final class CasterModel extends ModelBase {
@@ -66,7 +69,7 @@ public final class RenderAbyssalEnderkin extends RenderAquaticLiving {
             head.addChild(gillRight);
             torso = box(0, 14, 0, 9, 0, -3, 0, -1.5F, 6, 8, 4);
             right = box(22, 14, -4, 9, 0, -1, 0, -1, 2, 4, 2);
-            elbow = box(31, 14, 0, 3.8F, 0, -0.85F, 0, -1, 2, 3, 2);
+            elbow = box(31, 14, 0, 3.4F, 0, -0.85F, 0, -1, 2, 3, 2);
             right.addChild(elbow);
             left = box(41, 14, 4, 9, 0, -1, 0, -1, 2, 7, 2);
             rightLeg = box(0, 29, -1.5F, 16, 0.5F, -1, 0, -1, 2, 4, 2);
@@ -89,22 +92,19 @@ public final class RenderAbyssalEnderkin extends RenderAquaticLiving {
 
         @Override public void render(Entity actor, float stride, float swing, float age, float yaw, float pitch, float scale) {
             EntityAbyssalEnderkin caster = (EntityAbyssalEnderkin) actor;
-            int phase = caster.casting();
-            float travel = (float) Math.hypot(caster.motionX, caster.motionZ);
-            float effort = Math.min(1, travel * 6);
-            float phaseTime = age * 0.31F;
+            SwimAnimation swim = caster.swimAnimation();
+            float effort = swim == null ? (float) Math.min(1, Math.hypot(caster.motionX, caster.motionZ) * 6)
+                    : swim.effort(partial);
+            float phaseTime = swim == null ? age * 0.31F : swim.phase(partial);
             float vitality = 1 - CustodianBalance.ease(caster.deathTime / 17F);
-            float stroke = (0.12F + effort * 0.69F) * vitality;
-            float windup = CustodianBalance.ease(phase / 8.0F);
-            float recoil = phase < 0 ? CustodianBalance.ease((-phase + 1 - partial) / 8) : 0;
-            float casting = Math.max(windup, recoil);
+            float stroke = (0.15F + effort * 0.66F) * vitality;
+            float casting = swim == null ? CustodianBalance.ease(Math.abs(caster.casting()) / 8F) : caster.castBlend(partial);
             float flinch = AquaticHurtPose.recoil(caster, partial, 0);
             float tailFlinch = AquaticHurtPose.recoil(caster, partial, 2);
             float lateral = AquaticHurtPose.lateral(caster);
             float backward = AquaticHurtPose.backward(caster);
-            float turn = EntityAbyssalCustodian.wrap(caster.rotationYaw - caster.prevRotationYaw);
-            float bank = Math.max(-0.28F, Math.min(0.28F, turn * 0.043F)) * (1 - casting);
-            float climb = (float) Math.max(-0.22, Math.min(0.22, caster.motionY * 1.7));
+            float bank = (swim == null ? 0 : swim.bank(partial)) * (1 - casting * 0.63F);
+            float climb = swim == null ? 0 : Math.max(-0.24F, Math.min(0.24F, swim.climb(partial) * 1.7F));
             float lean = (-0.16F - 0.76F * effort - climb) * (1 - casting);
             lean += backward * flinch * 0.19F;
             bank += lateral * flinch * 0.19F;
@@ -117,19 +117,21 @@ public final class RenderAbyssalEnderkin extends RenderAquaticLiving {
             gillLeft.rotateAngleZ = -0.23F - breath * 0.45F;
             gillRight.rotateAngleZ = 0.23F + breath * 0.45F;
             float driftingArm = -0.16F + 0.65F * effort + flinch * 0.6F;
-            right.rotateAngleX = phase > 0 ? EntityAbyssalEnderkin.armPitch(caster.rotationPitch, phase)
-                    : driftingArm + (EntityAbyssalEnderkin.armPitch(caster.rotationPitch, phase) - driftingArm) * recoil;
-            right.rotateAngleZ = -0.25F * flinch * (1 - casting);
+            float rigPitch = swim == null ? EntityAbyssalEnderkin.armPitch(caster.rotationPitch, caster.casting())
+                    : caster.animatedArmPitch(partial);
+            right.rotateAngleX = driftingArm + (rigPitch - driftingArm) * casting;
+            right.rotateAngleZ = (0.12F - 0.25F * flinch) * (1 - casting);
             elbow.rotateAngleX = (-0.22F - 0.60F * flinch) * (1 - casting);
             left.rotateAngleX = driftingArm - casting * 0.63F - flinch;
             left.rotateAngleZ = 0.20F + casting * 0.32F + bank * 0.6F;
             for (int i = 0; i < 2; i++) {
                 float sign = i == 0 ? -1 : 1;
+                float finLag = swing * 0.08F + bank * sign * 0.26F;
                 ModelRenderer thigh = i == 0 ? rightLeg : leftLeg;
                 thigh.rotateAngleX = 0.25F + sign * stroke * MathHelper.sin(phaseTime) + tailFlinch * 0.34F;
                 thigh.rotateAngleZ = sign * (0.08F + tailFlinch * 0.18F) - bank * 0.54F;
-                shins[i].rotateAngleX = -0.19F + sign * stroke * MathHelper.sin(phaseTime - 0.75F) * 0.61F;
-                fins[i].rotateAngleX = -0.29F + sign * stroke * MathHelper.sin(phaseTime - 1.4F) * 0.76F;
+                shins[i].rotateAngleX = -0.19F + sign * stroke * MathHelper.sin(phaseTime - 0.75F) * 0.61F - finLag;
+                fins[i].rotateAngleX = -0.29F + sign * stroke * MathHelper.sin(phaseTime - 1.4F) * 0.76F - finLag * 1.6F;
                 fins[i].rotateAngleZ = sign * (0.13F + effort * 0.21F);
             }
             // The moving body follows the current. During a cast the hand uses the same
@@ -144,18 +146,14 @@ public final class RenderAbyssalEnderkin extends RenderAquaticLiving {
             left.render(scale);
             rightLeg.render(scale);
             leftLeg.render(scale);
-            if (phase == 0) right.render(scale);
             GL11.glPopMatrix();
-            if (phase != 0) {
-                // Blend back through the body rig on the final recoil frames.
-                GL11.glPushMatrix();
-                GL11.glTranslatef(0, 9 * scale, 0);
-                GL11.glRotatef(bank * (phase > 0 ? 0 : 1 - recoil) * 57.29578F, 0, 0, 1);
-                GL11.glRotatef(lean * (phase > 0 ? 0 : 1 - recoil) * 57.29578F, 1, 0, 0);
-                GL11.glTranslatef(0, -9 * scale, 0);
-                right.render(scale);
-                GL11.glPopMatrix();
-            }
+            GL11.glPushMatrix();
+            GL11.glTranslatef(0, 9 * scale, 0);
+            GL11.glRotatef(bank * (1 - casting) * 57.29578F, 0, 0, 1);
+            GL11.glRotatef(lean * (1 - casting) * 57.29578F, 1, 0, 0);
+            GL11.glTranslatef(0, -9 * scale, 0);
+            right.render(scale);
+            GL11.glPopMatrix();
         }
     }
 }

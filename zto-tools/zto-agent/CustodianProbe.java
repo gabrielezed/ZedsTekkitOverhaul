@@ -23,7 +23,7 @@ import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 /** Exercises the reobfuscated Custodian in the existing disposable native Observatory fixture. */
 final class CustodianProbe {
     private static final int PEARL = 368, EYE = 381;
-    static final String OWNER_SAVE = "ZTO Sunken Observatory - Expedition";
+    static final String OWNER_SAVE = "ZTO Sunken Observatory - Guardian";
 
     static void ownerSave(File root, xd world, Site site, ZtoConfig config, int x, int z, int[] entrance,
                           int[] openWater) throws Exception {
@@ -58,6 +58,18 @@ final class CustodianProbe {
         chest.a(23, new aan(ic2.common.Ic2Items.insulatedCopperCableItem.c, 4,
                 ic2.common.Ic2Items.insulatedCopperCableItem.i()));
         chest.a(24, new aan(263, 12, 0));
+        world.g(x - 1, 65, z + 1, 54);
+        hb advanced = (hb) world.b(x - 1, 65, z + 1);
+        Method ic2 = Class.forName("ic2.api.Items").getMethod("getItem", String.class);
+        Method charge = Class.forName("ic2.api.ElectricItem").getMethod("charge", aan.class,
+                int.class, int.class, boolean.class, boolean.class);
+        String[] parts = {"quantumHelmet", "quantumBodyarmor", "quantumLeggings", "quantumBoots", "nanoSaber"};
+        for (int slot = 0; slot < parts.length; slot++) {
+            aan stack = (aan) ic2.invoke(null, parts[slot]);
+            check(stack != null && (Integer) charge.invoke(null, stack, 1_000_000, 3, true, false) > 0,
+                    "charged advanced equipment " + parts[slot]);
+            advanced.a(slot, stack);
+        }
         world.g(x - 2, 65, z, 3047);
         world.g(x - 2, 66, z, 3038);
         world.g(x - 2, 67, z, 3049);
@@ -73,7 +85,10 @@ final class CustodianProbe {
         locations.add("Disposable Survival world. Equip the mask, flippers and a charged tank from the platform chest.");
         locations.add("The chest also contains a bow and iron sword, plus a Generator, insulated copper cable, coal and an Air Compressor.");
         locations.add("The Observatory has a legitimate Custodian. Use a return dive to compare sword and bow tactics.");
+        locations.add("The separate platform chest contains a charged QuantumSuit and Nano Saber.");
         locations.add("Platform " + x + ", 65, " + z);
+        locations.add("Sanctuary entrance " + java.util.Arrays.toString(site.arenaEntry(false)));
+        locations.add("Sanctuary chest " + java.util.Arrays.toString(site.shrineChest()));
         locations.add("Entrance " + java.util.Arrays.toString(entrance));
         locations.add("Open water for Creative Spawn Eggs " + java.util.Arrays.toString(openWater));
         locations.add("Sheltered Tangleweed " + java.util.Arrays.toString(ObservatoryProbe.firstTangleweed(world, field(site, "plan"))));
@@ -190,7 +205,12 @@ final class CustodianProbe {
 
     static void legacy(xd world, Site site, yw player) {
         admit(world, site, player);
-        check(world.b(EntityAbyssalCustodian.class) == 1, "revision-one Custodian admission");
+        check(world.b(EntityAbyssalCustodian.class) == 1, "historical Custodian admission");
+        EntityAbyssalCustodian boss = actor(world);
+        int before = pearls(world);
+        boss.a(md.a(player), 100);
+        check(pearls(world) == before + 1 && !site.custodian().available(),
+                "historical native death still issues exactly one pearl");
     }
 
     static void tacticalSwimming(xd world) throws Exception {
@@ -201,12 +221,55 @@ final class CustodianProbe {
         int[] melee = spar(world, x, y, z, false, false);
         int[] bow = spar(world, x, y, z, true, false);
         int[] phaseTwo = spar(world, x, y, z, true, true);
-        check(melee[0] >= 2 && melee[1] > 0 && melee[2] > 0,
+        check(melee[0] >= 2 && melee[2] > 0 && melee[4] >= 3 && melee[5] > 0,
                 "sustained sword pressure permits damage and prompts disengagement and counterattacks");
         check(bow[0] >= 2 && bow[3] >= 2 && bow[4] >= 3,
                 "native arrows can wound the Custodian while it changes range and elevation");
-        check(phaseTwo[0] >= 2 && phaseTwo[3] >= 2,
+        check(phaseTwo[0] >= 2 && phaseTwo[0] < phaseTwo[6] && phaseTwo[3] >= 2 && phaseTwo[7] > 0,
                 "phase-two repositioning leaves projectile counterplay");
+        passiveRoute(world, x, y, z);
+    }
+
+    private static void passiveRoute(xd world, double x, double y, double z) throws Exception {
+        yw player = fixturePlayer(world);
+        place(player, x, y + 1.6, z + 7);
+        EntityAbyssalCustodian boss = new EntityAbyssalCustodian(world);
+        boss.c(x, y, z, 0, 0);
+        check(AquaticDevelopment.insertManual(boss), "insert Custodian for the approach test");
+        int[] times = (int[]) field(field(boss, "combat"), "cooldown");
+        times[Attack.BLINK.ordinal()] = times[Attack.COMPRESSION.ordinal()] = 300;
+        int wallZ = (int) z + 3;
+        for (int bx = (int) x - 1; bx <= (int) x + 1; bx++)
+            for (int by = (int) y - 2; by <= (int) y + 6; by++) world.g(bx, by, wallZ, 1);
+        double best = 7;
+        for (int tick = 0; tick < 120; tick++) {
+            bo.b();
+            double diverX = x + (tick < 40 ? 0 : Math.sin((tick - 40) * 0.035) * 1.4);
+            place(player, diverX, y + 1.6, z + 7);
+            boss.J_();
+            best = Math.min(best, Math.hypot(boss.o - diverX, boss.q - player.q));
+        }
+        check(best < 4.25, "passive diver provokes an approach around solid cover: " + best);
+        place(player, x, y + 26, z);
+        double before = Math.hypot(boss.o - x, boss.q - z);
+        for (int tick = 0; tick < 100; tick++) {
+            bo.b();
+            boss.J_();
+        }
+        check(boss.pose() == EntityAbyssalCustodian.DORMANT && Math.hypot(boss.o - x, boss.q - z) < before,
+                "disengaged Custodian returns to patrol after retreat");
+        place(player, boss.o, boss.p + 1.6, boss.q - 2.5);
+        boss.J_();
+        check(field(field(boss, "combat"), "target") == player, "returning diver can re-engage the same actor");
+        Object combat = field(boss, "combat");
+        check(((java.util.List<?>) method(combat, "responders").invoke(combat)).isEmpty(),
+                "no surviving responders in the flooded test room");
+        int patrols = world.b(EntityAbyssalEnderkin.class);
+        method(combat, "resonance").invoke(combat);
+        check(world.b(EntityAbyssalEnderkin.class) == patrols, "Resonance cannot replace defeated patrols");
+        world.b(boss);
+        world.b(player);
+        System.out.printf(java.util.Locale.ROOT, "PASS passive approach, obstacle swim, retreat and re-entry (closest %.2f blocks)%n", best);
     }
 
     private static int[] spar(xd world, double x, double y, double z, boolean bow, boolean phaseTwo) throws Exception {
@@ -224,9 +287,20 @@ final class CustodianProbe {
         int lastHealth = boss.bb(), lastDiverHealth = player.bb();
         double minY = y, maxY = y, minX = x, maxX = x, minZ = z, maxZ = z;
         boolean close = false;
+        double diverX = x, diverY = y + 1.3, diverZ = playerZ;
+        int[] attacks = new int[Attack.values().length];
         for (int tick = 0; tick < 220 && boss.M(); tick++) {
             bo.b();
-            place(player, x, y + 1.3, playerZ);
+            if (!bow && tick > 22) {
+                double dx = boss.o - diverX, dy = boss.p + 0.9 - diverY, dz = boss.q - diverZ;
+                double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (distance > 2.1) {
+                    diverX += dx * 0.19 / distance;
+                    diverY += dy * 0.19 / distance;
+                    diverZ += dz * 0.19 / distance;
+                }
+            }
+            place(player, diverX, diverY, diverZ);
             if (player.bb() < 8) {
                 player.l(20);
                 lastDiverHealth = 20;
@@ -250,6 +324,8 @@ final class CustodianProbe {
             if (boss.bb() < lastHealth) hits++;
             lastHealth = boss.bb();
             if (boss.M()) boss.J_();
+            if (boss.pose() >= EntityAbyssalCustodian.ATTACK && boss.poseTick() == 1)
+                attacks[boss.pose() - EntityAbyssalCustodian.ATTACK]++;
             minY = Math.min(minY, boss.p);
             maxY = Math.max(maxY, boss.p);
             minX = Math.min(minX, boss.o);
@@ -268,7 +344,9 @@ final class CustodianProbe {
                         + "%.2f vertical range, %.2f horizontal range | %d HP%n",
                 bow ? "bow" : "sword", phaseTwo ? 2 : 1, hits, launched, breaks, counters, maxY - minY, horizontal,
                 lastHealth);
-        return new int[] {hits, breaks, counters, (int) (maxY - minY), (int) horizontal};
+        System.out.println("Encounter selected " + java.util.Arrays.toString(attacks));
+        return new int[] {hits, breaks, counters, (int) (maxY - minY), (int) horizontal,
+                attacks[Attack.PRESSURE.ordinal()], launched, attacks[Attack.COMPRESSION.ordinal()] + attacks[Attack.BLINK.ordinal()]};
     }
 
     static void exercise(xd world, Site site) throws Exception {
@@ -283,6 +361,20 @@ final class CustodianProbe {
         admit(world, site, player);
         EntityAbyssalCustodian boss = actor(world);
         check(boss.bb() == 80 && site.custodian().status().equals("reserved"), "native admission and health");
+        int[] shrine = site.shrineChest();
+        if (shrine != null) {
+            hb chest = (hb) world.b(shrine[0], shrine[1], shrine[2]);
+            int[] gate = site.arenaEntry(false);
+            double frontX = shrine[0] + 0.5 + Math.signum(gate[0] - shrine[0]),
+                    frontZ = shrine[2] + 0.5 + Math.signum(gate[2] - shrine[2]);
+            place(player, frontX, shrine[1] + 0.4, frontZ);
+            Object combat = field(boss, "combat");
+            set(combat, "target", player);
+            check((Boolean) method(combat, "shrineThreat", bo.class).invoke(combat,
+                    bo.a(frontX, shrine[1] + 0.8, frontZ)), "diver at the chest triggers sanctuary interception");
+            check(chest.k_(13).c == PEARL && chest.a_(player) && boss.M(),
+                    "native inventory can be used while the legitimate Custodian lives");
+        }
         System.out.printf("Custodian r%d site=%x position=%.2f,%.2f,%.2f%n", site.revision(), site.identity(),
                 boss.o, boss.p, boss.q);
         double x = boss.o, y = boss.p, z = boss.q;
@@ -346,6 +438,7 @@ final class CustodianProbe {
         advance(advance, combat, Attack.BLINK.recover);
         place(boss, x, y, z);
         place(player, x, y + 1.25, z + 4);
+        verifyPhysical(world, boss, player, combat, begin, advance);
         verifyResonance(world, boss, begin, advance, combat);
         verifyCompression(world, boss, combat, begin, advance);
         boss.l(40);
@@ -364,6 +457,8 @@ final class CustodianProbe {
         check(!boss.G && boss.bb() == 40 && pearls(world) == 0, "Peaceful suspends boss without a reward or health reset");
         world.q = 2;
 
+        Method resize = method(boss, "resize", float.class);
+        check((Boolean) resize.invoke(boss, CustodianBalance.COMPRESSED_SCALE), "save the actual arena actor compressed");
         ady tag = new ady();
         check(boss.c(tag), "site-owned boss writes native NBT");
         EntityAbyssalCustodian duplicate = new EntityAbyssalCustodian(world);
@@ -377,7 +472,8 @@ final class CustodianProbe {
 
     static void reopened(xd world, Site site) throws Exception {
         EntityAbyssalCustodian boss = actor(world);
-        check(boss.bb() == 40 && (Boolean) field(boss, "phaseTwo"), "native reload preserves HP and phase");
+        check(boss.bb() == 40 && (Boolean) field(boss, "phaseTwo") && Math.abs(boss.bodyScale() - 0.38F) < 0.001F,
+                "native world reload preserves HP, phase and physical Compression");
         yw player = fixturePlayer(world);
         place(player, boss.o, boss.p + 1.2, boss.q + 3);
         int pearls = pearls(world);
@@ -385,9 +481,10 @@ final class CustodianProbe {
         looting.a(jt.n, 3);
         player.ap.a[player.ap.c] = looting;
         boss.a(md.a(player), 100);
-        check(pearls(world) == pearls + 1 && site.custodian().status().contains("reward consumed"), "one real pearl on native defeat");
+        check(pearls(world) == pearls && site.custodian().status().startsWith("defeated"),
+                "revision-nine native defeat is terminal and drops no pearl");
         boss.a(md.a(player));
-        check(pearls(world) == pearls + 1, "duplicate death callback does not repeat reward");
+        check(pearls(world) == pearls, "duplicate death callback does not repeat reward");
 
         for (int i = 0; i < 12; i++) {
             jg enderman = new jg(world);
@@ -396,22 +493,22 @@ final class CustodianProbe {
             if (i < 6) enderman.a(md.a(player), 100);
             else enderman.a(md.k, 100);
         }
-        check(pearls(world) == pearls + 1, "ordinary Enderman death cannot issue pearls");
+        check(pearls(world) == pearls, "ordinary Enderman death cannot issue pearls");
         check(!site.custodian().available(), "terminal site cannot admit a replacement");
         EntityAbyssalCustodian unowned = new EntityAbyssalCustodian(world);
         unowned.c(boss.o, boss.p, boss.q, 0, 0);
         check(world.a(unowned) && !unowned.c(new ady()), "unowned preview actor cannot save");
         unowned.a(md.a(player), 100);
-        check(pearls(world) == pearls + 1, "unowned preview actor cannot issue a pearl");
+        check(pearls(world) == pearls, "unowned preview actor cannot issue a pearl");
         verifyEe2(player);
         player.A();
-        System.out.println("PASS native Custodian reload, exactly one legitimate pearl, and ordinary Enderman suppression");
+        System.out.println("PASS native Custodian reload, terminal sanctuary defeat and ordinary Enderman suppression");
     }
 
     static void terminal(xd world, Site site) {
         yw player = fixturePlayer(world);
         admit(world, site, player);
-        check(site.custodian().status().contains("reward consumed"), "terminal record survived process-local reload");
+        check(site.custodian().status().startsWith("defeated"), "terminal record survived process-local reload");
         for (Object object : new ArrayList<>(world.b)) if (object instanceof EntityAbyssalCustodian) {
             EntityAbyssalCustodian corpse = (EntityAbyssalCustodian) object;
             corpse.J_();
@@ -457,6 +554,63 @@ final class CustodianProbe {
         System.out.println("PASS pinned EE2 EMC, native condenser and tablet output gates for both identities");
     }
 
+    private static void verifyPhysical(xd world, EntityAbyssalCustodian boss, yw player, Object combat,
+                                       Method begin, Method advance) throws Exception {
+        double x = boss.o, y = boss.p, z = boss.q;
+        player.l(20);
+        clearHurt(player);
+        place(player, x, y + 1.05, z + 2.3);
+        begin.invoke(combat, Attack.SWEEP);
+        advance(advance, combat, Attack.SWEEP.windup);
+        check(player.bb() == 20, "sweep has a readable wind-up");
+        advance(advance, combat, Attack.SWEEP.active);
+        check(player.bb() == 17, "rotating tentacles can connect once at hip height");
+        player.l(20);
+        clearHurt(player);
+        place(player, x, y + 3.95, z + 2.3);
+        begin.invoke(combat, Attack.SWEEP);
+        advance(advance, combat, Attack.SWEEP.end());
+        check(player.bb() == 20, "vertical escape clears the sweep");
+
+        Method lunge = method(combat, "moveLunge");
+        place(player, x, y + 2.4, z + 5);
+        begin.invoke(combat, Attack.LUNGE);
+        advance(advance, combat, Attack.LUNGE.windup);
+        for (int i = 0; i < Attack.LUNGE.active; i++) {
+            advance.invoke(combat);
+            lunge.invoke(combat);
+        }
+        check(boss.q > z + 2 && player.bb() == 16, "physical charge can hit one diver with the converging arms");
+        place(boss, x, y, z);
+        player.l(20);
+        clearHurt(player);
+        place(player, x, y + 2.4, z + 5);
+        begin.invoke(combat, Attack.LUNGE);
+        advance(advance, combat, Attack.LUNGE.windup);
+        place(player, x + 3, y + 2.4, z + 5);
+        for (int i = 0; i < Attack.LUNGE.active; i++) {
+            advance.invoke(combat);
+            lunge.invoke(combat);
+        }
+        check(boss.q > z + 2 && player.bb() == 20, "locked charge moves physically and can miss");
+        place(boss, x, y, z);
+        place(player, x, y + 2.4, z + 5);
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y) + 2, bz = (int) Math.floor(z) + 2;
+        int replaced = world.a(bx, by, bz);
+        begin.invoke(combat, Attack.LUNGE);
+        advance(advance, combat, Attack.LUNGE.windup);
+        world.g(bx, by, bz, 1);
+        for (int i = 0; i < Attack.LUNGE.active; i++) {
+            advance.invoke(combat);
+            lunge.invoke(combat);
+        }
+        check(boss.q < bz && player.bb() == 20, "masonry stops the committed lunge");
+        world.g(bx, by, bz, replaced);
+        place(boss, x, y, z);
+        place(player, x, y + 1.25, z + 4);
+        System.out.println("PASS native sweep, vertical dodge, lunge miss and physical block stop");
+    }
+
     private static void verifyCompression(xd world, EntityAbyssalCustodian boss, Object combat,
                                           Method begin, Method advance) throws Exception {
         double feet = boss.y.b;
@@ -481,8 +635,12 @@ final class CustodianProbe {
         world.g(x,y,z,1);
         advance(advance, combat, Attack.COMPRESSION.active + Attack.COMPRESSION.recover);
         check(boss.bodyScale() < 0.65, "solid masonry blocks re-expansion");
+        Method expand = method(combat, "expand");
+        set(combat, "compressedUntil", 0);
+        for (int i = 0; i < 20; i++) expand.invoke(combat);
+        check(boss.bodyScale() < 0.65, "failed expansion never clips through masonry");
         world.g(x,y,z,previous);
-        advance(advance, combat, 54);
+        for (int i = 0; i < 20; i++) expand.invoke(combat);
         check(boss.bodyScale() == 1 && Math.abs(boss.y.e - boss.y.b - full) < 0.001, "clear water permits re-expansion");
         System.out.println("PASS native Compression size, feet anchoring, blocked expansion and NBT");
     }

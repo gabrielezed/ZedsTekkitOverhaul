@@ -9,8 +9,10 @@ final class CustodianArena {
     final double x, y, z;
     final AxisAlignedBB bounds;
     final AxisAlignedBB antechamber;
+    final int[] shrine;
 
     CustodianArena(Site site) {
+        shrine = site.shrineChest();
         int[] center = site.arenaCenter(), a = site.arenaCorner(false), b = site.arenaCorner(true);
         x = center[0] + 0.5;
         y = center[1] + 0.08;
@@ -23,6 +25,7 @@ final class CustodianArena {
     }
 
     CustodianArena(double x, double y, double z) {
+        shrine = null;
         this.x = x;
         this.y = y;
         this.z = z;
@@ -50,7 +53,7 @@ final class CustodianArena {
     double zWithin(double point, double width) { return clamp(point, bounds.minZ + width * 0.5 + 0.1, bounds.maxZ - width * 0.5 - 0.1); }
 
     boolean landing(EntityAbyssalCustodian boss, double x, double y, double z) {
-        return free(boss, x, y, z, CustodianBalance.WIDTH, CustodianBalance.HEIGHT + 0.3);
+        return free(boss, x, y, z, boss.width, boss.height + 0.08);
     }
 
     boolean free(EntityAbyssalCustodian boss, double x, double y, double z, double width, double height) {

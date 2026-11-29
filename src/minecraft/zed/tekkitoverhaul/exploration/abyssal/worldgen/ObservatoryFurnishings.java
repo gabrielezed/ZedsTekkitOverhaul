@@ -9,7 +9,7 @@ import java.util.Map;
 import net.minecraft.src.Block;
 import static zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPlan.WATER;
 
-/** Frozen revision-seven furnishing policy with a final vegetation layer from revision eight. */
+/** Frozen revision-seven furnishing policy with revision-specific vegetation and sanctuary layers. */
 final class ObservatoryFurnishings {
     private static final int FIRST_CODE = 32;
     private static final long ROLE_SALT = 0xA35C3144DAEE301BL, COMPOSITION_SALT = 0xAE05323AECA46979L;
@@ -17,7 +17,7 @@ final class ObservatoryFurnishings {
     private static final long LOOT_SALT = 0xE8671321B15EF111L;
     private static final long COLONY_SALT = 0xA7824A8F28E7DDD7L;
 
-    enum Role { QUIET, ARCHIVE, STORAGE, WORKSHOP, POWER, PUMP, GALLERY, CISTERN, COLLAPSED }
+    enum Role { QUIET, ARCHIVE, STORAGE, WORKSHOP, POWER, PUMP, GALLERY, CISTERN, COLLAPSED, SANCTUARY }
 
     enum Kind {
         BOOKSHELF(Block.bookShelf), BARS(Block.fenceIron), TABLE(Block.workbench),
@@ -122,6 +122,17 @@ final class ObservatoryFurnishings {
                 cache(pieces[i], i, -side(i), pieces[i].length - 3);
         }
         if (plan.revision() >= ObservatoryPlanSix.RECLAIMED) colonies(pieces);
+        int[] shrine = plan.shrineChest();
+        if (shrine != null) {
+            for (int i = 0; i < pieces.length; i++) {
+                ObservatoryPiece p = pieces[i];
+                if (p.kind != ObservatoryPiece.Kind.ARENA) continue;
+                roles[i] = Role.SANCTUARY;
+                if (!put(p, i, p.across(shrine[0], shrine[2]), p.along(shrine[0], shrine[2]), 2, Kind.CHEST))
+                    throw new IllegalStateException("Sanctuary chest lacks water clearance");
+                treasure++;
+            }
+        }
     }
 
     private void colonies(ObservatoryPiece[] pieces) {
@@ -305,7 +316,8 @@ final class ObservatoryFurnishings {
     }
 
     private boolean fits(ObservatoryPiece p, int room, int u, int v, int rise, Kind kind) {
-        if (Math.abs(u) < 2 || v < 1 || v >= p.length - 1) return false;
+        boolean shrine = roles[room] == Role.SANCTUARY;
+        if ((!shrine && Math.abs(u) < 2) || v < 1 || v >= p.length - 1) return false;
         // Leave the side-port approaches and their turn into the center lane open.
         if (plan.portOpen(room, u < 0 ? 2 : 3) && Math.abs(v - p.length / 2) <= 1) return false;
         int x = p.xAt(u, v), y = p.floor(v) + rise, z = p.zAt(u, v);
@@ -314,7 +326,7 @@ final class ObservatoryFurnishings {
         if (kind.installation() && rise == 1 && (plan.masonry(x, y - 1, z) & 255) == WATER) return false;
         if (kind == Kind.CHEST) {
             int inward = u > 0 ? -1 : 1;
-            int frontX = p.xAt(u + inward, v), frontZ = p.zAt(u + inward, v);
+            int frontX = p.xAt(shrine ? u : u + inward, shrine ? v - 1 : v), frontZ = p.zAt(shrine ? u : u + inward, shrine ? v - 1 : v);
             if ((plan.masonry(x, y + 1, z) & 255) != WATER || at(x, y + 1, z) != null
                     || (plan.masonry(frontX, y, frontZ) & 255) != WATER || at(frontX, y, frontZ) != null) return false;
             for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
@@ -329,8 +341,9 @@ final class ObservatoryFurnishings {
     private boolean put(ObservatoryPiece p, int room, int u, int v, int rise, Kind kind) {
         if (!fits(p, room, u, v, rise, kind)) return false;
         int x = p.xAt(u, v), y = p.floor(v) + rise, z = p.zAt(u, v);
-        int facingU = kind == Kind.ENGINE ? u : u + (u > 0 ? -1 : 1);
-        int facingV = kind == Kind.ENGINE ? v + 1 : v;
+        boolean shrine = roles[room] == Role.SANCTUARY;
+        int facingU = shrine || kind == Kind.ENGINE ? u : u + (u > 0 ? -1 : 1);
+        int facingV = shrine ? v - 1 : kind == Kind.ENGINE ? v + 1 : v;
         int dx = p.xAt(facingU, facingV) - x, dz = p.zAt(facingU, facingV) - z;
         int facing = dz < 0 ? 2 : dz > 0 ? 3 : dx < 0 ? 4 : 5;
         Cell cell = new Cell(kind, roles[room], x, y, z, facing, mix(LOOT_SALT, room, (u + 10) * 32 + v));

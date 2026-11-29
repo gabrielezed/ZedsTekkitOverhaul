@@ -18,9 +18,10 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     public static final String TEXTURE = "/zed/textures/abyssal/custodian.png";
     static final String SOUND = "zto.custodian.";
     private static final int POSE = 20, TICK = 21, ARM = 22, REACH = 23, PITCH = 24, YAW = 25,
-            GAZE_PITCH = 26, SIZE = 27, GAZE = 28;
+            GAZE_PITCH = 26, SIZE = 27, GAZE = 28, SECOND_REACH = 29, SWEEP_LENGTHS = 30;
     public static final int DORMANT = 0, SWIM = 1, AWAKEN = 2, TRANSITION = 3, ATTACK = 4;
     private final CustodianCombat combat = new CustodianCombat(this);
+    private final SwimAnimation swim = new SwimAnimation();
     private final SwimRoute route = new SwimRoute();
     private CustodianArena arena;
     private UUID encounter;
@@ -30,6 +31,9 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     private float scale = 1, previousScale = 1;
     private float observedGaze, observedGazePitch, previousGaze, previousGazePitch;
     private int lastPose, observedPoseTick, previousPoseTick;
+    private float lastReach, previousReach, lastSecondReach, previousSecondReach;
+    private int lastSweep, previousSweep;
+    private float lastPitch, previousPitch;
 
     public EntityAbyssalCustodian(World world) {
         super(world);
@@ -43,6 +47,8 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
         for (int i = POSE; i <= GAZE_PITCH; i++) dataWatcher.addObject(i, Integer.valueOf(0));
         dataWatcher.addObject(SIZE, Integer.valueOf(Float.floatToIntBits(1)));
         dataWatcher.addObject(GAZE, Integer.valueOf(0));
+        dataWatcher.addObject(SECOND_REACH, Integer.valueOf(0));
+        dataWatcher.addObject(SWEEP_LENGTHS, Integer.valueOf(-1));
     }
 
     @Override public int getMaxHealth() { return CustodianBalance.HEALTH; }
@@ -112,6 +118,15 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
         previousScale = scale;
         if (worldObj.isRemote) applyBodyScale(bodyScale());
         super.onUpdate();
+        swim.tick(this, 0.16F);
+        previousReach = lastPose == pose() ? lastReach : strikeReach();
+        previousPitch = lastPose == pose() ? lastPitch : strikePitch();
+        lastReach = strikeReach();
+        previousSecondReach = lastPose == pose() ? lastSecondReach : secondReach();
+        lastSecondReach = secondReach();
+        previousSweep = lastPose == pose() ? lastSweep : dataWatcher.getWatchableObjectInt(SWEEP_LENGTHS);
+        lastSweep = dataWatcher.getWatchableObjectInt(SWEEP_LENGTHS);
+        lastPitch = strikePitch();
         previousPoseTick = lastPose == pose() ? observedPoseTick : poseTick();
         lastPose = pose();
         observedPoseTick = poseTick();
@@ -133,7 +148,7 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     @Override protected void dropFewItems(boolean recentlyHit, int looting) {
         if (worldObj.difficultySetting == 0) return;
         Site site = site();
-        if (canonical(site) && site.custodian().defeat(encounter)) dropItem(Item.enderPearl.shiftedIndex, 1);
+        if (canonical(site) && site.custodian().defeat(encounter) && site.rewardsDefeat()) dropItem(Item.enderPearl.shiftedIndex, 1);
     }
 
     @Override protected void updateEntityActionState() {
@@ -141,10 +156,6 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
         if (worldObj.difficultySetting == 0) {
             combat.disengage();
             halt();
-            return;
-        }
-        if (scale < 1 && !combat.compressing()) {
-            if (!resize(Math.min(1, scale + 0.035F))) steer(arena.x, arena.y, arena.z, CustodianBalance.CRUISE);
             return;
         }
         combat.tick();
@@ -155,17 +166,21 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
         if (worldObj.difficultySetting == 0) {
             halt();
         } else if (isInWater()) {
-            boolean inside = arena.contains(posX, boundingBox.minY, posZ, width, height);
-            if (!inside || arena.contains(posX + motionX, boundingBox.minY + motionY, posZ + motionZ,
-                    width, height)) {
-                SwimRoute.move(this, 0.85);
-            } else halt();
+            if (combat.moveLunge()) return;
+            double feet = boundingBox.minY;
+            if (arena.contains(posX, feet, posZ, width, height)
+                    && !arena.contains(posX + motionX, feet + motionY, posZ + motionZ, width, height)) {
+                if (!arena.contains(posX + motionX, feet, posZ, width, height)) motionX = 0;
+                if (!arena.contains(posX, feet + motionY, posZ, width, height)) motionY = 0;
+                if (!arena.contains(posX, feet, posZ + motionZ, width, height)) motionZ = 0;
+            }
+            SwimRoute.move(this, 0.85);
         } else super.moveEntityWithHeading(0, 0);
     }
 
     void steer(double x, double y, double z, double speed) {
         float oldYaw = rotationYaw;
-        route.steer(this, arena.xWithin(x, width), arena.yWithin(y, height), arena.zWithin(z, width), speed);
+        route.steer(this, arena.xWithin(x, width), arena.yWithin(y, height), arena.zWithin(z, width), speed, arena);
         rotationYaw = oldYaw + Math.max(-11, Math.min(11, wrap(rotationYaw - oldYaw)));
     }
 
@@ -243,10 +258,34 @@ public final class EntityAbyssalCustodian extends EntityLiving implements IMob {
     int combatPressure(EntityPlayer player) { return isEntityAlive() ? combat.pressureOn(player) : 0; }
 
     boolean secondPhase() { return phaseTwo; }
-    void enterSecondPhase() { phaseTwo = true; }
+    void enterSecondPhase() { phaseTwo = true; riftParticles(posX, boundingBox.minY, posZ, 18); }
     CustodianArena arena() { return arena; }
     long siteIdentity() { return siteIdentity; }
     boolean siteOwned() { return encounter != null; }
+    public SwimAnimation swimAnimation() { return swim; }
+
+    public float animatedReach(float partial) { return previousReach + (strikeReach() - previousReach) * partial; }
+    private float secondReach() { return Float.intBitsToFloat(dataWatcher.getWatchableObjectInt(SECOND_REACH)); }
+
+    public float lungeReach(int arm, float partial) {
+        return arm < 0 ? animatedReach(partial) : previousSecondReach + (secondReach() - previousSecondReach) * partial;
+    }
+
+    public float sweepLength(int limb, float partial) {
+        int shift = limb * 8;
+        int from = previousSweep >>> shift & 255, to = dataWatcher.getWatchableObjectInt(SWEEP_LENGTHS) >>> shift & 255;
+        return (from + (to - from) * partial) / 255;
+    }
+
+    void lungePose(double left, double right, float yaw, float pitch) {
+        strikePose(-1, left, yaw, pitch);
+        dataWatcher.updateObject(SECOND_REACH, Integer.valueOf(Float.floatToIntBits((float) right)));
+    }
+
+    void sweepPose(int lengths) { dataWatcher.updateObject(SWEEP_LENGTHS, Integer.valueOf(lengths)); }
+
+    public float animatedPitch(float partial) { return previousPitch + (strikePitch() - previousPitch) * partial; }
+
     public int pose() { return dataWatcher.getWatchableObjectInt(POSE); }
     public int poseTick() { return dataWatcher.getWatchableObjectInt(TICK); }
     public float animationTick(float partial) {

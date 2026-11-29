@@ -183,7 +183,7 @@ public final class ObservatorySites {
             stream = new DataInputStream(Files.newInputStream(file.toPath()));
             if (stream.readInt() != MAGIC) throw new IOException("Unrecognized site header");
             int revision = stream.readInt();
-            if ((revision < 1 || revision > ObservatoryPlanSix.RECLAIMED) || stream.readLong() != candidate.id
+            if ((revision < 1 || revision > ObservatoryPlanSix.SANCTUARY) || stream.readLong() != candidate.id
                     || stream.readInt() != candidate.x || stream.readInt() != candidate.z)
                 throw new IOException("Unrecognized site revision or identity");
             int floor = stream.readInt();
@@ -525,6 +525,11 @@ public final class ObservatorySites {
             if (custodian == null) custodian = new CustodianRecord(file, plan.id);
             return custodian;
         }
+
+        public int[] shrineChest() {
+            return plan instanceof ObservatoryPlanSix ? ((ObservatoryPlanSix) plan).shrineChest() : null;
+        }
+        public boolean rewardsDefeat() { return revision() < ObservatoryPlanSix.SANCTUARY; }
 
         public int[] arenaCenter() { return plan.arenaCenter(); }
 

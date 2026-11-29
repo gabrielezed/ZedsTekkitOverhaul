@@ -12,7 +12,7 @@ import static zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatoryPiece.*
 
 /** An immutable admitted graph. Only its intersecting chunk slices may write blocks. */
 final class ObservatoryPlanSix extends ObservatoryPlan {
-    static final int REVISION = 6, FURNISHED = 7, RECLAIMED = 8, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
+    static final int REVISION = 6, FURNISHED = 7, RECLAIMED = 8, SANCTUARY = 9, RADIUS = 55, FLOOR = 11, CEILING = 52, MAX_PIECES = 30;
     private static final int[][] STEPS = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
     private final ObservatoryPiece[] pieces;
     private final int[] openings;
@@ -22,6 +22,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
     private final int[] patrols;
     private final int revision;
     final ObservatoryFurnishings furnishings;
+    private final int[] shrine;
     private final int arenaIndex, antechamberIndex;
     final int transitions, swimDistance;
 
@@ -61,13 +62,14 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
         slices = reserved;
         int[] depths = depths(links);
         transitions = arena < 0 ? -1 : depths[arena];
+        shrine = shrineChest();
         furnishings = revision >= FURNISHED ? new ObservatoryFurnishings(this, pieces, depths) : null;
         patrols = furnishings == null ? patrols(depths) : distributedPatrols(depths);
         swimDistance = inspect(depths);
     }
 
     ObservatoryPlanSix furnished() {
-        return new ObservatoryPlanSix(id, x, z, Arrays.asList(pieces), RECLAIMED);
+        return new ObservatoryPlanSix(id, x, z, Arrays.asList(pieces), SANCTUARY);
     }
 
     private static int edge(List<ObservatoryPiece> pieces, int side) {
@@ -182,6 +184,18 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
 
     @Override int[] entrance() { return at(pieces[0], 0, 1, 0); }
     @Override int[] arenaCenter() { return center(pieces[arenaIndex], 2); }
+    int[] shrineChest() {
+        if (revision < SANCTUARY || arenaIndex < 0) return null;
+        ObservatoryPiece p = pieces[arenaIndex];
+        // Select a central pedestal whose chest and front water are owned by the same chunk.
+        for (int v = p.length - 3; v >= p.length - 5; v--) for (int u : new int[] {0, -1, 1}) {
+            int[] chest = at(p, u, 2, v);
+            int lx = chest[0] & 15, lz = chest[2] & 15;
+            if (lx > 0 && lx < 15 && lz > 0 && lz < 15) return chest;
+        }
+        throw new IllegalStateException("No interior sanctuary chest cell");
+    }
+
     @Override int[] arenaCorner(boolean far) { return corner(pieces[arenaIndex], far); }
     @Override int[] antechamberCorner(boolean far) { return corner(pieces[antechamberIndex], far); }
 
@@ -231,9 +245,28 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
             ObservatoryPiece piece = pieces[i];
             if (wy < piece.minY || wy > piece.maxY) continue;
             int cell = piece.voxel(wx, wy, wz, openings[i], id);
+            if (cell == WATER && i == arenaIndex && shrine != null) {
+                int accent = sanctuary(piece, wx, wy, wz);
+                if (accent != WATER) return accent;
+            }
             if (cell != UNTOUCHED) return cell;
         }
         return UNTOUCHED;
+    }
+
+    private int sanctuary(ObservatoryPiece arena, int x, int y, int z) {
+        int u = arena.across(x, z), v = arena.along(x, z), rise = y - arena.floor(v);
+        int altarV = arena.along(shrine[0], shrine[2]);
+        int altarU = arena.across(shrine[0], shrine[2]);
+        if (v == altarV && rise == 1 && Math.abs(u - altarU) <= 1)
+            return u == altarU ? PEDESTAL : SLAB;
+        if (v == arena.length - 2 && Math.abs(u) <= 4 && rise == 1) return FRIEZE;
+        if (v == arena.length - 2 && Math.abs(u) == 3 && rise >= 2 && rise <= 6)
+            return rise == 4 ? LAMP : rise == 6 ? CARVED : PILLAR;
+        if (v == arena.length - 2 && Math.abs(u) < 3 && rise == 6) return CARVED;
+        if (Math.abs(u) == 7 && (v == 6 || v == 12) && rise <= 3 && rise >= 1)
+            return rise == 3 ? CARVED : PILLAR;
+        return WATER;
     }
 
     @Override int cell(int u, int h, int v, int seabed) { return voxel(u, h, v, seabed) & 255; }
@@ -284,7 +317,7 @@ final class ObservatoryPlanSix extends ObservatoryPlan {
                         && !screened(new int[] {port.x, port.y + 2, port.z}, boss)) return -1;
         }
         ObservatoryPiece arena = pieces[arenaIndex];
-        for (int v = 3; v < arena.length - 3; v++) for (int u = -6; u <= 6; u++)
+        for (int v = 3; v < arena.length - (shrine == null ? 3 : 5); v++) for (int u = -6; u <= 6; u++)
             for (int h = 1; h <= 7; h++)
                 if (cell(arena.xAt(u, v) - x, arena.y + h - y, arena.zAt(u, v) - z, 0) != WATER) return -1;
         int swim = distance[index(boss[0], boss[1], boss[2])];

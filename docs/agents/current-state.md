@@ -1,5 +1,7 @@
 # Current implementation
 
+The `0.5.1-beta.3` candidate adds the revision-nine Observatory sanctuary, a seven-move tactical Custodian and continuous aquatic animation. [Candidate, verification and owner walkthrough](survival-051-beta3.md)
+
 The `0.5.1-beta.2` expedition follow-up adds revision-eight Tangleweed colonies and adaptive Custodian combat. The original specification and the current release evidence are tracked in the [specification audit](survival-051-spec-audit.md).
 
 Survival `0.5.1-beta.2` expands natural Trench ecology and adds furnished revision-seven Observatories. Native treasure and dormant Tekkit machinery persist as ordinary world objects. Local finite patrols use stamped rooms, while the Custodian retains its full-site admission contract. [Implementation and owner walkthrough](survival-051-beta2.md)

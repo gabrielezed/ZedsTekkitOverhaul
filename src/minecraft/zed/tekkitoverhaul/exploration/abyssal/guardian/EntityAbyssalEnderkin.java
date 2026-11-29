@@ -18,11 +18,14 @@ public final class EntityAbyssalEnderkin extends EntityMob {
     private static final int WATCH_CAST = 20;
     private static final int AIM = 18, COOL = 58;
     private static final String SOUND = "zto.abyssalenderkin.";
+    private final SwimAnimation swim = new SwimAnimation();
+    private float castBlend, previousCastBlend, renderArmPitch, previousArmPitch;
     private final AquaticPursuit movement = new AquaticPursuit();
     private int x, y, z, slot = -1, cooldown, aim;
     private long identity;
     private EntityPlayer target, resonanceTarget;
     private int resonanceTicks;
+    private double flankAngle, flankHeight;
     private boolean closing, retreating;
 
     public EntityAbyssalEnderkin(World world) {
@@ -72,7 +75,9 @@ public final class EntityAbyssalEnderkin extends EntityMob {
                 && (manual || this.identity == identity && site() != null);
     }
 
-    void resonate(EntityPlayer player) {
+    void resonate(EntityPlayer player, double angle, double height) {
+        flankAngle = angle;
+        flankHeight = height;
         resonanceTarget = player;
         resonanceTicks = CustodianBalance.RESONANCE_SIGNAL;
     }
@@ -97,7 +102,26 @@ public final class EntityAbyssalEnderkin extends EntityMob {
             }
         }
         super.onUpdate();
+        updateAnimation();
     }
+
+    private void updateAnimation() {
+        swim.tick(this, 0.23F);
+        previousCastBlend = castBlend;
+        previousArmPitch = renderArmPitch;
+        int cast = casting();
+        if (cast > 0) {
+            castBlend = CustodianBalance.ease(cast / 4F);
+            renderArmPitch = armPitch(rotationPitch, cast);
+        } else {
+            castBlend = Math.max(0, castBlend - 0.12F);
+            if (cast < 0) renderArmPitch += (armPitch(rotationPitch, cast) - renderArmPitch) * 0.28F;
+        }
+    }
+
+    public SwimAnimation swimAnimation() { return swim; }
+    public float castBlend(float partial) { return previousCastBlend + (castBlend - previousCastBlend) * partial; }
+    public float animatedArmPitch(float partial) { return previousArmPitch + (renderArmPitch - previousArmPitch) * partial; }
 
     private boolean duplicate() {
         AxisAlignedBB area = AxisAlignedBB.getBoundingBoxFromPool(x - 34, y - 34, z - 34, x + 35, y + 35, z + 35);
@@ -138,7 +162,7 @@ public final class EntityAbyssalEnderkin extends EntityMob {
                 && GuardianEncounters.mayEngage(this, resonanceTarget)
                 && resonanceTarget.getDistanceSq(x + 0.5, y + 0.08, z + 0.5) <= 27 * 27) {
             cancel();
-            movement.approach(this, resonanceTarget, 0.17);
+            movement.flank(this, resonanceTarget, flankAngle, flankHeight, x + 0.5, y + 0.08, z + 0.5);
             return;
         }
         if (target == null) {
@@ -154,6 +178,10 @@ public final class EntityAbyssalEnderkin extends EntityMob {
             closing = false;
             cancel();
             movement.reposition(this, target, 0.17);
+            return;
+        }
+        if (target == resonanceTarget && aim == 0 && resonanceTicks > CustodianBalance.RESONANCE_SIGNAL - 15) {
+            movement.flank(this, target, flankAngle, flankHeight, x + 0.5, y + 0.08, z + 0.5);
             return;
         }
         closing = !AquaticPursuit.visible(this, target) || distance > (closing ? 100 : 144);

@@ -256,8 +256,8 @@ def snapshot(path):
             blocks[x0 + index % nx, y0 + index // nx % ny, z0 + index // (nx * ny)] = (
                 block, packed >> 16 & 15, packed >> 20 & 15
             )
-    furnishings = {}
-    facings = {}
+    furnishings = {point: "CHEST" for point, (block, _, _) in blocks.items() if block == 54}
+    facings = {point: blocks[point][1] for point in furnishings}
     if path.stem.startswith("room-"):
         table = path.with_name(f"furnishings-{path.stem.split('-')[1]}.tsv")
         with table.open(encoding="utf-8", newline="") as source:

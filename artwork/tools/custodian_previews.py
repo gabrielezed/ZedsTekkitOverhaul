@@ -92,10 +92,12 @@ public final class Tessellator {
 CAPTURE = r"""
 package zed.tekkitoverhaul.exploration.abyssal.guardian.client;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import net.minecraft.src.*;
 import org.lwjgl.opengl.GL11;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.SwimAnimation;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.CustodianBalance.Attack;
 
 public final class Capture {
@@ -108,8 +110,9 @@ public final class Capture {
         field.setAccessible(true);
         DataWatcher watcher = new DataWatcher();
         field.set(actor, watcher);
-        for (int i = 20; i <= 28; i++) watcher.addObject(i, Integer.valueOf(0));
+        for (int i = 20; i <= 30; i++) watcher.addObject(i, Integer.valueOf(0));
         watcher.updateObject(27, Integer.valueOf(Float.floatToIntBits(1)));
+        watcher.updateObject(30, Integer.valueOf(-1));
         frame(actor, "neutral", 1, 0, 0, 0, 0, 0);
         actor.maxHurtTime = 10;
         actor.hurtTime = 8;
@@ -123,10 +126,14 @@ public final class Capture {
         frame(actor, "awakening", 2, 11, 0, 0, 0, 0);
         frame(actor, "direct attack", 4, Attack.STRIKE.windup - 2, -1, 0, -4, 0);
         frame(actor, "fully extended arm", 4, Attack.STRIKE.windup + Attack.STRIKE.active - 1, -1, 4.85F, -4, 0);
-        frame(actor, "radial pressure charge", 5, 21, 0, 0, 0, 0);
+        frame(actor, "radial pressure charge", 5, Attack.PRESSURE.windup - 1, 0, 0, 0, 0);
         frame(actor, "pressure release", 5, Attack.PRESSURE.windup + 3, 0, 0, 0, 0);
         frame(actor, "teleport preparation", 6, Attack.BLINK.windup - 2, 0, 0, 0, 0);
-        frame(actor, "teleport arrival", 6, Attack.BLINK.windup + 13, 0, 0, 0, 0);
+        frame(actor, "teleport arrival", 6, Attack.BLINK.windup + 5, 0, 0, 0, 0);
+        frame(actor, "sweep wind-up", 4 + Attack.SWEEP.ordinal(), Attack.SWEEP.windup - 4, 1, 0, 0, 0);
+        frame(actor, "sweep crossing", 4 + Attack.SWEEP.ordinal(), Attack.SWEEP.windup + 3, 1, 0, 0, 0);
+        watcher.updateObject(29, Integer.valueOf(Float.floatToIntBits((float) CustodianBalance.LUNGE_REACH)));
+        frame(actor, "lunge", 4 + Attack.LUNGE.ordinal(), Attack.LUNGE.windup + 3, 0, (float) CustodianBalance.LUNGE_REACH, -18, 0);
         frame(actor, "resonance", 7, Attack.RESONANCE.windup - 1, 0, 0, 0, 0);
         frame(actor, "recovery", 4, Attack.STRIKE.windup + Attack.STRIKE.active + 6, 1, 2.42F, 2, 0);
         frame(actor, "defeated", 0, 0, 0, 0, 0, 15);
@@ -146,6 +153,7 @@ public final class Capture {
                 Class.forName(RenderAbyssalEnderkin.class.getName() + "$CasterModel").getDeclaredConstructor();
         aquaticModel.setAccessible(true);
         ModelBase model = (ModelBase) aquaticModel.newInstance();
+        model.setLivingAnimations(caster, 0, 0, 1);
         System.out.println("@abyssal neutral");
         model.render(caster, 0, 0, 24, 0, 0, 0.0625F);
         caster.motionX = 0.16;
@@ -167,21 +175,40 @@ public final class Capture {
         casting.updateObject(20, Byte.valueOf((byte) 18));
         System.out.println("@abyssal release");
         model.render(caster, 0, 0, 28, 0, 0, 0.0625F);
+        Field casterAnimation = caster.getClass().getDeclaredField("swim");
+        casterAnimation.setAccessible(true);
+        casterAnimation.set(caster, new SwimAnimation());
+        Method update = caster.getClass().getDeclaredMethod("updateAnimation");
+        update.setAccessible(true);
         for (int i = 0; i < 42; i++) {
             caster.motionX = i < 18 ? 0.018 * Math.min(i, 10) : 0.18 * Math.max(0, 24 - i) / 6;
             caster.motionY = i < 18 ? 0.033 * Math.sin(i * 0.16) : 0;
             caster.prevRotationYaw = caster.rotationYaw;
             caster.rotationYaw += i >= 8 && i < 18 ? 3 : 0;
-            int phase = i < 20 ? 0 : i < 34 ? i - 16 : i - 42;
+            caster.prevPosX = caster.posX;
+            caster.prevPosY = caster.posY;
+            caster.posX += caster.motionX;
+            caster.posY += caster.motionY;
+            int phase = i < 16 ? 0 : i < 34 ? i - 15 : i - 42;
             casting.updateObject(20, Byte.valueOf((byte) phase));
+            update.invoke(caster);
             System.out.println("@caster motion " + i);
             model.render(caster, 0, 0, i, 0, -10, 0.0625F);
         }
+        Field bossAnimation = actor.getClass().getDeclaredField("swim");
+        bossAnimation.setAccessible(true);
+        SwimAnimation swim = new SwimAnimation();
+        bossAnimation.set(actor, swim);
+        Method swimTick = SwimAnimation.class.getDeclaredMethod("tick", EntityLiving.class, float.class);
+        swimTick.setAccessible(true);
         for (int i = 0; i < 54; i++) {
             int tick = i * 2;
             actor.motionX = 0.18 * Math.min(1F, i / 11F) * Math.max(0F, 1 - (i - 19) / 14F);
             actor.prevRotationYaw = actor.rotationYaw;
             actor.rotationYaw += i >= 8 && i < 23 ? 2 : 0;
+            actor.prevPosX = actor.posX;
+            actor.posX += actor.motionX;
+            swimTick.invoke(swim, actor, 0.16F);
             float compressed = tick >= 22 && tick <= 78
                     ? CustodianBalance.ease((tick - 22) / 12F) : 1 - CustodianBalance.ease((tick - 78) / 24F);
             if (tick < 22) compressed = 0;
@@ -212,9 +239,13 @@ public final class Capture {
         GL11.glPushMatrix();
         if (death > 0) GL11.glRotatef(-78, 0, 0, 1);
         System.out.println("@" + name);
-        new CustodianModel(false).render(actor, 0, 0, age, 0, 0, 0.0625F);
+        CustodianModel model = new CustodianModel(false);
+        model.setLivingAnimations(actor, 0, 0, 1);
+        model.render(actor, 0, 0, age, 0, 0, 0.0625F);
         System.out.println("@" + name + " eyes");
-        new CustodianModel(true).render(actor, 0, 0, age, 0, 0, 0.0625F);
+        CustodianModel eyes = new CustodianModel(true);
+        eyes.setLivingAnimations(actor, 0, 0, 1);
+        eyes.render(actor, 0, 0, age, 0, 0, 0.0625F);
         GL11.glPopMatrix();
     }
 }
@@ -291,14 +322,47 @@ def draw(image, depth, vertices, tex, yaw, pitch, scale, anchor, glow=False):
         triangle(image.load(), image.size, depth, tex, (a, c, d), glow)
 
 
+def verify_hand_and_tentacle_geometry(frames):
+    def direction(yaw, pitch):
+        yaw, pitch = radians(yaw), radians(pitch)
+        return (-sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
+
+    def verify_tip(vertices, origin, direction, reach, tolerance=0.02):
+        # Native RenderLiving rotates by 180 degrees at yaw zero, then flips its model axes.
+        world = [(x, 1.5 - y, -z) for x, y, z, _, _ in vertices]
+        projected = [sum((p - o) * d for p, o, d in zip(vertex, origin, direction)) for vertex in world]
+        assert abs(max(projected) - reach) < tolerance, (max(projected), reach)
+        end = [v for v, t in zip(world, projected) if t > reach - tolerance]
+        end_center = [sum(v[i] for v in end) / len(end) for i in range(3)]
+        expected = [o + reach * d for o, d in zip(origin, direction)]
+        assert dist(end_center, expected) < tolerance, (end_center, expected)
+
+    verify_tip(frames["fully extended arm"][24*24:25*24], (0.6875, 3.375, 0), direction(0, -4), 4.85)
+    for arm, start in ((-1, 24), (1, 27)):
+        verify_tip(frames["lunge"][start*24:(start+1)*24], (-arm * 0.6875, 3.375, 0),
+                   direction(-arm * 16, -18), 2.55)
+    progress = 3 / 8
+    arc = -67 + 134 * progress * progress * (3 - 2 * progress)
+    for limb in range(4):
+        sign = -1 if limb % 2 == 0 else 1
+        root = (sign * (3 if limb < 2 else 5.6) / 16, 3.375 - 26 / 16, (1 if limb < 2 else -1) * 4.2 / 16)
+        start = 9 + 4 * limb
+        verify_tip(frames["sweep crossing"][start*24:(start+1)*24], root,
+                   direction(arc - sign * (8 if limb < 2 else 19), (0.08 if limb < 2 else -0.19) * 57.29578),
+                   40.3 / 16)
+    verify_tip(frames["abyssal release"][-24:], (-0.25, 0.94, 0), direction(0, 0), 0.4)
+    print("PASS rendered strike, sweep, lunge and casting reach match the native rigs")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     frames = capture()
-    # The head, two gills and neck each emit 24 vertices before the torso.
+    verify_hand_and_tentacle_geometry(frames)
+    # The head and neck each emit 24 vertices before the torso.
     dimensions = {}
     for name in ("neutral", "awakening", "phase transition", "contracted", "direct attack", "teleport arrival",
-                 "recovery", "resonance", "fully compressed", "re-expansion"):
-        torso = [vertex[:3] for vertex in frames[name][96:120]]
+                 "recovery", "resonance", "fully compressed", "re-expansion", "sweep crossing", "lunge"):
+        torso = [vertex[:3] for vertex in frames[name][48:72]]
         assert len(torso) == 24, name
         dimensions[name] = [dist(torso[0], vertex) for vertex in torso]
     for name, lengths in dimensions.items():
@@ -315,6 +379,7 @@ def main():
         ("contracted", 28), ("phase transition", 25), ("awakening", 25), ("direct attack", 35), ("fully extended arm", 70),
         ("radial pressure charge", 30), ("pressure release", 34), ("teleport preparation", 37), ("teleport arrival", 30),
         ("resonance", 23), ("recovery", 52), ("defeated", 16),
+        ("sweep wind-up", 34), ("sweep crossing", 54), ("lunge", 55),
         ("compression normal", 27), ("compression intermediate", 27), ("fully compressed", 27), ("re-expansion", 27)))
     sheet = Image.new("RGB", (1120, ((len(views) + 3) // 4) * 252), "#111e28")
     font = ImageFont.load_default()

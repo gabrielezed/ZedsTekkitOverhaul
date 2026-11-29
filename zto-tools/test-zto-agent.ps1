@@ -146,7 +146,7 @@ try {
                     if ($CustodianOwnerSave) {
                         Add-Type -AssemblyName System.IO.Compression.FileSystem
                         $artifact = Join-Path $root "dist-zto/living-abyss-owner-$([guid]::NewGuid().ToString('N')).zip"
-                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO The Living Abyss'),
+                        [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO The Living Abyss - Rebalanced'),
                             $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                         Write-Output "Owner save: $artifact"
                     }

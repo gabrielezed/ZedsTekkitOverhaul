@@ -23,7 +23,7 @@ import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 /** Exercises the reobfuscated Custodian in the existing disposable native Observatory fixture. */
 final class CustodianProbe {
     private static final int PEARL = 368, EYE = 381;
-    static final String OWNER_SAVE = "ZTO The Living Abyss";
+    static final String OWNER_SAVE = "ZTO The Living Abyss - Rebalanced";
 
     static void ownerSave(File root, xd world, Site site, ZtoConfig config, int x, int z, int[] entrance,
                           int[] openWater) throws Exception {

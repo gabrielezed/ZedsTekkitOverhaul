@@ -6,6 +6,7 @@
 - Compose underwater woodlands, coral gardens, Leviathan fossils, hydrothermal vents and swim-through stone arches using continuous habitats and the existing native seabed.
 - Add recoverable Abysswood, porous crowns and vent chimneys with restrained local bubbles and ambient water sounds.
 - Raise new Custodians to 150 HP with the Hunter phase at 75 HP. Preserve saved health, combat moves and terminal rewards.
+- Space out monumental skeletons and reduce nearby aquatic hostile admissions after the owner dive. Keep the original smaller fossil banks between landmarks.
 
 ## 0.5.1-beta.3 — The Guardian of the Abyss
 

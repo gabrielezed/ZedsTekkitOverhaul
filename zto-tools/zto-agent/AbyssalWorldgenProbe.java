@@ -98,7 +98,7 @@ public final class AbyssalWorldgenProbe {
         aly reverse = new aly(world, SEED, true);
         Map<Long, Long> signatures = new HashMap<>();
         int[] counts = new int[12], levels = new int[64], growth = new int[3];
-        int changed = 0, ordinary = 0, land = 0, deep = 0, dryCaveColumns = 0;
+        int changed = 0, ordinary = 0, land = 0, deep = 0, dryCaveColumns = 0, skeletalColumns = 0;
         long ordinarySample = 0, landSample = 0;
         int ordinaryDx = 0, ordinaryDz = 0, landDx = 0, landDz = 0;
         long normalTime = 0, trenchTime = 0;
@@ -160,6 +160,7 @@ public final class AbyssalWorldgenProbe {
                     boolean dry = false;
                     for (int y = floor + 1; y <= 62; y++) if (chunk.a(x, y, z) == 0) dry = true;
                     if (dry) dryCaveColumns++;
+                    boolean skeletal = false;
                     for (int y = 1; y < 62; y++) {
                         int id = chunk.a(x, y, z);
                         check(id == 0 || pb.m[id] != null, "block ID registered");
@@ -178,6 +179,7 @@ public final class AbyssalWorldgenProbe {
                         if (id >= 3039) organisms++;
                         if (id >= 3039 || y == floor) feature = id;
                         int data = chunk.c(x, y, z);
+                        if (id == 3034 && data == 1) skeletal = true;
                         if (id >= 3039) {
                             check(data == 8 || id == 3041 && data == 9, "occupied water metadata");
                             check(chunk.a(x, y + 1, z) != 0, "submerged marine organism");
@@ -190,6 +192,10 @@ public final class AbyssalWorldgenProbe {
                             check(data == 0 || data == 1 && (id == 3034 || id == 3035),
                                     "solid metadata id=" + id + " data=" + data + " chunk=" + chunk.g + "," + chunk.h + " local=" + x + "," + y + "," + z);
                         }
+                    }
+                    if (skeletal) {
+                        skeletalColumns++;
+                        habitatColor = 0xf0dbaf;
                     }
                 } else if (columnBiome == 0) {
                     ordinary++;
@@ -301,6 +307,7 @@ public final class AbyssalWorldgenProbe {
         System.out.println("dry interruptions above seabed " + dryCaveColumns);
         System.out.println("counts by id 3032-3043 " + Arrays.toString(counts));
         System.out.println("wood/crown/vent voxels " + Arrays.toString(growth));
+        System.out.println("Skeletal Shellstone footprint columns " + skeletalColumns);
         System.out.println("seabed heights " + Arrays.toString(levels));
         System.out.printf(Locale.ROOT, "mean provideChunk trench=%.3f ms (%d), background=%.3f ms (%d)%n",
                 trenchTime / (trenchChunks * 1e6), trenchChunks, normalTime / (normalChunks * 1e6), normalChunks);

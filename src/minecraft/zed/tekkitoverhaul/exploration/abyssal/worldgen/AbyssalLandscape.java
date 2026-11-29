@@ -13,37 +13,55 @@ final class AbyssalLandscape {
     private static final int REACH = 15;
     private static final int[][] CARDINAL = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
+    private enum Grid {
+        TREES(16, 3, 7739), LANDMARKS(36, 3, 19763), FOSSILS(80, 30, 41927);
+
+        final int spacing, margin;
+        final long salt;
+
+        Grid(int spacing, int margin, long salt) {
+            this.spacing = spacing;
+            this.margin = margin;
+            this.salt = salt;
+        }
+    }
+
     private AbyssalLandscape() {}
 
     static void decorate(Chunk chunk, AbyssalWorldgen.Plan plan) {
-        scatter(chunk, plan, 16, 7739, true);
-        scatter(chunk, plan, 36, 19763, false);
+        scatter(chunk, plan, Grid.TREES);
+        scatter(chunk, plan, Grid.LANDMARKS);
+        scatter(chunk, plan, Grid.FOSSILS);
     }
 
-    private static void scatter(Chunk chunk, AbyssalWorldgen.Plan plan, int spacing, long salt, boolean trees) {
+    private static void scatter(Chunk chunk, AbyssalWorldgen.Plan plan, Grid grid) {
+        int spacing = grid.spacing;
+        int jitter = spacing - 2 * grid.margin;
         int startX = chunk.xPosition << 4, startZ = chunk.zPosition << 4;
         for (int gz = Math.floorDiv(startZ - REACH, spacing); gz <= Math.floorDiv(startZ + 15 + REACH, spacing); gz++) {
             for (int gx = Math.floorDiv(startX - REACH, spacing); gx <= Math.floorDiv(startX + 15 + REACH, spacing); gx++) {
-                Random random = new Random(TrenchRegion.hash(plan.seed ^ salt, gx, gz));
-                int wx = gx * spacing + 3 + random.nextInt(spacing - 6);
-                int wz = gz * spacing + 3 + random.nextInt(spacing - 6);
+                Random random = new Random(TrenchRegion.hash(plan.seed ^ grid.salt, gx, gz));
+                int wx = gx * spacing + grid.margin + random.nextInt(jitter);
+                int wz = gz * spacing + grid.margin + random.nextInt(jitter);
                 int x = wx - startX, z = wz - startZ;
                 if (x < -REACH || x > 15 + REACH || z < -REACH || z > 15 + REACH
                         || !plan.loweredAt(x, z) || ObservatorySites.reservesLandscape(plan.seed, wx, wz, REACH)) continue;
                 int y = plan.seabedAt(x, z);
                 if (y >= 48 || y < 12) continue;
                 AbyssalHabitat habitat = AbyssalHabitat.at(plan.seed, wx, wz);
-                if (trees) {
+                if (grid == Grid.TREES) {
                     double stand = TrenchRegion.field(plan.seed ^ 2377, wx, wz, 54);
                     double channel = Math.abs(TrenchRegion.field(plan.seed ^ 6877, wx, wz, 37) - 0.5);
                     double chance = habitat == AbyssalHabitat.WOODLAND ? 0.31 + stand * 0.62 : 0.035;
                     if (channel < 0.07) chance *= 0.24;
                     if (random.nextDouble() >= chance) continue;
-                } else if (habitat == AbyssalHabitat.WOODLAND
+                } else if (grid == Grid.FOSSILS) {
+                    if (habitat != AbyssalHabitat.FOSSIL_GRAVEYARD) continue;
+                } else if (habitat == AbyssalHabitat.WOODLAND || habitat == AbyssalHabitat.FOSSIL_GRAVEYARD
                         || habitat == AbyssalHabitat.EXPANSE && random.nextInt(3) != 0) continue;
 
-                Formation formation = new Formation(plan, x, z, trees ? AbyssalHabitat.WOODLAND : habitat);
-                if (trees) tree(formation, y, random);
+                Formation formation = new Formation(plan, x, z, grid == Grid.TREES ? AbyssalHabitat.WOODLAND : habitat);
+                if (grid == Grid.TREES) tree(formation, y, random);
                 else switch (habitat) {
                     case CORAL_FIELDS: coral(formation, random); break;
                     case FOSSIL_GRAVEYARD: fossil(formation, y, random); break;

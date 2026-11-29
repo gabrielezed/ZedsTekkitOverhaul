@@ -142,7 +142,7 @@ final class LivingAbyssSurvey {
         diver.B();
         long time = world.w();
         long aligned = (time / 20 + 1) * 20;
-        for (long tick = aligned; tick < aligned + 840; tick += 20) {
+        for (long tick = aligned; tick < aligned + 240; tick += 20) {
             world.a(tick);
             GuardianEncounters.tick(world, diver);
         }

@@ -23,12 +23,12 @@ Beta.4 replenishes wildlife around a submerged Survival player in a saved Trench
 
 | Species | Ticks between opportunities | Local cap | Group roll |
 | --- | ---: | ---: | ---: |
-| Diver Zombie | 100 | 10 | 2–4 |
-| Diver Skeleton | 120 | 6 | 1–3 |
-| Abyssal Fangfish | 140 | 5 | 1–2 |
-| Combined | — | 18 | — |
+| Diver Zombie | 180 | 4 | 1–2 |
+| Diver Skeleton | 200 | 3 | 1–2 |
+| Abyssal Fangfish | 220 | 3 | 1–2 |
+| Combined | — | 8 | — |
 
-The local census uses the player's box expanded by 48 blocks. The admission budget leaves up to two openings for each other species. Groups first try their preferred habitats, with an opportunity to use other Trench water. Zombies stay near actual solid support, Skeletons choose higher water with room for their full body and Fangfish favor the lower water column. Sites near a submerged overhang can supply a separate pocket. Leaders start 21–46 blocks from the swimmer, with the visible forward cone excluded inside 36 blocks. Followers are spaced around the leader. The normal swimming and despawn code owns the actors after successful native insertion.
+The local census uses the player's box expanded by 48 blocks. The admission budget leaves one opening for each other species currently absent. Groups first try their preferred habitats, with an opportunity to use other Trench water. Zombies stay near actual solid support, Skeletons choose higher water with room for their full body and Fangfish favor the lower water column. Sites near a submerged overhang can supply a separate pocket. Leaders start 21–46 blocks from the swimmer, with the visible forward cone excluded inside 36 blocks. Followers are spaced around the leader. The normal swimming and despawn code owns the actors after successful native insertion. The initial beta.4 playtest used a combined cap of 18. The owner observed sustained crowding, so the updated candidate reduces the admission budget and gives each group more time to disperse. Existing wildlife remains subject to normal despawning.
 
 The independent Trench budget applies even when native hostile counts are high. The ordinary Ocean path keeps its one-in-ten ticket per 320 ticks, four-actor combined cap and native hostile gate. The Trench inherits the native Ocean Squid entry. Earlier Observatory layouts keep their exclusion buffer, and newer layouts exclude their actual occupied voxels. Finite wildlife and Custodian readiness remain governed by the [Sunken Observatory](sunken-observatory.md).
 

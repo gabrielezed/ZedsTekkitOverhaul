@@ -17,14 +17,14 @@ import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
 
 /** Renewable aquatic admissions. Observatory inhabitants use their own ledger. */
 public final class WildAquaticEncounters {
-    private static final int LOCAL_RADIUS = 48, TRENCH_LIMIT = 18, OCEAN_LIMIT = 4, NATIVE_CAP = 70;
+    private static final int LOCAL_RADIUS = 48, TRENCH_LIMIT = 8, OCEAN_LIMIT = 4, NATIVE_CAP = 70;
     private static final boolean DEV = Boolean.getBoolean("zto.dev");
     private static final Map<World, Census> DIAGNOSTICS = new WeakHashMap<World, Census>();
 
     private enum Species {
-        FANGFISH(5, 2, 1, 2, 140, 40, AbyssalHabitat.VENT_FIELDS),
-        ZOMBIE(10, 3, 2, 4, 100, 0, AbyssalHabitat.WOODLAND),
-        SKELETON(6, 2, 1, 3, 120, 20, AbyssalHabitat.EXPANSE);
+        FANGFISH(3, 2, 1, 2, 220, 40, AbyssalHabitat.VENT_FIELDS),
+        ZOMBIE(4, 3, 1, 2, 180, 0, AbyssalHabitat.WOODLAND),
+        SKELETON(3, 2, 1, 2, 200, 20, AbyssalHabitat.EXPANSE);
 
         final int limit, oceanLimit, smallest, largest, interval, offset;
         final AbyssalHabitat habitat;
@@ -140,7 +140,7 @@ public final class WildAquaticEncounters {
             if (local == null) local = population(world, player);
             int reserved = 0;
             for (int other = 0; other < local.length; other++) {
-                if (other != index) reserved += Math.max(0, 2 - local[other]);
+                if (other != index && local[other] == 0) reserved++;
             }
             int room = Math.min(species.limit - local[index],
                     TRENCH_LIMIT - local[0] - local[1] - local[2] - reserved);

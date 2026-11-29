@@ -760,9 +760,9 @@ public final class ObservatoryProbe {
             wild++;
         }
         int divers = world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class);
-        check(wild > 0 && wild <= 5 && wild + divers <= 18, "shared aquatic cap");
-        check(world.b(EntityDiverZombie.class) > 0 && world.b(EntityDiverZombie.class) <= 10
-                && world.b(EntityDiverSkeleton.class) > 0 && world.b(EntityDiverSkeleton.class) <= 6, "species caps");
+        check(wild > 0 && wild <= 3 && wild + divers <= 8, "shared aquatic cap");
+        check(world.b(EntityDiverZombie.class) > 0 && world.b(EntityDiverZombie.class) <= 4
+                && world.b(EntityDiverSkeleton.class) > 0 && world.b(EntityDiverSkeleton.class) <= 3, "species caps");
         check(world.b(EntityAbyssalEnderkin.class) == 0, "only environmental species occur away from ruins");
         System.out.println("PASS wild Trench ecology: " + wild + " Fangfish and " + divers + " divers");
         for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
@@ -786,7 +786,7 @@ public final class ObservatoryProbe {
         }
         check(zombieTick > 0 && skeletonTick > 0, "both Diver species enter native deep water");
         check(world.b(EntityAbyssalGuardian.class) + world.b(EntityDiverZombie.class)
-                + world.b(EntityDiverSkeleton.class) <= 18, "deep combined cap");
+                + world.b(EntityDiverSkeleton.class) <= 8, "deep combined cap");
         System.out.printf("PASS deep natural Trench dive at %s: Zombie after %d ticks, Skeleton after %d ticks%n",
                 Arrays.toString(deep), zombieTick, skeletonTick);
         for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);

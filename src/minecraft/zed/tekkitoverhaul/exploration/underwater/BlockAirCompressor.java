@@ -27,8 +27,11 @@ final class BlockAirCompressor extends BlockContainer {
     @Override
     public int getBlockTextureFromSideAndMetadata(int side, int metadata) {
         if (side < 2) return cap;
-        int front = metadata >= 2 && metadata <= 5 ? metadata : ITEM_FRONT;
-        return side == front ? grille : blockIndexInTexture;
+        return side == frontFace(metadata) ? grille : blockIndexInTexture;
+    }
+
+    static int frontFace(int metadata) {
+        return metadata >= 2 && metadata <= 5 ? metadata : ITEM_FRONT;
     }
 
     @Override

@@ -443,8 +443,9 @@ public final class UnderwaterEquipmentProbe {
     private static void verifyMachine(File root, Fixture world, yw diver) throws Exception {
         int x = 289, y = 5, z = 295;
         int[] fronts = {2, 5, 3, 4};
+        int[][] grilles = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
         for (int quadrant = 0; quadrant < fronts.length; quadrant++) {
-            int placedX = x + 2 + quadrant;
+            int placedX = x + 2 + quadrant * 3;
             world.g(placedX, y - 1, z, 1);
             check(world.a(placedX, y - 1, z) == 1, "support for compressor ItemBlock placement");
             diver.c(288, y, 288, quadrant * 90F, 0);
@@ -452,6 +453,15 @@ public final class UnderwaterEquipmentProbe {
             check(stack.a(diver, world, placedX, y - 1, z, 1) && stack.a == 0,
                     "native ItemBlock places compressor for quadrant " + quadrant);
             verifyCompressorFacing(world, placedX, y, z, fronts[quadrant]);
+            TileAirCompressor placed = (TileAirCompressor) world.b(placedX, y, z);
+            int faceX = placedX + grilles[quadrant][0], faceZ = z + grilles[quadrant][1];
+            world.g(faceX, y, faceZ, 20);
+            placed.n_();
+            check(!placed.demandsEnergy(), "solid cover blocks the facing grille " + fronts[quadrant]);
+            world.g(faceX, y, faceZ, 9);
+            check(!placed.demandsEnergy(), "source water blocks the facing grille " + fronts[quadrant]);
+            world.g(faceX, y, faceZ, 0);
+            check(placed.demandsEnergy(), "air reopens the facing grille " + fronts[quadrant]);
         }
         check(world.g(x, y, z, COMPRESSOR), "legacy compressor placement");
         verifyCompressorFacing(world, x, y, z, 0);
@@ -496,6 +506,13 @@ public final class UnderwaterEquipmentProbe {
         source.onCreated();
         source.a(1, new aan(263, 1, 0));
         EnergyNet net = EnergyNet.getForWorld(world);
+        world.g(x, y, z - 1, 9);
+        world.g(x, y, z + 1, 8);
+        source.n_();
+        tile.n_();
+        check(source.isAddedToEnergyNet() && !tile.demandsEnergy() && charge(tank) == 5997 && buffered(tile) == 0,
+                "a powered, flooded machine accepts no EU and adds no oxygen");
+        world.g(x, y, z + 1, 0);
         source.n_();
         check(source.isAddedToEnergyNet() && net.getTotalEnergyConducted(cable) > 0
                 && buffered(tile) > 0, "pinned IC2 EnergyNet delivers LV through a real Copper Cable");
@@ -507,6 +524,10 @@ public final class UnderwaterEquipmentProbe {
                 "full tank stops charging and overvoltage leaves the buffer intact");
         check(charge(other) == 276, "charging did not modify the second tank");
         tile.a(0, tank(1100));
+        world.g(x, y, z + 1, 9);
+        tile.n_();
+        check(charge(tile.k_(0)) == 1100 && buffered(tile) == before - 1
+                && tile.injectEnergy(Direction.XN, 32) == 32, "flooding preserves buffered EU and tank charge");
         world.a(true, (rw) null);
         ce.a.a();
         agp.a();
@@ -515,7 +536,7 @@ public final class UnderwaterEquipmentProbe {
         Fixture reopened = new Fixture(root);
         verifyCompressorFacing(reopened, x, y, z, 0);
         for (int quadrant = 0; quadrant < fronts.length; quadrant++)
-            verifyCompressorFacing(reopened, x + 2 + quadrant, y, z, fronts[quadrant]);
+            verifyCompressorFacing(reopened, x + 2 + quadrant * 3, y, z, fronts[quadrant]);
         TileAirCompressor restored = (TileAirCompressor) reopened.b(x, y, z);
         ady state = new ady();
         if (restored != null) restored.b(state);
@@ -523,8 +544,12 @@ public final class UnderwaterEquipmentProbe {
                 && !restored.isAddedToEnergyNet(), "disk reload block=" + reopened.a(x, y, z) + " state=" + state
                 + " expected EU=" + (before - 1) + " cable EU=" + net.getTotalEnergyConducted(cable));
         restored.n_();
-        check(restored.isAddedToEnergyNet() && charge(restored.k_(0)) == 1104
-                && buffered(restored) == before - 2, "loaded sink reconnects and resumes from saved EU");
+        check(restored.isAddedToEnergyNet() && !restored.demandsEnergy() && charge(restored.k_(0)) == 1100
+                && buffered(restored) == before - 1, "flooded sink reconnects without charging after reload");
+        reopened.g(x, y, z - 1, 0);
+        restored.n_();
+        check(charge(restored.k_(0)) == 1104 && buffered(restored) == before - 2,
+                "draining either legacy grille resumes charging from saved EU");
         reopened.g(x, y, z, 0);
         int drops = 0;
         for (Object entry : reopened.b) {
@@ -544,6 +569,7 @@ public final class UnderwaterEquipmentProbe {
         check(replacement.injectEnergy(Direction.XN, 32) == 27 && buffered(replacement) == 4000
                 && !replacement.demandsEnergy(), "buffer returns unused EU at capacity");
         System.out.println("PASS all four native compressor placements, saved facing and the legacy dual-grille fallback");
+        System.out.println("PASS open, blocked and flooded air intakes, retained EU, and recharge after draining");
         System.out.println("PASS native IC2 EU through copper, normal and Shift-click transfers, bounded charging, disk reload, break and replacement");
     }
 

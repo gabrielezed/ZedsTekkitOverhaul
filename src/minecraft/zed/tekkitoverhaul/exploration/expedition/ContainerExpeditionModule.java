@@ -7,6 +7,7 @@ import net.minecraft.src.ItemStack;
 import net.minecraft.src.Slot;
 
 final class ContainerExpeditionModule extends Container {
+    static final int ENGINE_INPUT_X = 8, ENGINE_RETURN_X = 31, ENGINE_BUCKET_Y = 30;
     private final EntityPlayer player;
     private final EntityExpeditionBoat boat;
     private final int index;
@@ -26,8 +27,10 @@ final class ContainerExpeditionModule extends Container {
             boolean chest = cell.module == DeckModule.CHEST;
             boolean compressor = cell.module == DeckModule.COMPRESSOR;
             int x = chest ? 8 + i % 9 * 18 : compressor ? 16 : cell.machine != null
-                    ? (i == 1 ? 142 : 16) : cell.module == DeckModule.ENGINE && i == 1 ? 31 : 8;
-            int y = chest ? 18 + i / 9 * 18 : compressor ? 26 : cell.machine != null && i == 2 ? 52 : 25;
+                    ? (i == 1 ? 142 : 16) : cell.module == DeckModule.ENGINE
+                    ? (i == 0 ? ENGINE_INPUT_X : ENGINE_RETURN_X) : 8;
+            int y = chest ? 18 + i / 9 * 18 : compressor ? 26 : cell.module == DeckModule.ENGINE
+                    ? ENGINE_BUCKET_Y : cell.machine != null && i == 2 ? 52 : 25;
             addSlot(new Slot(cell.inventory, cell.slot(i), x, y) {
                 @Override public boolean isItemValid(ItemStack stack) {
                     return canInteractWith(ContainerExpeditionModule.this.player)

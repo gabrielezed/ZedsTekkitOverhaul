@@ -565,9 +565,25 @@ public final class ExpeditionProbe {
         abp actionButton = (abp) field(screen, button).get(screen);
         check(height.getInt(actionButton) == 20 && actionButton.d + 20 <= container.f + container.c - 82,
                 "native button keeps the full skin above the player slots");
+        if (container.c == 208) verifyEngineGauge(container);
         Method action = screen.getClass().getDeclaredMethod("a", abp.class);
         action.setAccessible(true);
         action.invoke(screen, actionButton);
+    }
+
+    private static void verifyEngineGauge(gb screen) throws Exception {
+        yu input = screen.d.b(0), output = screen.d.b(1);
+        check(input.e == output.e && output.d >= input.d + 18, "engine bucket wells align without touching");
+        int x = field(screen, "FUEL_X").getInt(null);
+        int width = field(screen, "FUEL_WIDTH").getInt(null);
+        check(x > output.d + 17 && x + width <= screen.b - 7, "Diesel gauge fits beside the bucket wells");
+        Method fill = screen.getClass().getDeclaredMethod("dieselGaugeFill", int.class);
+        fill.setAccessible(true);
+        int[] fuel = {0, 1, 24000, 127999, 128000};
+        int[] pixels = {0, 1, 20, width - 3, width - 2};
+        for (int i = 0; i < fuel.length; i++) {
+            check((Integer) fill.invoke(null, fuel[i]) == pixels[i], "Diesel gauge fill at " + fuel[i] + " eighths of a mB");
+        }
     }
 
     private static void install(vq player, EntityExpeditionBoat boat, int x, int z, aan stack) {

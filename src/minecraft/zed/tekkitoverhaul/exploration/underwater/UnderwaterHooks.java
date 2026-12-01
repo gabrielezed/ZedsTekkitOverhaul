@@ -14,6 +14,10 @@ import net.minecraft.src.World;
 import zed.tekkitoverhaul.exploration.abyssal.MarineType;
 
 final class UnderwaterHooks {
+    private static final ToIntBiFunction<Object, Integer> OXYGEN_OVERLAY = new ToIntBiFunction<Object, Integer>() {
+        @Override
+        public int applyAsInt(Object item, Integer field) { return OxygenCharge.overlayValue(item, field); }
+    };
     private static final ToIntBiFunction<Object, Integer> BREATH = new ToIntBiFunction<Object, Integer>() {
         @Override
         public int applyAsInt(Object entity, Integer air) { return holdAir(entity, air); }
@@ -62,6 +66,7 @@ final class UnderwaterHooks {
                     .invoke(null, BREATH, SWIM, FOG, UnderwaterBalance.SWIM_THRUST, UnderwaterBalance.FOG_DISTANCE);
             agent.getMethod("registerMaskLightmap", BiConsumer.class).invoke(null, MaskLightmap.CALLBACK);
             agent.getMethod("registerSwimEntanglement", Predicate.class).invoke(null, ENTANGLED);
+            agent.getMethod("registerOxygenOverlay", ToIntBiFunction.class).invoke(null, OXYGEN_OVERLAY);
         } catch (ReflectiveOperationException unavailable) {
             ModLoader.getLogger().warning("[ZTO] Underwater equipment effects require the matching ZTOAgent: " + unavailable);
         }

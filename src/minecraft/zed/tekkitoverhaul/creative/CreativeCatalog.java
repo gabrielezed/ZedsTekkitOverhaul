@@ -35,7 +35,7 @@ final class CreativeCatalog {
         addEntries(legacyEntries, seen);
         // Forge's default Block.addCreativeItems is empty. Include our registered machine blocks.
         for (Block block : Block.blocksList) {
-            if (CreativeCategories.isZto(block) && (!block.blockMaterial.isLiquid() || AbyssalRegistry.isMarineOrganism(block))) {
+            if (CreativeCategories.isZto(block) && (!block.blockMaterial.isLiquid() || AbyssalRegistry.showsInMarineCatalog(block))) {
                 addEntries(Collections.singletonList(new ItemStack(block)), seen);
             }
         }

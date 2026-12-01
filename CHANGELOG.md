@@ -1,5 +1,20 @@
 # ZedsTekkitOverhaul changelog
 
+## 0.5.1-beta.5 — Offshore Expeditions
+
+- Added the Expedition Boat, a walkable hull with a bounded construction deck and single-chest storage.
+- Added a physical helm, Diesel propulsion, anchoring and optional belt-driven LV power for a BatBox and an Air Compressor.
+- Opened the utility bay to seven compatible native IC2 LV machines. Updated the onboard panels, repeated the hull wood at block scale and rendered all five expedition items as miniature world models.
+- Oxygen Tank and Air Compressor readouts now show seconds. The Oxygen Tank icon uses the native item charge overlay.
+
+## 0.5.1-beta.4 — The Living Abyss
+
+- Maintain local, independently replenishing Fangfish, Diver Zombie and Diver Skeleton populations in new and existing Abyssal Trench terrain.
+- Compose underwater woodlands, coral gardens, Leviathan fossils, hydrothermal vents and swim-through stone arches using continuous habitats and the existing native seabed.
+- Add recoverable Abysswood, porous crowns and vent chimneys with restrained local bubbles and ambient water sounds.
+- Raise new Custodians to 150 HP with the Hunter phase at 75 HP. Preserve saved health, combat moves and terminal rewards.
+- Space out monumental skeletons and reduce nearby aquatic hostile admissions after the owner dive. Keep the original smaller fossil banks between landmarks.
+
 ## 0.5.1-beta.3 — The Guardian of the Abyss
 
 - Give the Custodian distinct Guardian and Hunter tactics, mobile recovery, bounded flanking and Riftstep, recurring physical Compression and coordinated pressure from surviving Enderkin.

@@ -32,7 +32,7 @@ final class UnderwaterHook implements Opcodes {
         boolean living = LIVING.equals(target);
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-        int[] calls = new int[7];
+        int[] calls = new int[8];
         reader.accept(new ClassVisitor(ASM9, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
@@ -41,14 +41,29 @@ final class UnderwaterHook implements Opcodes {
                 if (living && name.equals("a_") && desc.equals("(FF)V")) return swim(out, calls);
                 if (!living && name.equals("a") && desc.equals("(IF)V")) return fog(out, calls);
                 if (!living && name.equals("e") && desc.equals("()V")) return lightmapUpload(out, calls);
+                if (!living && name.equals("a") && desc.equals("(F)V")) return expeditionPick(out, calls);
                 return out;
             }
         }, 0);
         if (living ? calls[0] != 1 || calls[1] != 3 || calls[5] != 3 || calls[6] != 1
-                : calls[2] != 1 || calls[3] != 1 || calls[4] != 2) {
+                : calls[2] != 1 || calls[3] != 1 || calls[4] != 2 || calls[7] != 3) {
             throw new IllegalStateException("Unexpected underwater call sites in " + target);
         }
         return writer.toByteArray();
+    }
+
+    private static MethodVisitor expeditionPick(MethodVisitor out, int[] calls) {
+        return new MethodVisitor(ASM9, out) {
+            @Override
+            public void visitInsn(int opcode) {
+                if (opcode == RETURN) {
+                    calls[7]++;
+                    super.visitVarInsn(FLOAD, 1);
+                    super.visitMethodInsn(INVOKESTATIC, ZTOAgent.BRIDGE, "expeditionPick", "(F)V", false);
+                }
+                super.visitInsn(opcode);
+            }
+        };
     }
 
     private static MethodVisitor breath(MethodVisitor out, int[] calls) {

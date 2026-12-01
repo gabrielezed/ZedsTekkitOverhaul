@@ -21,7 +21,7 @@ final class GuiAirCompressor extends GuiContainer {
         int charge = OxygenCharge.get(tank);
         String title = machine.getInvName();
         fontRenderer.drawString(title, (xSize - fontRenderer.getStringWidth(title)) / 2, 6, TEXT_COLOR);
-        fontRenderer.drawString("Oxygen " + charge + "/" + UnderwaterBalance.OXYGEN_CAPACITY + " ticks", 42, 21, TEXT_COLOR);
+        fontRenderer.drawString(OxygenCharge.display(charge), 42, 21, TEXT_COLOR);
         fontRenderer.drawString("Buffer " + machine.storedEU() + "/" + UnderwaterBalance.EU_CAPACITY + " EU", 42, 44, TEXT_COLOR);
         boolean charging = machine.canCharge();
         boolean blockedIntake = !charging && !machine.hasAirIntake();

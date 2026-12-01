@@ -24,6 +24,18 @@ final class OxygenCharge {
         stack.stackTagCompound.setInteger(KEY, clamp(ticks));
     }
 
+    static String display(int ticks) {
+        return "Oxygen: " + ((clamp(ticks) + 19) / 20) + " / "
+                + (UnderwaterBalance.OXYGEN_CAPACITY / 20) + " s";
+    }
+
+    static int overlayValue(Object item, Integer field) {
+        if (!(item instanceof ItemStack) || !isTank((ItemStack) item)) return -1;
+        int missing = UnderwaterBalance.OXYGEN_CAPACITY - get((ItemStack) item);
+        if (field == 0) return missing == 0 ? 0 : 1;
+        return field == 1 ? missing : UnderwaterBalance.OXYGEN_CAPACITY;
+    }
+
     private static int clamp(int ticks) {
         return Math.max(0, Math.min(ticks, UnderwaterBalance.OXYGEN_CAPACITY));
     }

@@ -50,6 +50,12 @@ public final class AgentProbe {
                 byte[] anvil = bytes(game.getInputStream(game.getEntry("aiv.class")));
                 check(ZTOAgent.patchKnownClass("aiv", anvil, null, false, false) != null, "pinned Anvil queue");
                 rejectFingerprint("aiv", anvil, null, false);
+                for (String target : new String[] {OxygenOverlayHook.TARGET, ExpeditionCollisionHook.TARGET}) {
+                    byte[] nativeClass = bytes(game.getInputStream(game.getEntry(target + ".class")));
+                    check(ZTOAgent.patchKnownClass(target, nativeClass, null, false, false) != null,
+                            "pinned transformation for " + target);
+                    rejectFingerprint(target, nativeClass, null, false);
+                }
                 byte[] spawner = bytes(game.getInputStream(game.getEntry("vf.class")));
                 check(ZTOAgent.patchKnownClass("vf", spawner, null, false, false) != null, "pinned natural spawner");
                 rejectFingerprint("vf", spawner, null, false);

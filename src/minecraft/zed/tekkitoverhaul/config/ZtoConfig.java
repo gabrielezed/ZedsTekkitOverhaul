@@ -39,6 +39,8 @@ public final class ZtoConfig {
     }
 
     public final int outboardMotor, motorboat, motorboatEntity;
+    public final int expeditionHull, expeditionEntity;
+    public final int expeditionEngine, expeditionHelm, expeditionAlternator, expeditionBelt;
     public final int buildcraftOilBucketItemId;
     public final String emcProfile;
     private final int[] parts = new int[DistillationPartType.values().length];
@@ -105,6 +107,11 @@ public final class ZtoConfig {
         flippers = values.item("flippers", 22014);
         outboardMotor = values.item("outboardMotor", 22015);
         motorboat = values.item("motorboat", 22016);
+        expeditionHull = values.item("expeditionHull", 22025);
+        expeditionEngine = values.item("expeditionEngine", 22026);
+        expeditionHelm = values.item("expeditionHelm", 22027);
+        expeditionAlternator = values.item("expeditionAlternator", 22028);
+        expeditionBelt = values.item("expeditionBelt", 22029);
         abyssalIds.put("biome.abyssalTrench", values.biome("abyssalTrench", 40));
         abyssalIds.put("block.abyssalStone", values.block("abyssalStone", 3032));
         abyssalIds.put("block.abyssalSilt", values.block("abyssalSilt", 3033));
@@ -134,8 +141,12 @@ public final class ZtoConfig {
         abyssalIds.put("block.abyssalPedestal", values.block("abyssalPedestal", 3051));
         abyssalIds.put("item.creatureEgg", values.item("creatureEgg", 22023));
         abyssalIds.put("block.tangleweed", values.block("tangleweed", 3052));
+        abyssalIds.put("block.abysswood", values.block("abysswood", 3053));
+        abyssalIds.put("block.abysswoodCrown", values.block("abysswoodCrown", 3054));
+        abyssalIds.put("block.ventChimney", values.block("ventChimney", 3055));
         abyssalIds.put("item.tangleweedCutting", values.item("tangleweedCutting", 22024));
         motorboatEntity = values.integer("entity.motorboat", 240, 1, 254, false);
+        expeditionEntity = values.integer("entity.expeditionBoat", 241, 1, 254, false);
         for (DistillationPartType type : DistillationPartType.values()) {
             parts[type.index] = values.block(type.modelName, 3010 + type.index);
         }

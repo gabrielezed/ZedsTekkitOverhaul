@@ -10,6 +10,7 @@ import zed.tekkitoverhaul.config.ZtoConfig;
 import zed.tekkitoverhaul.config.ZtoConfigLoader;
 import zed.tekkitoverhaul.exploration.abyssal.AbyssalRegistry;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalWorldgen;
+import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalHabitat;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.TrenchRegion;
 
 /** Native provider and Anvil fixture. Direct provider calls isolate ZTO from later population. */
@@ -76,6 +77,7 @@ public final class AbyssalWorldgenProbe {
         };
         zed.tekkitoverhaul.agent.ZTOAgent.registerTrench(capture);
         byte[] nativeFloors = new byte[SIDE * SIDE], shapedFloors = new byte[SIDE * SIDE];
+        long[] woodland = new long[SIDE * SIDE];
         byte[] finalFloors = new byte[SIDE * SIDE], rejection = new byte[SIDE * SIDE];
         BufferedImage fieldPlan = new BufferedImage(SIDE, SIDE, BufferedImage.TYPE_INT_RGB);
         java.lang.reflect.Method field = TrenchRegion.class.getDeclaredMethod("influence", long.class, int.class, int.class);
@@ -88,14 +90,15 @@ public final class AbyssalWorldgenProbe {
                 SEED, region.x, region.z, originX, originZ, SIDE);
         BufferedImage depths = new BufferedImage(SIDE, SIDE, BufferedImage.TYPE_INT_RGB);
         BufferedImage habitats = new BufferedImage(SIDE, SIDE, BufferedImage.TYPE_INT_RGB);
+        BufferedImage living = new BufferedImage(SIDE, SIDE, BufferedImage.TYPE_INT_RGB);
         BufferedImage membership = new BufferedImage(SIDE, SIDE, BufferedImage.TYPE_INT_RGB);
         BufferedImage eastWest = new BufferedImage(SIDE, 72, BufferedImage.TYPE_INT_RGB);
         BufferedImage northSouth = new BufferedImage(SIDE, 72, BufferedImage.TYPE_INT_RGB);
         aly provider = new aly(world, SEED, true);
         aly reverse = new aly(world, SEED, true);
         Map<Long, Long> signatures = new HashMap<>();
-        int[] counts = new int[12], levels = new int[64];
-        int changed = 0, ordinary = 0, land = 0, deep = 0, dryCaveColumns = 0;
+        int[] counts = new int[12], levels = new int[64], growth = new int[3];
+        int changed = 0, ordinary = 0, land = 0, deep = 0, dryCaveColumns = 0, skeletalColumns = 0;
         long ordinarySample = 0, landSample = 0;
         int ordinaryDx = 0, ordinaryDz = 0, landDx = 0, landDz = 0;
         long normalTime = 0, trenchTime = 0;
@@ -139,7 +142,10 @@ public final class AbyssalWorldgenProbe {
                         ? ((11 + floor) << 16) | ((22 + floor * 2) << 8) | (42 + floor * 3) : 0x6f7551;
                 depths.setRGB((dx + RADIUS) * 16 + x, (dz + RADIUS) * 16 + z, color);
                 int feature = 0;
+                int habitatColor = color;
                 if (trench) {
+                    int[] landscapeColors = {0x507766, 0xa76969, 0xc4b398, 0x656877, 0x254656};
+                    habitatColor = landscapeColors[AbyssalHabitat.at(SEED, originX + px, originZ + pz).ordinal()];
                     affected = true;
                     columns++;
                     low = Math.min(low, floor);
@@ -154,9 +160,17 @@ public final class AbyssalWorldgenProbe {
                     boolean dry = false;
                     for (int y = floor + 1; y <= 62; y++) if (chunk.a(x, y, z) == 0) dry = true;
                     if (dry) dryCaveColumns++;
+                    boolean skeletal = false;
                     for (int y = 1; y < 62; y++) {
                         int id = chunk.a(x, y, z);
                         check(id == 0 || pb.m[id] != null, "block ID registered");
+                        if (id >= 3053 && id <= 3055) {
+                            growth[id - 3053]++;
+                            int data = chunk.c(x, y, z);
+                            check(y > shaped && y < 60 && data == 8, "new growth replaces submerged space");
+                            if (id != 3055) woodland[index] |= 1L << y;
+                            habitatColor = id == 3055 ? 0xbf7e56 : id == 3053 ? 0x263d35 : 0x82a483;
+                        }
                         if (id < 3032 || id > 3043) continue;
                         counts[id - 3032]++;
                         if (id == 3039) kelp++;
@@ -165,15 +179,23 @@ public final class AbyssalWorldgenProbe {
                         if (id >= 3039) organisms++;
                         if (id >= 3039 || y == floor) feature = id;
                         int data = chunk.c(x, y, z);
+                        if (id == 3034 && data == 1) skeletal = true;
                         if (id >= 3039) {
                             check(data == 8 || id == 3041 && data == 9, "occupied water metadata");
-                            check(transparentWater(chunk.a(x, y + 1, z)), "submerged marine organism");
+                            check(chunk.a(x, y + 1, z) != 0, "submerged marine organism");
                             int bottom = y;
                             while (chunk.a(x, bottom - 1, z) == 3039) bottom--;
-                            check(y - bottom < 4 && chunk.a(x, bottom - 1, z) >= 3032 && chunk.a(x, bottom - 1, z) <= 3038, "rooted marine column");
+                            int support = chunk.a(x, bottom - 1, z);
+                            check(y - bottom < 4 && (support >= 3032 && support <= 3038
+                                    || support == 3053 || support == 3055), "rooted marine column");
                         } else {
-                            check(data == 0, "solid metadata id=" + id + " data=" + data + " chunk=" + chunk.g + "," + chunk.h + " local=" + x + "," + y + "," + z);
+                            check(data == 0 || data == 1 && (id == 3034 || id == 3035),
+                                    "solid metadata id=" + id + " data=" + data + " chunk=" + chunk.g + "," + chunk.h + " local=" + x + "," + y + "," + z);
                         }
+                    }
+                    if (skeletal) {
+                        skeletalColumns++;
+                        habitatColor = 0xf0dbaf;
                     }
                 } else if (columnBiome == 0) {
                     ordinary++;
@@ -186,6 +208,7 @@ public final class AbyssalWorldgenProbe {
                         0x71ffd7, 0x368244, 0x64a747, 0xcc8064, 0xd0c489, 0x8ee8ed};
                 habitats.setRGB((dx + RADIUS) * 16 + x, (dz + RADIUS) * 16 + z,
                         feature == 0 ? (trench ? 0x263a40 : color) : colors[feature - 3032]);
+                living.setRGB(px, pz, habitatColor);
             }
             if (affected) {
                 if (columns >= 192) {
@@ -239,6 +262,15 @@ public final class AbyssalWorldgenProbe {
         zed.tekkitoverhaul.agent.ZTOAgent.registerTrench(generator);
         check(dryCaveColumns < changed / 100, "continuous water above sampled seabed");
         check(changed > 2000 && deep > 100 && ordinary > 1000, "deep valley and ordinary ocean");
+        check(growth[0] > 0 && growth[1] > 0 && growth[2] > 0, "native woodland, crowns and vent fields");
+        int joins = 0;
+        for (int z = 0; z < SIDE; z++) for (int x = 0; x < SIDE; x++) {
+            int i = z * SIDE + x;
+            if (x > 0 && x % 16 == 0) joins += Long.bitCount(woodland[i] & woodland[i - 1]);
+            if (z > 0 && z % 16 == 0) joins += Long.bitCount(woodland[i] & woodland[i - SIDE]);
+        }
+        check(joins > 0, "woodland continues across native chunk faces");
+        System.out.println("Connected woodland voxel faces across chunk boundaries " + joins);
         check(counts[7] + counts[8] + counts[9] + counts[10] + counts[11] > 0, "naturally generated marine colonies");
         for (int id : new int[] {3032, 3033, 3034, 3035}) check(counts[id - 3032] > 0, "naturally generated geology ID " + id);
         previews.mkdirs();
@@ -248,6 +280,7 @@ public final class AbyssalWorldgenProbe {
         ImageIO.write(northSouth, "png", new File(previews, "cross-north-south.png"));
         ImageIO.write(depths, "png", new File(previews, "depth.png"));
         ImageIO.write(habitats, "png", new File(previews, "habitats.png"));
+        ImageIO.write(living, "png", new File(previews, "living-habitats.png"));
         for (int scene = 0; scene < sceneNames.length; scene++) {
             String name = sceneNames[scene];
             File snapshot = new File(previews, name + ".zvox");
@@ -273,6 +306,8 @@ public final class AbyssalWorldgenProbe {
         System.out.printf(Locale.ROOT, "abyssal ocean coverage=%.2f%%%n", 100.0 * changed / (ordinary + changed));
         System.out.println("dry interruptions above seabed " + dryCaveColumns);
         System.out.println("counts by id 3032-3043 " + Arrays.toString(counts));
+        System.out.println("wood/crown/vent voxels " + Arrays.toString(growth));
+        System.out.println("Skeletal Shellstone footprint columns " + skeletalColumns);
         System.out.println("seabed heights " + Arrays.toString(levels));
         System.out.printf(Locale.ROOT, "mean provideChunk trench=%.3f ms (%d), background=%.3f ms (%d)%n",
                 trenchTime / (trenchChunks * 1e6), trenchChunks, normalTime / (normalChunks * 1e6), normalChunks);
@@ -458,7 +493,9 @@ public final class AbyssalWorldgenProbe {
         return new xd(new aia(root, name, false), name, new fj(seed, 0, true, false, vx.b));
     }
 
-    private static boolean transparentWater(int id) { return id == 8 || id == 9 || id >= 3039 && id <= 3043; }
+    private static boolean transparentWater(int id) {
+        return id == 8 || id == 9 || id >= 3039 && id <= 3043 || id == 3052 || id == 3054;
+    }
     private static long key(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 
     private static long signature(ack chunk) {

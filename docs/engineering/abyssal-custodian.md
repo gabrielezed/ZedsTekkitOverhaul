@@ -14,13 +14,13 @@ The Observatory entrance is the owner's highest-priority visual redesign. The cu
 
 ## Entity and model
 
-The Custodian retains 80 HP and its native living entity, damage, hurt flash and positional sound integration. The full body measures 1.55 × 4.45 blocks. The Saboteur head and eyes and Thief body supply the remodeled atlas. Recessed vents are painted on the side faces of the head. The two extensible arms, rigid torso and four independently phased articulated tentacles retain a recognizable silhouette. Persistent swim samples drive partial-tick banking, slip and effort. Movement reaches the rear joints and tips with a delay. Native hurt recoil blends into the swim and recovery poses.
+New Custodians have 150 HP with native living-entity damage, hurt flash and positional sound integration. The full body measures 1.55 × 4.45 blocks. The Saboteur head and eyes and Thief body supply the remodeled atlas. Recessed vents are painted on the side faces of the head. The two extensible arms, rigid torso and four independently phased articulated tentacles retain a recognizable silhouette. Persistent swim samples drive partial-tick banking, slip and effort. Movement reaches the rear joints and tips with a delay. Native hurt recoil blends into the swim and recovery poses.
 
 The strike uses the same shoulder, yaw, pitch and extension in combat and rendering. Sweep shares the tentacle roots, turn sector and pitch with the model. Lunge uses both shoulders, converging arms and a fixed three-dimensional direction after commitment. Native masonry clips limb reach. The lunge advances the actual body only through loaded, collision-free water within the arena. Dodge perpendicular to the committed path or use a solid obstruction. The sweep covers a forward sector at hip level and leaves space above, below and behind it.
 
 ## Combat
 
-The Guardian favors the shrine, interception and spacing. The Hunter starts at 40 HP. A brief contraction, portal particles and a positional phase cue mark the change. The Hunter uses more vertical routes, stronger approaches and shorter Riftstep and Compression cooldowns. Both phases keep native damage eligibility. Ordinary bows and swords can hurt the Custodian throughout the fight. The higher durability and equipment effects of advanced Tekkit gear remain available through their normal paths.
+The Guardian favors the shrine, interception and spacing. The Hunter starts at 75 HP. A brief contraction, portal particles and a positional phase cue mark the change. The Hunter uses more vertical routes, stronger approaches and shorter Riftstep and Compression cooldowns. Both phases keep native damage eligibility. Ordinary bows and swords can hurt the Custodian throughout the fight. The higher durability and equipment effects of advanced Tekkit gear remain available through their normal paths.
 
 The controller considers the diver's position, elevation, velocity toward the shrine, cover, recent damage and a bounded nearby arrow query. The arrow query checks the motion of arrows already in flight. Decisions are reconsidered every five ticks between committed moves. Attack utility depends on context, recent actions and cooldowns. Movement scores up to eight reachable directions and uses the existing bounded loaded-water route search when the direct lane is blocked. The target can leave the encounter while the Custodian returns to patrol. Health persists between visits.
 
@@ -41,6 +41,8 @@ The configured balance is provisional. Combat progress does not change world geo
 The native admission check uses the stamped Observatory footprint and an eligible diver. Procedural revisions require the diver to enter the arena or its antechamber and expose a clear native ray from a valid spawn point. Alternative physical entry still works. The creature can move within the arena after a visible target takes cover.
 
 The durable site record reserves an encounter UUID before insertion. Native entity NBT owns position, health, phase and scale. Reload accepts the canonical actor with the reserved UUID. Compression survives the save at its physical scale and tries to expand when the loaded geometry permits. Peaceful suspends the Custodian and preserves its health. The terminal record prevents a stale save or another actor from receiving a fresh encounter.
+
+Beta.4 retains absolute saved health at the previous maximum of 80 or any lower value. A living Guardian below the new threshold transitions under the ordinary combat rules. Recorded Hunter state and defeat remain authoritative.
 
 Revisions 1–8 retain the one-pearl defeat reward. Revision 9 places its pearls in the native sanctuary chest and records defeat independently. Creative eggs are independent of site ownership. [Reward semantics and crash boundaries](ender-pearl-scarcity.md)
 

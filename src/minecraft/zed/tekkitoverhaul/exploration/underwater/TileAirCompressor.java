@@ -27,15 +27,13 @@ public final class TileAirCompressor extends TileEntity implements IEnergySink, 
             connected = true;
         }
         if (canCharge()) {
-            OxygenCharge.set(tank, OxygenCharge.get(tank) + UnderwaterBalance.OXYGEN_PER_CYCLE);
-            storedEU -= UnderwaterBalance.EU_PER_CYCLE;
+            storedEU -= AirCompression.charge(tank);
             onInventoryChanged();
         }
     }
 
     boolean canCharge() {
-        return OxygenCharge.isTank(tank) && OxygenCharge.get(tank) < UnderwaterBalance.OXYGEN_CAPACITY
-                && storedEU >= UnderwaterBalance.EU_PER_CYCLE && hasAirIntake();
+        return AirCompression.canCharge(tank, storedEU, hasAirIntake());
     }
 
     boolean hasAirIntake() {

@@ -138,7 +138,7 @@ final class GuiBiomeEcology extends GuiScreen {
         drawRect(6, 21, width - 6, height - 29, 0xB0121212);
         if (wildDiagnostics) {
             int y = 28;
-            for (String row : WildAquaticEncounters.diagnostics(world)) {
+            for (String row : WildAquaticEncounters.diagnostics(world, mc.thePlayer)) {
                 line(row, y);
                 y += 12;
             }

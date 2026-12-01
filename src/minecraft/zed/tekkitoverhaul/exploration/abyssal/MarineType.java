@@ -42,7 +42,7 @@ public enum MarineType {
         if (x < 1 || x > 14 || z < 1 || z > 14 || y < 1 || y + height > 62
                 || height < 1 || height > (this == KELP ? 4 : 1)) return false;
         Block support = Block.blocksList[chunk.getBlockID(x, y - 1, z)];
-        if (!(support instanceof BlockAbyssalMaterial) || !support.isOpaqueCube()
+        if (!(support instanceof BlockAbyssalMaterial || support instanceof BlockAbyssalGrowth) || !support.isOpaqueCube()
                 || !source(chunk, x, y + height, z)) return false;
         for (int level = y; level < y + height; level++) {
             if (chunk.getBlockMetadata(x, level, z) != 0 || !source(chunk, x, level, z) || !source(chunk, x - 1, level, z)
@@ -61,7 +61,7 @@ public enum MarineType {
         int id = chunk.getBlockID(x, y, z);
         Block block = Block.blocksList[id];
         return ((block == Block.waterStill || block == Block.waterMoving) && chunk.getBlockMetadata(x, y, z) == 0)
-                || block instanceof BlockMarineOrganism;
+                || AbyssalRegistry.showsInMarineCatalog(block);
     }
 
     public boolean place(World world, int x, int y, int z, int orientation) {

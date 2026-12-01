@@ -59,7 +59,7 @@ final class BlockMarineOrganism extends Block {
     private boolean submerged(World world, int x, int y, int z) {
         if (!world.blockExists(x, y + 1, z)) return false;
         Block above = Block.blocksList[world.getBlockId(x, y + 1, z)];
-        return above == Block.waterStill || above == Block.waterMoving || above instanceof BlockMarineOrganism;
+        return above == Block.waterStill || above == Block.waterMoving || AbyssalRegistry.showsInMarineCatalog(above);
     }
 
     private boolean supported(World world, int x, int y, int z) {

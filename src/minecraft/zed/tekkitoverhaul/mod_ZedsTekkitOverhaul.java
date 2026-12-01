@@ -38,6 +38,9 @@ import zed.tekkitoverhaul.integration.inventory.DragDistributionIntegration;
 import zed.tekkitoverhaul.power.AlchemicalPowerRegistry;
 import zed.tekkitoverhaul.hopper.HopperRegistry;
 import zed.tekkitoverhaul.exploration.underwater.UnderwaterRegistry;
+import zed.tekkitoverhaul.exploration.expedition.ExpeditionRegistry;
+import zed.tekkitoverhaul.exploration.expedition.EntityExpeditionBoat;
+import zed.tekkitoverhaul.exploration.expedition.RenderExpeditionBoat;
 import zed.tekkitoverhaul.exploration.motorboat.MotorboatRegistry;
 import zed.tekkitoverhaul.exploration.abyssal.AbyssalRegistry;
 import zed.tekkitoverhaul.exploration.abyssal.AbyssalWaterFaces;
@@ -141,6 +144,7 @@ public class mod_ZedsTekkitOverhaul extends BaseMod {
         AerialPredators.registerMagpieEgg(settings.magpieEgg);
         UnderwaterRegistry.register(settings);
         MotorboatRegistry.register(settings);
+        ExpeditionRegistry.register(settings);
         AbyssalRegistry.register(settings, ModLoader.getUniqueBlockModelID(this, false));
         AbyssalWorldgen.register(settings.abyssalId("biome.abyssalTrench"));
         ObservatorySites.register();
@@ -165,6 +169,7 @@ public class mod_ZedsTekkitOverhaul extends BaseMod {
         DistillationRegistry.preloadTextures();
         DistillateBucketTextures.register();
         MotorboatClient.registerTextures();
+        zed.tekkitoverhaul.exploration.expedition.ExpeditionItemModels.register();
     }
 
     @Override
@@ -174,6 +179,7 @@ public class mod_ZedsTekkitOverhaul extends BaseMod {
         RenderAerialPredator.register(renderers);
         RenderMagpie.register(renderers);
         MotorboatClient.registerRenderer(renderers);
+        renderers.put(EntityExpeditionBoat.class, new RenderExpeditionBoat());
         RenderAbyssalGuardian.register(renderers);
         RenderDiver.register(renderers);
         RenderAbyssalEnderkin.register(renderers);

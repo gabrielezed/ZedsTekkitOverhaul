@@ -6,6 +6,12 @@ A **Minecraft 1.2.5** overhaul for **Tekkit Classic 3.1.2**. Territory grows mor
 
 Survival 0.5.1 adds the Abyssal Trench, a deep-ocean biome with fossil formations and marine colonies. Use the Motorboat to reach it, the Underwater Mask and Flippers to explore it, and the IC2 Air Compressor to recharge your Oxygen Tank. [World generation](docs/engineering/abyssal-worldgen.md) · [Diving equipment](docs/agents/survival-051-alpha1.md) · [Motorboat](docs/engineering/motorboat.md)
 
+### Offshore Expeditions
+
+![Isometric rendering of a fitted Expedition Boat with a timber deck, Diesel engine, belt, BatBox, compressor, chest and helm](docs/agents/images/offshore-expedition.png)
+
+Start with an [empty timber hull](docs/agents/images/offshore-empty-hull.png), fit the helm and Diesel engine, and build a deck that suits your expedition. A belt-driven alternator and a BatBox can run either the Air Compressor or a supported IC2 LV machine in the utility bay. Anchor over the dive site, recharge your equipment and return to the same supplies on deck. [Controls, machine list and playtest coordinates](docs/agents/survival-051-beta5.md)
+
 Buried Sunken Observatories contain flooded galleries, finite Enderkin patrols and the Abyssal Custodian. New sanctuaries hold two or three Ender Pearls in a vanilla chest. Historical sites retain the Custodian’s one-pearl defeat reward. Fangfish and diving undead also inhabit open water. [Observatory and test seeds](docs/engineering/sunken-observatory.md) · [Custodian playtest](docs/engineering/abyssal-custodian.md) · [Pearl rules](docs/engineering/ender-pearl-scarcity.md)
 
 ## Survival 0.4.0-alpha.4 · Fortress warfare

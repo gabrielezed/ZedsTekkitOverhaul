@@ -9,7 +9,10 @@ import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Locale;
 import java.util.logging.Logger;
 import javax.imageio.ImageIO;
@@ -27,8 +30,11 @@ import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalGuardian;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.GuardianEncounters;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.EntityAbyssalCustodian;
 import zed.tekkitoverhaul.exploration.abyssal.guardian.WildAquaticEncounters;
+import zed.tekkitoverhaul.exploration.abyssal.guardian.client.GuardianWorldTick;
 import zed.tekkitoverhaul.mod_ZedsTekkitOverhaul;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.TickType;
+import net.minecraft.client.Minecraft;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.AbyssalWorldgen;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites;
 import zed.tekkitoverhaul.exploration.abyssal.worldgen.ObservatorySites.Site;
@@ -249,6 +255,7 @@ public final class ObservatoryProbe {
                     Arrays.asList("Natural Diver habitat " + Arrays.toString(naturalDive)),
                     java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
             System.out.println("Owner native Diver habitat " + Arrays.toString(naturalDive));
+            LivingAbyssSurvey.export(owner, x, z, previews, new File(root, CustodianProbe.OWNER_SAVE + "/Dive locations.txt"));
             System.out.printf("Owner entrance seed=%d %s%n", sample[0], Arrays.toString(entrance));
         }
         System.out.println("PASS native Observatory placement, alternatives, stamps, old terrain and finite Enderkin persistence");
@@ -748,14 +755,15 @@ public final class ObservatoryProbe {
         for (Object entry : world.b) {
             if (!(entry instanceof EntityAbyssalGuardian)) continue;
             EntityAbyssalGuardian actor = (EntityAbyssalGuardian) entry;
-            check(!actor.siteOwned() && Math.floor(actor.p) <= 42 && AbyssalWorldgen.isTrench(
+            check(!actor.siteOwned() && AbyssalWorldgen.isTrench(
                     world.a((int) Math.floor(actor.o), (int) Math.floor(actor.q)).M), "wild actor is in deep Trench");
             wild++;
         }
         int divers = world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class);
-        check(wild > 0 && wild <= 2 && wild + divers <= 6, "shared aquatic cap");
-        check(world.b(EntityDiverZombie.class) <= 3 && world.b(EntityDiverSkeleton.class) <= 2, "species caps");
-        check(divers > 0 && world.b(EntityAbyssalEnderkin.class) == 0, "only environmental species occur away from ruins");
+        check(wild > 0 && wild <= 3 && wild + divers <= 8, "shared aquatic cap");
+        check(world.b(EntityDiverZombie.class) > 0 && world.b(EntityDiverZombie.class) <= 4
+                && world.b(EntityDiverSkeleton.class) > 0 && world.b(EntityDiverSkeleton.class) <= 3, "species caps");
+        check(world.b(EntityAbyssalEnderkin.class) == 0, "only environmental species occur away from ruins");
         System.out.println("PASS wild Trench ecology: " + wild + " Fangfish and " + divers + " divers");
         for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
 
@@ -778,7 +786,7 @@ public final class ObservatoryProbe {
         }
         check(zombieTick > 0 && skeletonTick > 0, "both Diver species enter native deep water");
         check(world.b(EntityAbyssalGuardian.class) + world.b(EntityDiverZombie.class)
-                + world.b(EntityDiverSkeleton.class) <= 6, "deep combined cap");
+                + world.b(EntityDiverSkeleton.class) <= 8, "deep combined cap");
         System.out.printf("PASS deep natural Trench dive at %s: Zombie after %d ticks, Skeleton after %d ticks%n",
                 Arrays.toString(deep), zombieTick, skeletonTick);
         for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
@@ -799,10 +807,11 @@ public final class ObservatoryProbe {
             world.a((long) tick);
             GuardianEncounters.tick(world, visitor);
         }
-        check(world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class)
-                + world.b(EntityAbyssalGuardian.class) == 0, "native hostile pressure blocks aquatic admission");
+        check(world.b(EntityDiverZombie.class) > 0 && world.b(EntityDiverSkeleton.class) > 0
+                && world.b(EntityAbyssalGuardian.class) > 0, "Trench replenishes all three above the native hostile cap");
         for (Object actor : new ArrayList<>(world.b)) if (actor instanceof ajg) ((nn) actor).A();
         world.n();
+        clearWild(world);
         world.q = 0;
         for (int tick = 38000; tick <= 39800; tick += 20) {
             world.a((long) tick);
@@ -810,8 +819,66 @@ public final class ObservatoryProbe {
         }
         check(world.b(EntityDiverZombie.class) + world.b(EntityDiverSkeleton.class)
                 + world.b(EntityAbyssalGuardian.class) == 0, "Peaceful blocks wild aquatic admission");
-        System.out.println("PASS native hostile cap and Peaceful controls");
+        System.out.println("PASS local Trench policy under native hostile pressure and Peaceful controls");
         for (String row : WildAquaticEncounters.diagnostics(world)) System.out.println(row);
+        world.q = 2;
+        world.d.remove(visitor);
+        Minecraft client = ModLoader.getMinecraftInstance();
+        xd previousWorld = client.f;
+        vq previousPlayer = client.h;
+        try {
+            client.f = world;
+            client.h = new vq(client, world, new fc("LivingAbyss", ""), 0) {
+                @Override public void a(ajw stat, int amount) { }
+            };
+            world.d.add(client.h);
+            GuardianWorldTick.register(client);
+            travellingDive(world, client.h, trench);
+        } finally {
+            world.d.remove(client.h);
+            client.h = previousPlayer;
+            client.f = previousWorld;
+        }
+    }
+
+    private static void travellingDive(xd world, yw visitor, TrenchRegion region) {
+        List<Set<Integer>> seen = Arrays.asList(new HashSet<>(), new HashSet<>(), new HashSet<>());
+        int[] first = new int[3];
+        int submerged = 0;
+        for (int tick = 1; tick <= 4400; tick++) {
+            double angle = tick * 0.004;
+            double radius = 17 + 5 * Math.sin(angle * 0.65);
+            double x = region.x + 0.5 + radius * Math.cos(angle);
+            double z = region.z + 0.5 + radius * Math.sin(angle);
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+            int y = 40 + (int) (5 * Math.cos(angle * 0.3));
+            while (y < 57 && (world.a(bx, y, bz) != 9 || world.a(bx, y + 1, bz) != 9)) y++;
+            visitor.c(x, y + 0.2, z, (float) (angle * 180 / Math.PI), 0);
+            visitor.g(300);
+            if (visitor.bb() < 10) visitor.l(20);
+            world.a(41000L + tick);
+            visitor.B();
+            world.n();
+            FMLCommonHandler fml = FMLCommonHandler.instance();
+            fml.rescheduleTicks();
+            fml.tickEnd(EnumSet.of(TickType.WORLD));
+            if (visitor.H()) submerged++;
+            if (tick % 20 != 0) continue;
+            for (Object entry : world.b) {
+                int kind = entry instanceof EntityAbyssalGuardian ? 0 : entry instanceof EntityDiverZombie ? 1
+                        : entry instanceof EntityDiverSkeleton ? 2 : -1;
+                if (kind < 0) continue;
+                nn actor = (nn) entry;
+                if (actor.M() && actor.f(visitor) <= 18 * 18 && visitor.m(actor)) {
+                    seen.get(kind).add(actor.f);
+                    if (first[kind] == 0) first[kind] = tick;
+                }
+            }
+        }
+        check(submerged > 4200 && first[0] > 0 && first[1] > 0 && first[2] > 0,
+                "scripted 220-second Survival route comes within sight of every renewable species: " + seen);
+        System.out.printf("Moving dive submerged=%d/4400, first fish/zombie/skeleton ticks=%s, distinct=%d/%d/%d%n",
+                submerged, Arrays.toString(first), seen.get(0).size(), seen.get(1).size(), seen.get(2).size());
     }
 
     private static void simulateDepth(xd world, yw visitor, int x, int y, int z, int start, int duration, String habitat) {

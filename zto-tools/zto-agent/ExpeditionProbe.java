@@ -141,6 +141,7 @@ public final class ExpeditionProbe {
         verifyLvBay(root, client, config);
         verifyFall(root, client);
         verifyPassengerInterpolation(root, client);
+        verifyDockLaunch(root, client, config);
     }
 
     private static void verifyItemModels(ZtoConfig config) {
@@ -303,6 +304,42 @@ public final class ExpeditionProbe {
             }
         }
         System.out.println("PASS camera and view interpolation across native ship-first and player-first world ticks");
+    }
+
+    private static void verifyDockLaunch(File root, Minecraft client, ZtoConfig config) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-dock-launch");
+        client.f = world;
+        java.util.List<String> messages = new java.util.ArrayList<String>();
+        vq player = new vq(client, world, new fc("ExpeditionDock", ""), 0) {
+            @Override public void b(String message) { messages.add(message); }
+        };
+        client.h = player;
+        client.i = player;
+        player.a = new oy();
+        for (int x = 285; x <= 302; x++) for (int z = 286; z <= 303; z++) {
+            world.b(x, 60, z, z < 292 ? 5 : 9, 0);
+            world.b(x, 61, z, z < 292 ? 5 : 0, 0);
+            world.b(x, 62, z, 0, 0);
+        }
+        player.c(X, 62, 291.1, 0, 55);
+        aan item = stack(config.expeditionHull + 256);
+        item.a().a(item, world, player);
+        EntityExpeditionBoat boat = null;
+        for (Object value : world.b) if (value instanceof EntityExpeditionBoat) boat = (EntityExpeditionBoat) value;
+        check(boat != null && item.a == 0, "native hull item shifts and turns to launch next to the dock: " + messages);
+        check(Math.abs(boat.u % 180F) == 90F && boat.q >= 294.5 && boat.q <= 296.5,
+                "launch finds limited broadside clearance beside the dock");
+        boat.A();
+
+        for (int x = 285; x <= 302; x++) world.b(x, 61, 294, 4, 0);
+        item = stack(config.expeditionHull + 256);
+        item.a().a(item, world, player);
+        item.a().a(item, world, player);
+        check(item.a == 1 && messages.size() == 1, "blocked berth retains the hull and debounces repeated feedback");
+        for (Object value : world.b) {
+            check(!(value instanceof EntityExpeditionBoat) || ((nn) value).G, "no live hull spawns past the barrier");
+        }
+        System.out.println("PASS dockside hull offset and heading fallback, blocked berth and item conservation");
     }
 
     private static double lerp(double from, double to, double t) {

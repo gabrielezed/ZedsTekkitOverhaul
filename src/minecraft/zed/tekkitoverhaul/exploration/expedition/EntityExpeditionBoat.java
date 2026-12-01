@@ -167,7 +167,11 @@ public final class EntityExpeditionBoat extends Entity {
     }
 
     private boolean surfaceWater(int x, int y, int z) {
-        return worldObj.getBlockMaterial(x, y, z) == Material.water && worldObj.getBlockMetadata(x, y, z) < 8;
+        return surfaceWater(worldObj, x, y, z);
+    }
+
+    static boolean surfaceWater(World world, int x, int y, int z) {
+        return world.getBlockMaterial(x, y, z) == Material.water && world.getBlockMetadata(x, y, z) < 8;
     }
 
     private void land(float distance, double velocity) {

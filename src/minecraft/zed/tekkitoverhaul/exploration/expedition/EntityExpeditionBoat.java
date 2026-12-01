@@ -3,6 +3,7 @@ package zed.tekkitoverhaul.exploration.expedition;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.src.AxisAlignedBB;
+import net.minecraft.src.Block;
 import net.minecraft.src.DamageSource;
 import net.minecraft.src.Entity;
 import net.minecraft.src.EntityPlayer;
@@ -72,12 +73,20 @@ public final class EntityExpeditionBoat extends Entity {
 
     @Override
     public void onUpdate() {
+        float descent = fallDistance;
+        double verticalSpeed = motionY;
         onEntityUpdate();
         if (worldObj.isRemote || isDead || unsupportedState != null) return;
+        // Buoyancy is determined by the hull's water sample, independently of the entity's broad splash bounds.
+        fallDistance = descent;
+        motionY = verticalSpeed;
         for (DeckGrid.Cell cell : deck.cells) if (cell != null && cell.module == DeckModule.CHEST) cell.tickLid();
         updatePassenger();
         if (pilot != null && (pilot != passenger || !ExpeditionClient.controlling(this, pilot))) releaseHelm();
-        float throttle = ExpeditionClient.throttle(this), steering = ExpeditionClient.steering(this);
+        int x = MathHelper.floor_double(posX), y = MathHelper.floor_double(posY - .1), z = MathHelper.floor_double(posZ);
+        boolean afloat = worldObj.blockExists(x, y, z) && (surfaceWater(x, y, z) || surfaceWater(x, y + 1, z));
+        float throttle = afloat ? ExpeditionClient.throttle(this) : 0;
+        float steering = afloat ? ExpeditionClient.steering(this) : 0;
         machinery.tick(throttle, steering);
         double target = machinery.gear > 0 ? .65 : machinery.gear < 0 ? -.20 : 0;
         double acceleration = target == 0 ? .022 : .035;
@@ -88,11 +97,12 @@ public final class EntityExpeditionBoat extends Entity {
             turn = 0;
         }
         ShipPose before = pose(), heading = new ShipPose(0, 0, 0, rotationYaw + turn * .5F);
-        moving = advance(-heading.s * speed, buoyancy(), heading.c * speed, turn);
+        moving = advance(-heading.s * speed, 0, heading.c * speed, turn);
+        moving = verticalMotion() || moving;
         motionX = posX - before.x;
         motionZ = posZ - before.z;
         if (Math.hypot(motionX, motionZ) < Math.abs(speed) * .5) speed = 0;
-        operatingCues();
+        if (!isDead) operatingCues();
     }
 
     private void operatingCues() {
@@ -117,17 +127,72 @@ public final class EntityExpeditionBoat extends Entity {
         }
     }
 
-    private double buoyancy() {
+    private boolean verticalMotion() {
         int x = MathHelper.floor_double(posX), z = MathHelper.floor_double(posZ);
         int y = MathHelper.floor_double(posY - .1);
-        if (!worldObj.blockExists(x, y, z)) return 0;
-        if (worldObj.getBlockMaterial(x, y + 1, z) == Material.water) return .10;
-        if (worldObj.getBlockMaterial(x, y, z) == Material.water) {
-            // Rest with the main deck just above a full source block.
-            double target = y + 1.03;
-            return Math.max(-.10, Math.min(.10, target - posY));
+        if (!loaded(pose().bounds(box(-2.5, -.55, -4.5, 2.5, 3, 4.5)))) return false;
+        if (surfaceWater(x, y + 1, z) || surfaceWater(x, y, z)) {
+            double rise = surfaceWater(x, y + 1, z) ? .10 : y + 1.03 - posY;
+            motionY = 0;
+            fallDistance = 0;
+            return advance(0, Math.max(-.10, Math.min(.10, rise)), 0, 0);
         }
-        return -.08;
+
+        double velocity = Math.max(-1.8, (motionY - .08) * .98);
+        double oldY = posY;
+        double descent = velocity;
+        double waterY = Double.NaN;
+        for (int level = y - 1; level >= MathHelper.floor_double(posY + velocity - .55); level--) {
+            if (surfaceWater(x, level, z)) {
+                waterY = level + 1.03;
+                descent = Math.max(velocity, waterY - posY);
+                break;
+            }
+        }
+        boolean moved = advance(0, descent, 0, 0);
+        double actual = posY - oldY;
+        if (!Double.isNaN(waterY) && posY <= waterY + EPSILON) {
+            motionY = 0;
+            fallDistance = 0;
+        } else if (actual > descent + EPSILON) {
+            float distance = fallDistance - (float) actual;
+            motionY = 0;
+            fallDistance = 0;
+            land(distance, velocity);
+        } else {
+            motionY = velocity;
+            fallDistance -= (float) actual;
+        }
+        return moved;
+    }
+
+    private boolean surfaceWater(int x, int y, int z) {
+        return worldObj.getBlockMaterial(x, y, z) == Material.water && worldObj.getBlockMetadata(x, y, z) < 8;
+    }
+
+    private void land(float distance, double velocity) {
+        if (passenger != null && distance > 3) {
+            passenger.attackEntityFrom(DamageSource.fall, (int) Math.ceil(distance - 3));
+            passenger.fallDistance = 0;
+        }
+        if (distance < 5 || velocity > -.65) return;
+        releaseHelm();
+        setDead();
+        worldObj.playSoundEffect(posX, posY, posZ, "random.break", 1F, .75F);
+        entityDropItem(new ItemStack(Block.planks, 4, 0), .25F);
+        for (int i = 0; i < DeckGrid.SIZE; i++) {
+            DeckGrid.Cell cell = deck.cells[i];
+            if (cell == null) continue;
+            deck.cells[i] = null;
+            entityDropItem(cell.drop(), .25F);
+            if (cell.inventory == null) continue;
+            for (int slot = 0; slot < cell.size(); slot++) {
+                ItemStack cargo = cell.inventory.getStackInSlot(cell.slot(slot));
+                cell.inventory.setInventorySlotContents(cell.slot(slot), null);
+                if (cargo != null) entityDropItem(cargo, .25F);
+            }
+        }
+        if (machinery.belt) entityDropItem(new ItemStack(ExpeditionRegistry.belt), .25F);
     }
 
     private void updatePassenger() {
@@ -218,8 +283,7 @@ public final class EntityExpeditionBoat extends Entity {
     private boolean fits(ShipPose target, double dx, double dy, double dz, double padding) {
         AxisAlignedBB bounds = target.bounds(box(-2.5, -.55, -4.5, 2.5, 3, 4.5))
                 .expand(Math.abs(dx) / 2 + padding, Math.abs(dy) / 2, Math.abs(dz) / 2 + padding);
-        if (!worldObj.checkChunksExist(MathHelper.floor_double(bounds.minX), 1, MathHelper.floor_double(bounds.minZ),
-                MathHelper.floor_double(bounds.maxX), 1, MathHelper.floor_double(bounds.maxZ))) return false;
+        if (!loaded(bounds)) return false;
         List obstacles = worldObj.getCollidingBoundingBoxes(this, bounds);
         for (Object candidate : obstacles) {
             AxisAlignedBB obstacle = (AxisAlignedBB) candidate;
@@ -229,6 +293,11 @@ public final class EntityExpeditionBoat extends Entity {
             }
         }
         return true;
+    }
+
+    private boolean loaded(AxisAlignedBB bounds) {
+        return worldObj.checkChunksExist(MathHelper.floor_double(bounds.minX), 1, MathHelper.floor_double(bounds.minZ),
+                MathHelper.floor_double(bounds.maxX), 1, MathHelper.floor_double(bounds.maxZ));
     }
 
     boolean overlapsPlayer(EntityPlayer player) {
@@ -281,6 +350,11 @@ public final class EntityExpeditionBoat extends Entity {
         ItemStack stack = player.inventory.getCurrentItem();
         if (hit == null) return true;
         DeckGrid.Cell selected = hit.index < 0 ? null : deck.cells[hit.index];
+        if (selected != null && selected.module == DeckModule.BATBOX && player.isSneaking()
+                && stack != null && ExpeditionRegistry.wrench != null && stack.itemID == ExpeditionRegistry.wrench.itemID) {
+            ExpeditionClient.openBatteryService(this, player, hit.index, selected);
+            return true;
+        }
         if (selected != null && selected.module != null && !player.isSneaking()) {
             if (stack != null && stack.getItem() == ExpeditionRegistry.belt) {
                 installBelt(player, stack, selected.module);

@@ -113,11 +113,6 @@ final class GuiExpeditionModule extends GuiContainer {
             label("BatBox " + m.energy + " EU", 42, 44);
             label(!boat.compressorIntake() ? "Give the grille open air" : tank == null ? "Insert an Oxygen Tank"
                     : AirCompression.full(tank) ? "Tank full" : m.energy > 0 ? "Charging" : "Supply LV power from the BatBox", 8, 59);
-        } else if (cell.machine != null) {
-            label(cell.machine.kind.electrolyzer ? "Water" : "Input", 16, 15);
-            label(cell.machine.kind.electrolyzer ? "Cells" : "Output", 134, 15);
-            label("BatBox " + m.energy + " EU", 47, 21);
-            label(cell.machine.status(m.energy), cell.machine.kind.canner ? 42 : 8, 56);
         }
     }
 
@@ -185,7 +180,6 @@ final class GuiExpeditionModule extends GuiContainer {
         ExpeditionMachinery m = boat.machinery;
         if (cell.module == DeckModule.ENGINE) dieselGauge(m.fuel);
         if (cell.module == DeckModule.BATBOX) gauge(34, 35, 134, 134 * m.energy / ExpeditionMachinery.ENERGY_CAPACITY, 0xffb54332);
-        if (cell.machine != null) gauge(42, 33, 88, cell.machine.progress(88), 0xff6b9953);
     }
 
     private void dieselGauge(int fuel) {

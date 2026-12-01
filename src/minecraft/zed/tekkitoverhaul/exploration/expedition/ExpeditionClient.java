@@ -42,6 +42,18 @@ final class ExpeditionClient {
         Minecraft client = ModLoader.getMinecraftInstance();
         if (client != null && client.thePlayer == player && boat.canUse(player, index, cell)) {
             release(boat);
+            if (cell.machine != null || cell.module == DeckModule.BATBOX) {
+                ExpeditionIc2Screens.open(boat, player, index, cell);
+            } else {
+                ModLoader.openGUI(player, new GuiExpeditionModule(player, boat, index, cell));
+            }
+        }
+    }
+
+    static void openBatteryService(EntityExpeditionBoat boat, EntityPlayer player, int index, DeckGrid.Cell cell) {
+        Minecraft client = ModLoader.getMinecraftInstance();
+        if (client != null && client.thePlayer == player && boat.canUse(player, index, cell)) {
+            release(boat);
             ModLoader.openGUI(player, new GuiExpeditionModule(player, boat, index, cell));
         }
     }

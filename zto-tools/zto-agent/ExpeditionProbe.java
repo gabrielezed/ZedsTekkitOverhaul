@@ -138,6 +138,7 @@ public final class ExpeditionProbe {
         world.n();
         verifyMachinery(root, world, client, player, config);
         verifyLvBay(root, client, config);
+        verifyFall(root, client);
     }
 
     private static void verifyItemModels(ZtoConfig config) {
@@ -253,7 +254,69 @@ public final class ExpeditionProbe {
     private static dd machinePanel(vq player, Minecraft client, EntityExpeditionBoat boat) {
         aim(player, boat, 1, -1, 2);
         boat.c(player);
+        check(client.s != null && client.s.getClass().getName().startsWith("ic2.platform.Gui"),
+                "onboard machine opens the native IC2 screen");
         return ((gb) client.s).d;
+    }
+
+    private static void verifyFall(File root, Minecraft client) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-fall");
+        client.f = world;
+        vq player = new vq(client, world, new fc("ExpeditionFall", ""), 0) {
+            @Override public void b(String message) {}
+            @Override public void a(ajw stat, int amount) {}
+        };
+        client.h = player;
+        client.i = player;
+        player.a = new oy();
+        world.d.add(player);
+        double x = 290.5, z = 293.5;
+        for (int xx = 284; xx <= 310; xx++) for (int zz = 286; zz <= 300; zz++) {
+            for (int y = 55; y <= 64; y++) {
+                int block = y == 55 ? 1 : xx >= 297 && y <= 60 ? 9 : 0;
+                world.b(xx, y, zz, block, 0);
+            }
+        }
+        EntityExpeditionBoat dry = new EntityExpeditionBoat(world);
+        dry.c(x, 91, z, 0, 0);
+        check(world.a(dry), "dry drop hull inserted");
+        install(player, dry, -1, 0, stack(54));
+        aim(player, dry, -1, 0, 2);
+        dry.c(player);
+        dd chest = ((gb) client.s).d;
+        player.ap.a[9] = new aan(265, 13, 0);
+        check(chest.a(27, 0, true, player) != null, "load crash cargo");
+        chest.a(player);
+        client.s = null;
+        player.c(x, 91, z, 0, 0);
+        player.b(0, -.01, 0);
+        setMachinery(dry, "anchored", true);
+        for (int i = 0; i < 5; i++) dry.J_();
+        check(dry.p < 90, "dry hull accelerates under gravity while anchored");
+        for (int ticks = 0; ticks < 80 && !dry.G; ticks++) dry.J_();
+        check(dry.G && player.bb() <= 0, "hard dry impact wrecks the hull and applies fatal fall damage"
+                + " (wrecked=" + dry.G + ", health=" + player.bb() + ", y=" + dry.p + ")");
+        int cargo = 0, chests = 0;
+        for (Object value : world.b) if (value instanceof fq) {
+            aan stack = ((fq) value).a;
+            if (stack.c == 265) cargo += stack.a;
+            if (stack.c == 54) chests += stack.a;
+        }
+        check(cargo == 13 && chests == 1, "crash drops the chest and contents once");
+
+        for (int y = 56; y <= 91; y++) world.b(287, y, 289, 8, 8);
+        EntityExpeditionBoat waterfall = new EntityExpeditionBoat(world);
+        waterfall.c(287.5, 91, 289.5, 0, 0);
+        check(world.a(waterfall), "waterfall drop hull inserted");
+        for (int ticks = 0; ticks < 80 && !waterfall.G; ticks++) waterfall.J_();
+        check(waterfall.G, "falling water does not support the hull or cushion dry ground");
+
+        EntityExpeditionBoat wet = new EntityExpeditionBoat(world);
+        wet.c(304.5, 91, z, 0, 0);
+        check(world.a(wet), "water drop hull inserted");
+        for (int ticks = 0; ticks < 80; ticks++) wet.J_();
+        check(!wet.G && Math.abs(wet.p - Y) < .02, "source water arrests the fall and remains navigable");
+        System.out.println("PASS accelerating dry and waterfall falls, anchored descent, fatal player damage, crash salvage and safe water landing");
     }
 
     private static void verifyRecipes(ZtoConfig config) {
@@ -384,6 +447,8 @@ public final class ExpeditionProbe {
 
         aim(player, boat, 1, -2, 2);
         boat.c(player);
+        check(client.s.getClass().getName().equals("ic2.platform.GuiElectricBlock"),
+                "BatBox opens the native IC2 panel");
         dd batbox = ((gb) client.s).d;
         player.ap.a[9] = ic2("energyCrystal");
         check(batbox.a(1, 0, true, player) == null, "LV BatBox rejects higher tier item");
@@ -531,7 +596,10 @@ public final class ExpeditionProbe {
         check(save(boat).f("FuelEighths") == 0, "engine panel explicitly discards the sub-bucket residual");
         client.s = null;
         aim(player, boat, 1, -2, 2);
+        player.ap.a[0] = ic2("wrench");
+        player.a.e = true;
         boat.c(player);
+        player.a.e = false;
         click(client.s, client, "drain");
         check(save(boat).f("StoredEU") == 0, "BatBox panel explicitly discharges the buffer");
         client.s = null;

@@ -218,6 +218,7 @@ public class mod_ZedsTekkitOverhaul extends BaseMod {
 
     @Override
     public boolean onTickInGUI(float partialTick, Minecraft minecraft, GuiScreen screen) {
+        zed.tekkitoverhaul.exploration.expedition.ExpeditionIc2Screens.tick(screen);
         craftingUx.tick(minecraft, screen, settings.partialRecipeFill, settings.craftingUxShortcut);
         DragDistributionIntegration.renderPreview(minecraft, minecraft.currentScreen);
         JetpackWeatherStatus.drawInventory(minecraft, screen);

@@ -40,7 +40,7 @@ final class OnboardIc2 {
         final String name;
         final Block block;
         final Method factory, result, canOperate, operate, mode, food;
-        final Field quality, energy, neighbor, batteryEnergy;
+        final Field quality, energy, neighbor, batteryEnergy, screenProgress, screenOperationLength;
         final Method canDrain, canPower, drain, power;
         final Class<?> batteryType;
         final boolean compressor, recycler, canner, electrolyzer;
@@ -67,7 +67,9 @@ final class OnboardIc2 {
             mode = canner ? type.getMethod("getMode") : null;
             food = canner ? privateMember(type.getDeclaredMethod("getFoodValue", ItemStack.class)) : null;
             quality = canner ? privateMember(type.getDeclaredField("fuelQuality")) : null;
-            energy = electrolyzer ? type.getField("energy") : null;
+            energy = type.getField("energy");
+            screenProgress = electrolyzer ? null : type.getField("progress");
+            screenOperationLength = electrolyzer || canner ? null : type.getField("operationLength");
             neighbor = electrolyzer ? type.getField("mfe") : null;
             batteryType = electrolyzer ? Class.forName("ic2.common.TileEntityElectricBatBox") : null;
             batteryEnergy = electrolyzer ? batteryType.getField("energy") : null;
@@ -84,7 +86,6 @@ final class OnboardIc2 {
     final IInventory inventory;
     private int progress, length;
     private Object battery;
-    private boolean working;
 
     OnboardIc2(Kind kind) {
         this.kind = kind;
@@ -109,19 +110,14 @@ final class OnboardIc2 {
 
     boolean movingCharge() { return kind.electrolyzer && get(kind.energy, inventory) != 0; }
 
-    int progress(int width) {
-        int value = kind.electrolyzer ? get(kind.energy, inventory) : progress;
-        return Math.min(width, width * value / Math.max(1, length));
-    }
-
-    String status(int available) {
-        if (working) return kind.electrolyzer ? "Transferring cell energy" : "Processing";
-        if (available < kind.cost) return "Waiting for LV power";
-        return kind.electrolyzer ? "Waiting for cells or BatBox level" : "Waiting for input or free output";
+    void updateScreenState(int available) {
+        if (kind.electrolyzer) return;
+        put(kind.energy, inventory, Math.min(available, kind.cost * kind.duration));
+        put(kind.screenProgress, inventory, progress);
+        if (kind.screenOperationLength != null) put(kind.screenOperationLength, inventory, length);
     }
 
     int update(int available, World world) {
-        working = false;
         if (kind.electrolyzer) return electrolyze(available);
         ItemStack input = inventory.getStackInSlot(0), output = inventory.getStackInSlot(2);
         if (!canOperate(input, output)) {
@@ -134,7 +130,6 @@ final class OnboardIc2 {
         int mode = kind.canner ? (Integer) call(kind.mode, inventory) : 0;
         length = mode == 1 ? 50 * (Integer) call(kind.food, inventory, input) : mode == 3 ? 50 : kind.duration;
         if (available < kind.cost) return available;
-        working = true;
         progress++;
         if (kind.canner && mode == 2 && progress % 100 == 0 && progress < length) {
             call(kind.operate, inventory, true);
@@ -188,10 +183,8 @@ final class OnboardIc2 {
         put(kind.batteryEnergy, battery, available);
         if (available >= 28000 && (Boolean) call(kind.canDrain, inventory)) {
             call(kind.drain, inventory);
-            working = true;
         } else if (available <= 12000 && (get(kind.energy, inventory) > 0 || (Boolean) call(kind.canPower, inventory))) {
             call(kind.power, inventory);
-            working = true;
         }
         return get(kind.batteryEnergy, battery);
     }

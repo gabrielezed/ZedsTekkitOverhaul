@@ -15,6 +15,7 @@ import zed.tekkitoverhaul.distillation.DistillationRegistry;
 import zed.tekkitoverhaul.exploration.expedition.EntityExpeditionBoat;
 import zed.tekkitoverhaul.exploration.expedition.ExpeditionItemModels;
 import zed.tekkitoverhaul.exploration.expedition.ExpeditionRegistry;
+import zed.tekkitoverhaul.exploration.expedition.RenderExpeditionBoat;
 import zed.tekkitoverhaul.exploration.underwater.UnderwaterRegistry;
 
 /** Native entity movement and interaction on a deterministic, disposable water fixture. */
@@ -241,7 +242,9 @@ public final class ExpeditionProbe {
         player.ap.a[9] = input;
         check(panel.a(2, 0, true, player) != null && panel.b(0).b().c == input.c, key + " input Shift-click");
         setMachinery(boat, "energy", 1000);
-        for (int tick = 0; tick < ticks; tick++) boat.J_();
+        boat.J_();
+        if ("macerator".equals(key)) verifyMaceratorMesh(boat, ic2(key));
+        for (int tick = 1; tick < ticks; tick++) boat.J_();
         check(save(boat).f("StoredEU") == 1000 - eu && panel.b(0).b() == null, key + " consumes its native power and ingredient");
         aan output = panel.b(1).b();
         if (result != null) check(output != null && output.c == result.c && output.i() == result.i() && output.a == count,
@@ -707,6 +710,65 @@ public final class ExpeditionProbe {
             }
         }
         facing.invoke(cell, 0F);
+    }
+
+    private static void verifyMaceratorMesh(EntityExpeditionBoat boat, aan stack) throws Exception {
+        Object deck = field(boat, "deck").get(boat);
+        Method index = deck.getClass().getDeclaredMethod("index", int.class, int.class, int.class);
+        index.setAccessible(true);
+        Object cell = ((Object[]) field(deck, "cells").get(deck))[(Integer) index.invoke(null, 1, 0, -1)];
+        Object machine = field(cell, "machine").get(cell);
+        check(field(machine, "active").getBoolean(machine), "macerator uses working sprites while processing");
+        Method facing = cell.getClass().getDeclaredMethod("facePlacer", float.class);
+        facing.setAccessible(true);
+        Method emit = RenderExpeditionBoat.class.getDeclaredMethod("emitIc2Faces", wu.class, pb.class, cell.getClass(), boolean.class);
+        emit.setAccessible(true);
+        RenderExpeditionBoat vesselRenderer = new RenderExpeditionBoat();
+        ic2.common.BlockMultiID nativeBlock = (ic2.common.BlockMultiID) pb.m[stack.c];
+        xd world = boat.k;
+        check(world.b(286, 63, 286, stack.c, stack.i()), "install native comparison macerator");
+        ic2.common.TileEntityBlock nativeTile = (ic2.common.TileEntityBlock) world.b(286, 63, 286);
+        Field nativeFacing = ic2.common.TileEntityBlock.class.getDeclaredField("facing");
+        nativeFacing.setAccessible(true);
+        vl nativeRenderer = new vl();
+        int[] fronts = {2, 5, 3, 4};
+        for (int direction = 0; direction < fronts.length; direction++) {
+            facing.invoke(cell, direction * 90F);
+            nativeFacing.setShort(nativeTile, (short) fronts[direction]);
+            for (boolean active : new boolean[] {false, true}) {
+                nativeTile.setActiveWithoutNotify(active);
+                adz.a.b();
+                for (int side = 0; side < 6; side++) {
+                    int sprite = nativeBlock.d((ali) world, 286, 63, 286, side);
+                    switch (side) {
+                        case 0: nativeRenderer.a(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 1: nativeRenderer.b(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 2: nativeRenderer.c(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 3: nativeRenderer.d(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 4: nativeRenderer.e(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 5: nativeRenderer.f(nativeBlock, 0D, 0D, 0D, sprite); break;
+                    }
+                }
+                int[] expected = takeFaceVertices();
+                adz.a.b();
+                emit.invoke(vesselRenderer, wu.a(0, 0, 0, 1, 1, 1), nativeBlock, cell, active);
+                int[] actual = takeFaceVertices();
+                for (int vertex = 0; vertex < 24; vertex++) for (int component = 0; component < 5; component++) {
+                    int entry = vertex * 8 + component;
+                    check(actual[entry] == expected[entry], "macerator world/ship position or UV differs at vertex " + vertex);
+                }
+            }
+        }
+        facing.invoke(cell, 0F);
+        System.out.println("PASS Macerator native world/ship vertices and UVs for all four facings, idle and processing");
+    }
+
+    private static int[] takeFaceVertices() throws Exception {
+        // Read the pinned OptiFine tessellator buffer before the OpenGL upload.
+        check(field(adz.a, "i").getInt(adz.a) == 24, "six four-vertex faces");
+        int[] data = java.util.Arrays.copyOf((int[]) field(adz.a, "h").get(adz.a), 24 * 8);
+        adz.a.z = false;
+        return data;
     }
 
     private static void aim(vq player, EntityExpeditionBoat boat, int x, int z, double height) {

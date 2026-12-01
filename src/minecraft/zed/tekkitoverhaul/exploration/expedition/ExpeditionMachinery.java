@@ -63,7 +63,10 @@ final class ExpeditionMachinery {
         propellerStep = gear * rpm * .26F;
         propellerTurns = (propellerTurns + propellerStep) % 1F;
         if (battery == null) {
-            if (machine != null) machine.machine.updateScreenState(0);
+            if (machine != null) {
+                machine.machine.active = false;
+                machine.machine.updateScreenState(0);
+            }
             return;
         }
         // IC2's own adapter enforces transfer limits and accounts for exact accepted charge.

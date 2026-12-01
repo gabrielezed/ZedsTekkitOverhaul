@@ -84,6 +84,7 @@ final class OnboardIc2 {
 
     final Kind kind;
     final IInventory inventory;
+    boolean active;
     private int progress, length;
     private Object battery;
 
@@ -118,6 +119,7 @@ final class OnboardIc2 {
     }
 
     int update(int available, World world) {
+        active = false;
         if (kind.electrolyzer) return electrolyze(available);
         ItemStack input = inventory.getStackInSlot(0), output = inventory.getStackInSlot(2);
         if (!canOperate(input, output)) {
@@ -130,6 +132,7 @@ final class OnboardIc2 {
         int mode = kind.canner ? (Integer) call(kind.mode, inventory) : 0;
         length = mode == 1 ? 50 * (Integer) call(kind.food, inventory, input) : mode == 3 ? 50 : kind.duration;
         if (available < kind.cost) return available;
+        active = true;
         progress++;
         if (kind.canner && mode == 2 && progress % 100 == 0 && progress < length) {
             call(kind.operate, inventory, true);
@@ -183,8 +186,10 @@ final class OnboardIc2 {
         put(kind.batteryEnergy, battery, available);
         if (available >= 28000 && (Boolean) call(kind.canDrain, inventory)) {
             call(kind.drain, inventory);
+            active = true;
         } else if (available <= 12000 && (get(kind.energy, inventory) > 0 || (Boolean) call(kind.canPower, inventory))) {
             call(kind.power, inventory);
+            active = true;
         }
         return get(kind.batteryEnergy, battery);
     }

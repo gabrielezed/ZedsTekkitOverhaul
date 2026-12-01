@@ -62,14 +62,23 @@ final class ExpeditionMachinery {
         rudder += (steering * 24F - rudder) * .3F;
         propellerStep = gear * rpm * .26F;
         propellerTurns = (propellerTurns + propellerStep) % 1F;
-        if (battery == null) return;
+        if (battery == null) {
+            if (machine != null) {
+                machine.machine.active = false;
+                machine.machine.updateScreenState(0);
+            }
+            return;
+        }
         // IC2's own adapter enforces transfer limits and accounts for exact accepted charge.
         energy -= ElectricCharging.charge(battery.inventory.getStackInSlot(0), Math.min(32, energy));
         if (compressor != null) {
             ItemStack tank = compressor.inventory.getStackInSlot(0);
             if (AirCompression.canCharge(tank, energy, boat.compressorIntake())) energy -= AirCompression.charge(tank);
         }
-        if (machine != null) energy = machine.machine.update(energy, boat.worldObj);
+        if (machine != null) {
+            energy = machine.machine.update(energy, boat.worldObj);
+            machine.machine.updateScreenState(energy);
+        }
     }
 
     private void transferBuckets(DeckGrid.Cell engine) {

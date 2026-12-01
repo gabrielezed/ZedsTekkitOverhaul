@@ -8,6 +8,7 @@ import net.minecraft.src.ModelChest;
 import net.minecraft.src.MovingObjectPosition;
 import net.minecraft.src.OpenGlHelper;
 import net.minecraft.src.Render;
+import net.minecraft.src.RenderBlocks;
 import net.minecraft.src.Tessellator;
 import org.lwjgl.opengl.GL11;
 
@@ -15,6 +16,7 @@ public final class RenderExpeditionBoat extends Render {
     private static final String COMBUSTION_TEXTURE = "/net/minecraft/src/buildcraft/energy/gui/base_iron.png";
     private static final String IC2_TEXTURE = "/ic2/sprites/block_machine.png";
     private final ModelChest chest = new ModelChest();
+    private final RenderBlocks blockFaces = new RenderBlocks();
     private static final int[][] FACES = {
         {0, 1, 5, 4}, {3, 7, 6, 2}, {0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}
     };
@@ -50,13 +52,18 @@ public final class RenderExpeditionBoat extends Render {
                 }
                 Block block = Block.blocksList[cell.id];
                 bind(block.getTextureFile());
+                if (cell.module == DeckModule.IC2 || cell.module == DeckModule.BATBOX) {
+                    boolean active = cell.machine == null
+                            ? boat.machinery.energy == ExpeditionMachinery.ENERGY_CAPACITY : cell.machine.active;
+                    drawIc2Block(boat.deck.shape(i), block, cell, active);
+                    continue;
+                }
                 boolean glass = block == Block.glass;
                 if (glass) {
                     GL11.glEnable(GL11.GL_BLEND);
                     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 }
-                draw(boat.deck.shape(i), block, cell.module == DeckModule.COMPRESSOR ? 3 : cell.meta,
-                        Block.lightValue[cell.id] > 0);
+                draw(boat.deck.shape(i), block, cell.textureMeta(), Block.lightValue[cell.id] > 0);
                 if (glass) GL11.glDisable(GL11.GL_BLEND);
             }
             drawSelection(boat);
@@ -157,7 +164,7 @@ public final class RenderExpeditionBoat extends Render {
             switch (cell.module) {
                 case CHEST:
                     bind("/item/chest.png");
-                    GL11.glRotatef(-90F * cell.facing, 0, 1, 0);
+                    GL11.glRotatef(-90F * cell.turnsFromSouth(), 0, 1, 0);
                     GL11.glTranslated(-.5, 1, .5);
                     GL11.glScalef(1, -1, -1);
                     float closed = 1F - (cell.previousLid + (cell.lid - cell.previousLid) * tick);
@@ -287,6 +294,31 @@ public final class RenderExpeditionBoat extends Render {
             face(mesh, vertices, side, u0, v0, u1, v1);
         }
         mesh.draw();
+    }
+
+    private void drawIc2Block(AxisAlignedBB box, Block block, DeckGrid.Cell cell, boolean active) {
+        Tessellator mesh = Tessellator.instance;
+        mesh.startDrawingQuads();
+        emitIc2Faces(box, block, cell, active);
+        mesh.draw();
+    }
+
+    private void emitIc2Faces(AxisAlignedBB box, Block block, DeckGrid.Cell cell, boolean active) {
+        double x = box.minX, y = box.minY, z = box.minZ;
+        for (int side = 0; side < 6; side++) {
+            float shade = side == 0 ? .5F : side < 4 ? SHADE[side] : .6F;
+            Tessellator.instance.setColorOpaque_F(shade, shade, shade);
+            // IC2 1.97 places the six operating tiles six atlas rows below the idle tiles.
+            int icon = block.getBlockTextureFromSideAndMetadata(cell.textureSide(side), cell.meta) + (active ? 96 : 0);
+            switch (side) {
+                case 0: blockFaces.renderBottomFace(block, x, y, z, icon); break;
+                case 1: blockFaces.renderTopFace(block, x, y, z, icon); break;
+                case 2: blockFaces.renderEastFace(block, x, y, z, icon); break;
+                case 3: blockFaces.renderWestFace(block, x, y, z, icon); break;
+                case 4: blockFaces.renderNorthFace(block, x, y, z, icon); break;
+                case 5: blockFaces.renderSouthFace(block, x, y, z, icon); break;
+            }
+        }
     }
 
     private static void drawHullPart(AxisAlignedBB box) {

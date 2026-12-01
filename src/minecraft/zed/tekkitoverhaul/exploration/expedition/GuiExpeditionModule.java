@@ -11,6 +11,7 @@ import zed.tekkitoverhaul.exploration.underwater.AirCompression;
 
 final class GuiExpeditionModule extends GuiContainer {
     private static final int TEXT = 0x404040;
+    private static final int FUEL_X = 57, FUEL_Y = 39, FUEL_WIDTH = 111, FUEL_HEIGHT = 7;
     private final EntityPlayer player;
     private final EntityExpeditionBoat boat;
     private final DeckGrid.Cell cell;
@@ -31,9 +32,9 @@ final class GuiExpeditionModule extends GuiContainer {
     public void initGui() {
         super.initGui();
         if (cell.module == DeckModule.ENGINE) {
-            engine = button(0, 8, 91, 48);
-            anchor = button(1, 59, 91, 58);
-            drain = button(2, 120, 91, 48);
+            engine = button(0, 8, 93, 48);
+            anchor = button(1, 59, 93, 58);
+            drain = button(2, 120, 93, 48);
         } else if (cell.module == DeckModule.BATBOX) {
             drain = button(3, 8, 63, 160);
         }
@@ -86,17 +87,23 @@ final class GuiExpeditionModule extends GuiContainer {
     @Override
     protected void drawGuiContainerForegroundLayer() {
         ExpeditionMachinery m = boat.machinery;
-        label(cell.machine == null ? cell.module.label : cell.machine.kind.name, 8, 6);
+        if (cell.module == DeckModule.ENGINE) {
+            label(cell.module.label, (xSize - fontRenderer.getStringWidth(cell.module.label)) / 2, 6);
+        } else {
+            label(cell.machine == null ? cell.module.label : cell.machine.kind.name, 8, 6);
+        }
         label("Inventory", 8, ContainerExpeditionModule.playerInventoryTop(cell.module) - 10);
         if (cell.module == DeckModule.ENGINE) {
-            label("In", 8, 15);
-            label("Out", 31, 15);
-            label(formatFuel(m.fuel) + " / 16000 mB", 57, 19);
-            label((m.running ? "Running" : "Stopped") + "   " + (m.gear > 0 ? "Forward" : m.gear < 0 ? "Reverse" : "Neutral"), 8, 46);
-            label("RPM " + Math.round(m.rpm * 100) + "%    Output " + m.output + " EU/t", 8, 56);
+            int captionY = ContainerExpeditionModule.ENGINE_BUCKET_Y - 12;
+            bucketLabel("In", ContainerExpeditionModule.ENGINE_INPUT_X, captionY);
+            bucketLabel("Out", ContainerExpeditionModule.ENGINE_RETURN_X, captionY);
+            label("Diesel", FUEL_X, captionY);
+            label(formatFuel(m.fuel) + "/" + formatFuel(ExpeditionMachinery.FUEL_CAPACITY) + " mB", FUEL_X, 28);
+            label((m.running ? "Running" : "Stopped") + "   " + (m.gear > 0 ? "Forward" : m.gear < 0 ? "Reverse" : "Neutral"), 8, 50);
+            label("RPM " + Math.round(m.rpm * 100) + "%    Output " + m.output + " EU/t", 8, 60);
             label("Endurance " + (m.burn == 0 ? "-" : m.fuel / (20 * m.burn) + " s")
-                    + "    " + (m.anchored ? "Anchored" : "Anchor up"), 8, 66);
-            label(fuelStatus(), 8, 77);
+                    + "    " + (m.anchored ? "Anchored" : "Anchor up"), 8, 70);
+            label(fuelStatus(), 8, 80);
         } else if (cell.module == DeckModule.BATBOX) {
             label(m.energy + " / 40000 EU", 34, 23);
             label("LV charging slot", 8, 49);
@@ -106,12 +113,11 @@ final class GuiExpeditionModule extends GuiContainer {
             label("BatBox " + m.energy + " EU", 42, 44);
             label(!boat.compressorIntake() ? "Give the grille open air" : tank == null ? "Insert an Oxygen Tank"
                     : AirCompression.full(tank) ? "Tank full" : m.energy > 0 ? "Charging" : "Supply LV power from the BatBox", 8, 59);
-        } else if (cell.machine != null) {
-            label(cell.machine.kind.electrolyzer ? "Water" : "Input", 16, 15);
-            label(cell.machine.kind.electrolyzer ? "Cells" : "Output", 134, 15);
-            label("BatBox " + m.energy + " EU", 47, 21);
-            label(cell.machine.status(m.energy), cell.machine.kind.canner ? 42 : 8, 56);
         }
+    }
+
+    private void bucketLabel(String text, int x, int y) {
+        label(text, x + (16 - fontRenderer.getStringWidth(text)) / 2, y);
     }
 
     private String fuelStatus() {
@@ -172,9 +178,25 @@ final class GuiExpeditionModule extends GuiContainer {
             drawRect(x, y, x + 16, y + 16, 0xff8b8b8b);
         }
         ExpeditionMachinery m = boat.machinery;
-        if (cell.module == DeckModule.ENGINE) gauge(57, 32, 111, 111 * m.fuel / ExpeditionMachinery.FUEL_CAPACITY, 0xffc39531);
+        if (cell.module == DeckModule.ENGINE) dieselGauge(m.fuel);
         if (cell.module == DeckModule.BATBOX) gauge(34, 35, 134, 134 * m.energy / ExpeditionMachinery.ENERGY_CAPACITY, 0xffb54332);
-        if (cell.machine != null) gauge(42, 33, 88, cell.machine.progress(88), 0xff6b9953);
+    }
+
+    private void dieselGauge(int fuel) {
+        int x = guiLeft + FUEL_X, y = guiTop + FUEL_Y;
+        drawRect(x, y, x + FUEL_WIDTH, y + FUEL_HEIGHT, 0xffeeeeee);
+        drawRect(x, y, x + FUEL_WIDTH - 1, y + FUEL_HEIGHT - 1, 0xff373737);
+        drawRect(x + 1, y + 1, x + FUEL_WIDTH - 1, y + FUEL_HEIGHT - 1, 0xff656565);
+        int fill = dieselGaugeFill(fuel);
+        if (fill > 0) drawRect(x + 1, y + 1, x + 1 + fill, y + FUEL_HEIGHT - 1, 0xffc39531);
+    }
+
+    private static int dieselGaugeFill(int fuel) {
+        // Keep a visible mark for residual fuel and reserve a full bar for a full tank.
+        int width = FUEL_WIDTH - 2;
+        if (fuel <= 0) return 0;
+        if (fuel >= ExpeditionMachinery.FUEL_CAPACITY) return width;
+        return Math.max(1, width * fuel / ExpeditionMachinery.FUEL_CAPACITY);
     }
 
     private void gauge(int x, int y, int width, int fill, int color) {

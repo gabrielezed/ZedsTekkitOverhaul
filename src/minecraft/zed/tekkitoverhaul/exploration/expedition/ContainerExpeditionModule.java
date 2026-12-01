@@ -7,12 +7,17 @@ import net.minecraft.src.ItemStack;
 import net.minecraft.src.Slot;
 
 final class ContainerExpeditionModule extends Container {
+    static final int ENGINE_INPUT_X = 8, ENGINE_RETURN_X = 31, ENGINE_BUCKET_Y = 30;
     private final EntityPlayer player;
     private final EntityExpeditionBoat boat;
     private final int index;
     private final DeckGrid.Cell cell;
 
     ContainerExpeditionModule(EntityPlayer player, EntityExpeditionBoat boat, int index, DeckGrid.Cell cell) {
+        this(player, boat, index, cell, null);
+    }
+
+    ContainerExpeditionModule(EntityPlayer player, EntityExpeditionBoat boat, int index, DeckGrid.Cell cell, Container nativeLayout) {
         this.player = player;
         this.boat = boat;
         this.index = index;
@@ -25,15 +30,27 @@ final class ContainerExpeditionModule extends Container {
             final int slot = i;
             boolean chest = cell.module == DeckModule.CHEST;
             boolean compressor = cell.module == DeckModule.COMPRESSOR;
-            int x = chest ? 8 + i % 9 * 18 : compressor ? 16 : cell.machine != null
-                    ? (i == 1 ? 142 : 16) : cell.module == DeckModule.ENGINE && i == 1 ? 31 : 8;
-            int y = chest ? 18 + i / 9 * 18 : compressor ? 26 : cell.machine != null && i == 2 ? 52 : 25;
+            int x = chest ? 8 + i % 9 * 18 : compressor ? 16 : cell.module == DeckModule.ENGINE
+                    ? (i == 0 ? ENGINE_INPUT_X : ENGINE_RETURN_X) : 8;
+            int y = chest ? 18 + i / 9 * 18 : compressor ? 26 : cell.module == DeckModule.ENGINE
+                    ? ENGINE_BUCKET_Y : 25;
+            if (nativeLayout != null) {
+                Slot nativeSlot = nativeLayout.getSlot(cell.slot(i));
+                x = nativeSlot.xDisplayPosition;
+                y = nativeSlot.yDisplayPosition;
+            }
             addSlot(new Slot(cell.inventory, cell.slot(i), x, y) {
                 @Override public boolean isItemValid(ItemStack stack) {
                     return canInteractWith(ContainerExpeditionModule.this.player)
                             && ContainerExpeditionModule.this.cell.accepts(slot, stack);
                 }
             });
+        }
+        if (nativeLayout != null) {
+            for (int i = nativeLayout.inventorySlots.size() - 36; i < nativeLayout.inventorySlots.size(); i++) {
+                addSlot(nativeLayout.getSlot(i));
+            }
+            return;
         }
         InventoryPlayer inventory = player.inventory;
         int top = playerInventoryTop(cell.module);
@@ -46,6 +63,8 @@ final class ContainerExpeditionModule extends Container {
     static int playerInventoryTop(DeckModule type) {
         return type == DeckModule.ENGINE ? 126 : type == DeckModule.BATBOX ? 97 : 87;
     }
+
+    int boatEnergy() { return boat.machinery.energy; }
 
     @Override
     public boolean canInteractWith(EntityPlayer user) {

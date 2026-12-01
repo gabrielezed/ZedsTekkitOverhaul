@@ -6,6 +6,7 @@ import net.minecraft.src.ItemBlock;
 import net.minecraft.src.IInventory;
 import net.minecraft.src.ItemStack;
 import net.minecraft.src.InventoryBasic;
+import net.minecraft.src.MathHelper;
 import net.minecraft.src.NBTTagCompound;
 import net.minecraft.src.NBTTagInt;
 import net.minecraft.src.NBTTagList;
@@ -16,6 +17,7 @@ import net.minecraft.src.NBTTagShort;
 final class DeckGrid {
     static final int SIZE = 63;
     static final int LEGACY_VERSION = 1, LV_VERSION = 2;
+    private static final int[] HORIZONTAL = {2, 5, 3, 4};
     final Cell[] cells = new Cell[SIZE];
 
     static int index(int x, int y, int z) {
@@ -91,7 +93,10 @@ final class DeckGrid {
             if (module == null && !supported(id, meta)) continue;
             Cell cell = new Cell(id, meta, module);
             if (!validPosition(cell, i)) continue;
-            cell.facing = integer(record, "Facing", 0) & 3;
+            int legacyFront = module == DeckModule.CHEST ? HORIZONTAL[(integer(record, "Facing", 0) + 2) & 3]
+                    : id == Block.pumpkinLantern.blockID ? HORIZONTAL[(meta + 2) & 3] : 3;
+            int front = integer(record, "Front", legacyFront);
+            cell.front = front >= 2 && front <= 5 ? front : legacyFront;
             cells[i] = cell;
             if (cell.inventory != null && record.getTag("Cargo") instanceof NBTTagList) {
                 cell.readInventory(record.getTagList("Cargo"));
@@ -131,7 +136,8 @@ final class DeckGrid {
             record.setInteger("Cell", i);
             record.setInteger("Block", cell.id);
             record.setInteger("Meta", cell.meta);
-            if (cell.module == DeckModule.CHEST) record.setInteger("Facing", cell.facing);
+            if (cell.hasFront()) record.setInteger("Front", cell.front);
+            if (cell.module == DeckModule.CHEST) record.setInteger("Facing", cell.turnsFromSouth());
             if (cell.inventory != null) record.setTag("Cargo", cell.writeInventory());
             if (cell.machine != null) {
                 version = LV_VERSION;
@@ -150,7 +156,7 @@ final class DeckGrid {
         final DeckModule module;
         final IInventory inventory;
         final OnboardIc2 machine;
-        int facing;
+        int front = 3;
         boolean open;
         float lid, previousLid;
 
@@ -165,7 +171,41 @@ final class DeckGrid {
             };
         }
 
-        ItemStack drop() { return new ItemStack(id, 1, id == Block.wood.blockID ? meta & 3 : meta); }
+        ItemStack drop() {
+            return new ItemStack(id, 1, id == Block.wood.blockID ? meta & 3
+                    : id == Block.pumpkinLantern.blockID ? 0 : meta);
+        }
+
+        boolean hasFront() {
+            return module == DeckModule.CHEST || module == DeckModule.BATBOX || module == DeckModule.COMPRESSOR
+                    || module == DeckModule.IC2 || id == Block.pumpkinLantern.blockID;
+        }
+
+        void facePlacer(float localYaw) {
+            if (hasFront()) front = HORIZONTAL[MathHelper.floor_double(localYaw / 90D + .5D) & 3];
+        }
+
+        int turnsFromSouth() {
+            for (int turns = 0; turns < HORIZONTAL.length; turns++) {
+                if (HORIZONTAL[(turns + 2) & 3] == front) return turns;
+            }
+            return 0;
+        }
+
+        int textureSide(int side) {
+            if (side < 2 || module != DeckModule.BATBOX && module != DeckModule.IC2) return side;
+            // IC2 1.97's inventory textures use south as the front.
+            for (int local = 0; local < HORIZONTAL.length; local++) {
+                if (HORIZONTAL[local] == side) return HORIZONTAL[(local - turnsFromSouth()) & 3];
+            }
+            return side;
+        }
+
+        int textureMeta() {
+            if (module == DeckModule.COMPRESSOR) return front;
+            if (id == Block.pumpkinLantern.blockID) return turnsFromSouth();
+            return meta;
+        }
 
         int size() { return machine == null ? module.slots : machine.size(); }
         int slot(int index) { return machine == null ? index : machine.slot(index); }

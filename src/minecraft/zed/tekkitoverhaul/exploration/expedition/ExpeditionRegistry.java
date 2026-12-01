@@ -10,7 +10,7 @@ import zed.tekkitoverhaul.config.ZtoConfig;
 public final class ExpeditionRegistry {
     static Item hull;
     static Item engine, helm, alternator, belt;
-    static ItemStack batBox;
+    static ItemStack batBox, wrench;
     static ItemStack waterCell, electrolyzedCell, tinCan, emptyFuelCan, jetpack, foamPack;
     static int compressorId;
     static boolean available;
@@ -57,6 +57,7 @@ public final class ExpeditionRegistry {
         try {
             java.lang.reflect.Method get = Class.forName("ic2.api.Items").getMethod("getItem", String.class);
             batBox = ingredient(get, "batBox");
+            wrench = ingredient(get, "wrench");
             waterCell = ingredient(get, "waterCell");
             electrolyzedCell = ingredient(get, "electrolyzedWaterCell");
             tinCan = ingredient(get, "tinCan");

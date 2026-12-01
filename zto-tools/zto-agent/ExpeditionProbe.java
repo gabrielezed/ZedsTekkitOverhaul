@@ -15,6 +15,7 @@ import zed.tekkitoverhaul.distillation.DistillationRegistry;
 import zed.tekkitoverhaul.exploration.expedition.EntityExpeditionBoat;
 import zed.tekkitoverhaul.exploration.expedition.ExpeditionItemModels;
 import zed.tekkitoverhaul.exploration.expedition.ExpeditionRegistry;
+import zed.tekkitoverhaul.exploration.expedition.RenderExpeditionBoat;
 import zed.tekkitoverhaul.exploration.underwater.UnderwaterRegistry;
 
 /** Native entity movement and interaction on a deterministic, disposable water fixture. */
@@ -138,6 +139,9 @@ public final class ExpeditionProbe {
         world.n();
         verifyMachinery(root, world, client, player, config);
         verifyLvBay(root, client, config);
+        verifyFall(root, client);
+        verifyPassengerInterpolation(root, client);
+        verifyDockLaunch(root, client, config);
     }
 
     private static void verifyItemModels(ZtoConfig config) {
@@ -240,7 +244,9 @@ public final class ExpeditionProbe {
         player.ap.a[9] = input;
         check(panel.a(2, 0, true, player) != null && panel.b(0).b().c == input.c, key + " input Shift-click");
         setMachinery(boat, "energy", 1000);
-        for (int tick = 0; tick < ticks; tick++) boat.J_();
+        boat.J_();
+        if ("macerator".equals(key)) verifyMaceratorMesh(boat, ic2(key));
+        for (int tick = 1; tick < ticks; tick++) boat.J_();
         check(save(boat).f("StoredEU") == 1000 - eu && panel.b(0).b() == null, key + " consumes its native power and ingredient");
         aan output = panel.b(1).b();
         if (result != null) check(output != null && output.c == result.c && output.i() == result.i() && output.a == count,
@@ -253,7 +259,151 @@ public final class ExpeditionProbe {
     private static dd machinePanel(vq player, Minecraft client, EntityExpeditionBoat boat) {
         aim(player, boat, 1, -1, 2);
         boat.c(player);
+        check(client.s != null && client.s.getClass().getName().startsWith("ic2.platform.Gui"),
+                "onboard machine opens the native IC2 screen");
         return ((gb) client.s).d;
+    }
+
+    private static void verifyPassengerInterpolation(File root, Minecraft client) throws Exception {
+        for (boolean boatFirst : new boolean[] {true, false}) {
+            UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root,
+                    boatFirst ? "expedition-interpolation-ship-first" : "expedition-interpolation-player-first");
+            client.f = world;
+            for (int cx = 16; cx <= 21; cx++) for (int cz = 16; cz <= 21; cz++) world.d(cx, cz);
+            for (int x = 287; x <= 300; x++) for (int z = 287; z <= 300; z++) world.b(x, 60, z, 9, 0);
+            EntityExpeditionBoat boat = new EntityExpeditionBoat(world);
+            boat.c(X, Y, Z, 25, 0);
+            vq player = new vq(client, world, new fc("ExpeditionInterpolation", ""), 0) {
+                @Override public void J_() {
+                    super.B();
+                    b(.06, -.01, 0);
+                }
+            };
+            client.h = player;
+            client.i = player;
+            player.a = new oy();
+            player.c(X, Y, Z, 0, 0);
+            if (boatFirst) check(world.a(boat), "insert ship before player");
+            check(world.a((nn) player), "insert interpolation player");
+            if (!boatFirst) check(world.a(boat), "insert player before ship");
+            field(boat, "speed").setDouble(boat, .55);
+            for (int tick = 0; tick < 5; tick++) {
+                double x = player.o - boat.o, y = player.p - boat.p, z = player.q - boat.q;
+                int playerTick = player.V, boatTick = boat.V;
+                world.n();
+                check(player.V == playerTick + 1 && boat.V == boatTick + 1, "both native entity updates ran");
+                check(Math.abs(boat.q - boat.P) > .3, "the native world tick moved the hull");
+                for (double t : new double[] {0, .25, .5, .75, 1}) {
+                    near(lerp(player.N, player.o, t) - lerp(boat.N, boat.o, t), x + .06 * t, "camera X moves smoothly relative to deck");
+                    near(lerp(player.O, player.p, t) - lerp(boat.O, boat.p, t), y, "camera Y moves smoothly relative to deck");
+                    near(lerp(player.P, player.q, t) - lerp(boat.P, boat.q, t), z, "camera Z moves smoothly relative to deck");
+                    near(lerp(player.l, player.o, t) - lerp(boat.l, boat.o, t), x + .06 * t, "view X interpolates from the same origin");
+                    near(lerp(player.m, player.p, t) - lerp(boat.m, boat.p, t), y, "view Y interpolates from the same origin");
+                    near(lerp(player.n, player.q, t) - lerp(boat.n, boat.q, t), z, "view Z interpolates from the same origin");
+                }
+            }
+        }
+        System.out.println("PASS camera and view interpolation across native ship-first and player-first world ticks");
+    }
+
+    private static void verifyDockLaunch(File root, Minecraft client, ZtoConfig config) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-dock-launch");
+        client.f = world;
+        java.util.List<String> messages = new java.util.ArrayList<String>();
+        vq player = new vq(client, world, new fc("ExpeditionDock", ""), 0) {
+            @Override public void b(String message) { messages.add(message); }
+        };
+        client.h = player;
+        client.i = player;
+        player.a = new oy();
+        for (int x = 285; x <= 302; x++) for (int z = 286; z <= 303; z++) {
+            world.b(x, 60, z, z < 292 ? 5 : 9, 0);
+            world.b(x, 61, z, z < 292 ? 5 : 0, 0);
+            world.b(x, 62, z, 0, 0);
+        }
+        player.c(X, 62, 291.1, 0, 55);
+        aan item = stack(config.expeditionHull + 256);
+        item.a().a(item, world, player);
+        EntityExpeditionBoat boat = null;
+        for (Object value : world.b) if (value instanceof EntityExpeditionBoat) boat = (EntityExpeditionBoat) value;
+        check(boat != null && item.a == 0, "native hull item shifts and turns to launch next to the dock: " + messages);
+        check(Math.abs(boat.u % 180F) == 90F && boat.q >= 294.5 && boat.q <= 296.5,
+                "launch finds limited broadside clearance beside the dock");
+        boat.A();
+
+        for (int x = 285; x <= 302; x++) world.b(x, 61, 294, 4, 0);
+        item = stack(config.expeditionHull + 256);
+        item.a().a(item, world, player);
+        item.a().a(item, world, player);
+        check(item.a == 1 && messages.size() == 1, "blocked berth retains the hull and debounces repeated feedback");
+        for (Object value : world.b) {
+            check(!(value instanceof EntityExpeditionBoat) || ((nn) value).G, "no live hull spawns past the barrier");
+        }
+        System.out.println("PASS dockside hull offset and heading fallback, blocked berth and item conservation");
+    }
+
+    private static double lerp(double from, double to, double t) {
+        return from + (to - from) * t;
+    }
+
+    private static void verifyFall(File root, Minecraft client) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-fall");
+        client.f = world;
+        vq player = new vq(client, world, new fc("ExpeditionFall", ""), 0) {
+            @Override public void b(String message) {}
+            @Override public void a(ajw stat, int amount) {}
+        };
+        client.h = player;
+        client.i = player;
+        player.a = new oy();
+        world.d.add(player);
+        double x = 290.5, z = 293.5;
+        for (int xx = 284; xx <= 310; xx++) for (int zz = 286; zz <= 300; zz++) {
+            for (int y = 55; y <= 64; y++) {
+                int block = y == 55 ? 1 : xx >= 297 && y <= 60 ? 9 : 0;
+                world.b(xx, y, zz, block, 0);
+            }
+        }
+        EntityExpeditionBoat dry = new EntityExpeditionBoat(world);
+        dry.c(x, 91, z, 0, 0);
+        check(world.a(dry), "dry drop hull inserted");
+        install(player, dry, -1, 0, stack(54));
+        aim(player, dry, -1, 0, 2);
+        dry.c(player);
+        dd chest = ((gb) client.s).d;
+        player.ap.a[9] = new aan(265, 13, 0);
+        check(chest.a(27, 0, true, player) != null, "load crash cargo");
+        chest.a(player);
+        client.s = null;
+        player.c(x, 91, z, 0, 0);
+        player.b(0, -.01, 0);
+        setMachinery(dry, "anchored", true);
+        for (int i = 0; i < 5; i++) dry.J_();
+        check(dry.p < 90, "dry hull accelerates under gravity while anchored");
+        for (int ticks = 0; ticks < 80 && !dry.G; ticks++) dry.J_();
+        check(dry.G && player.bb() <= 0, "hard dry impact wrecks the hull and applies fatal fall damage"
+                + " (wrecked=" + dry.G + ", health=" + player.bb() + ", y=" + dry.p + ")");
+        int cargo = 0, chests = 0;
+        for (Object value : world.b) if (value instanceof fq) {
+            aan stack = ((fq) value).a;
+            if (stack.c == 265) cargo += stack.a;
+            if (stack.c == 54) chests += stack.a;
+        }
+        check(cargo == 13 && chests == 1, "crash drops the chest and contents once");
+
+        for (int y = 56; y <= 91; y++) world.b(287, y, 289, 8, 8);
+        EntityExpeditionBoat waterfall = new EntityExpeditionBoat(world);
+        waterfall.c(287.5, 91, 289.5, 0, 0);
+        check(world.a(waterfall), "waterfall drop hull inserted");
+        for (int ticks = 0; ticks < 80 && !waterfall.G; ticks++) waterfall.J_();
+        check(waterfall.G, "falling water does not support the hull or cushion dry ground");
+
+        EntityExpeditionBoat wet = new EntityExpeditionBoat(world);
+        wet.c(304.5, 91, z, 0, 0);
+        check(world.a(wet), "water drop hull inserted");
+        for (int ticks = 0; ticks < 80; ticks++) wet.J_();
+        check(!wet.G && Math.abs(wet.p - Y) < .02, "source water arrests the fall and remains navigable");
+        System.out.println("PASS accelerating dry and waterfall falls, anchored descent, fatal player damage, crash salvage and safe water landing");
     }
 
     private static void verifyRecipes(ZtoConfig config) {
@@ -350,7 +500,10 @@ public final class ExpeditionProbe {
         install(player, boat, 0, -3, stack(engine));
         install(player, boat, 1, -3, stack(config.expeditionAlternator + 256));
         install(player, boat, 1, -2, ic2("batBox"));
-        install(player, boat, 1, -1, stack(config.airCompressor));
+        installCompressor(player, boat, config);
+        check(front(boat, 1, -2) == 2 && front(boat, 1, -1) == 3,
+                "batbox and compressor face their respective placers");
+        verifyIc2TextureFacing(boat, 1, -2);
         install(player, boat, -1, 0, stack(54));
 
         aim(player, boat, 0, -3, 2);
@@ -381,6 +534,8 @@ public final class ExpeditionProbe {
 
         aim(player, boat, 1, -2, 2);
         boat.c(player);
+        check(client.s.getClass().getName().equals("ic2.platform.GuiElectricBlock"),
+                "BatBox opens the native IC2 panel");
         dd batbox = ((gb) client.s).d;
         player.ap.a[9] = ic2("energyCrystal");
         check(batbox.a(1, 0, true, player) == null, "LV BatBox rejects higher tier item");
@@ -405,6 +560,15 @@ public final class ExpeditionProbe {
         world.b((int) x + 1, 61, (int) z, 9, 0);
         boat.J_();
         check(compressor.b(0).b().d.f("ZTO_OxygenTicks") == 4, "flooded intake stops onboard charging");
+        aim(player, boat, 1, -1, 2);
+        player.u = 90;
+        player.a.e = true;
+        boat.c(player);
+        player.a.e = false;
+        check(front(boat, 1, -1) == 5, "sneak-right-click turns the existing compressor");
+        boat.J_();
+        check(compressor.b(0).b().d.f("ZTO_OxygenTicks") == 8,
+                "compressor charges through the new grille direction while the former side is flooded");
         world.b((int) x + 1, 61, (int) z, 0, 0);
         client.s = null;
 
@@ -519,7 +683,10 @@ public final class ExpeditionProbe {
         check(save(boat).f("FuelEighths") == 0, "engine panel explicitly discards the sub-bucket residual");
         client.s = null;
         aim(player, boat, 1, -2, 2);
+        player.ap.a[0] = ic2("wrench");
+        player.a.e = true;
         boat.c(player);
+        player.a.e = false;
         click(client.s, client, "drain");
         check(save(boat).f("StoredEU") == 0, "BatBox panel explicitly discharges the buffer");
         client.s = null;
@@ -565,9 +732,25 @@ public final class ExpeditionProbe {
         abp actionButton = (abp) field(screen, button).get(screen);
         check(height.getInt(actionButton) == 20 && actionButton.d + 20 <= container.f + container.c - 82,
                 "native button keeps the full skin above the player slots");
+        if (container.c == 208) verifyEngineGauge(container);
         Method action = screen.getClass().getDeclaredMethod("a", abp.class);
         action.setAccessible(true);
         action.invoke(screen, actionButton);
+    }
+
+    private static void verifyEngineGauge(gb screen) throws Exception {
+        yu input = screen.d.b(0), output = screen.d.b(1);
+        check(input.e == output.e && output.d >= input.d + 18, "engine bucket wells align without touching");
+        int x = field(screen, "FUEL_X").getInt(null);
+        int width = field(screen, "FUEL_WIDTH").getInt(null);
+        check(x > output.d + 17 && x + width <= screen.b - 7, "Diesel gauge fits beside the bucket wells");
+        Method fill = screen.getClass().getDeclaredMethod("dieselGaugeFill", int.class);
+        fill.setAccessible(true);
+        int[] fuel = {0, 1, 24000, 127999, 128000};
+        int[] pixels = {0, 1, 20, width - 3, width - 2};
+        for (int i = 0; i < fuel.length; i++) {
+            check((Integer) fill.invoke(null, fuel[i]) == pixels[i], "Diesel gauge fill at " + fuel[i] + " eighths of a mB");
+        }
     }
 
     private static void install(vq player, EntityExpeditionBoat boat, int x, int z, aan stack) {
@@ -575,6 +758,101 @@ public final class ExpeditionProbe {
         player.ap.a[0] = stack;
         boat.c(player);
         check(player.ap.a[0] == null, "install item " + stack.c + " at " + x + "," + z);
+    }
+
+    private static void installCompressor(vq player, EntityExpeditionBoat boat, ZtoConfig config) {
+        aim(player, boat, 1, -1, 2);
+        player.u = 180;
+        player.ap.a[0] = stack(config.airCompressor);
+        boat.c(player);
+        check(player.ap.a[0] == null, "install the compressor with its grille clear of the BatBox");
+    }
+
+    private static int front(EntityExpeditionBoat boat, int x, int z) {
+        no cells = save(boat).n("Deck");
+        for (int i = 0; i < cells.d(); i++) {
+            ady cell = (ady) cells.a(i);
+            if (cell.f("Cell") == 3 * (z + 3) + x + 1) return cell.f("Front");
+        }
+        return -1;
+    }
+
+    private static void verifyIc2TextureFacing(EntityExpeditionBoat boat, int x, int z) throws Exception {
+        Object deck = field(boat, "deck").get(boat);
+        Object cell = ((Object[]) field(deck, "cells").get(deck))[3 * (z + 3) + x + 1];
+        Method facing = cell.getClass().getDeclaredMethod("facePlacer", float.class);
+        Method textureSide = cell.getClass().getDeclaredMethod("textureSide", int.class);
+        facing.setAccessible(true);
+        textureSide.setAccessible(true);
+        int[] fronts = {2, 5, 3, 4};
+        int[][] offsets = ic2.common.BlockMultiID.sideAndFacingToSpriteOffset;
+        for (int direction = 0; direction < fronts.length; direction++) {
+            facing.invoke(cell, direction * 90F);
+            for (int side = 0; side < 6; side++) {
+                int source = (Integer) textureSide.invoke(cell, side);
+                check(offsets[source][3] == offsets[side][fronts[direction]], "ship uses native IC2 face at " + direction + "/" + side);
+            }
+        }
+        facing.invoke(cell, 0F);
+    }
+
+    private static void verifyMaceratorMesh(EntityExpeditionBoat boat, aan stack) throws Exception {
+        Object deck = field(boat, "deck").get(boat);
+        Method index = deck.getClass().getDeclaredMethod("index", int.class, int.class, int.class);
+        index.setAccessible(true);
+        Object cell = ((Object[]) field(deck, "cells").get(deck))[(Integer) index.invoke(null, 1, 0, -1)];
+        Object machine = field(cell, "machine").get(cell);
+        check(field(machine, "active").getBoolean(machine), "macerator uses working sprites while processing");
+        Method facing = cell.getClass().getDeclaredMethod("facePlacer", float.class);
+        facing.setAccessible(true);
+        Method emit = RenderExpeditionBoat.class.getDeclaredMethod("emitIc2Faces", wu.class, pb.class, cell.getClass(), boolean.class);
+        emit.setAccessible(true);
+        RenderExpeditionBoat vesselRenderer = new RenderExpeditionBoat();
+        ic2.common.BlockMultiID nativeBlock = (ic2.common.BlockMultiID) pb.m[stack.c];
+        xd world = boat.k;
+        check(world.b(286, 63, 286, stack.c, stack.i()), "install native comparison macerator");
+        ic2.common.TileEntityBlock nativeTile = (ic2.common.TileEntityBlock) world.b(286, 63, 286);
+        Field nativeFacing = ic2.common.TileEntityBlock.class.getDeclaredField("facing");
+        nativeFacing.setAccessible(true);
+        vl nativeRenderer = new vl();
+        int[] fronts = {2, 5, 3, 4};
+        for (int direction = 0; direction < fronts.length; direction++) {
+            facing.invoke(cell, direction * 90F);
+            nativeFacing.setShort(nativeTile, (short) fronts[direction]);
+            for (boolean active : new boolean[] {false, true}) {
+                nativeTile.setActiveWithoutNotify(active);
+                adz.a.b();
+                for (int side = 0; side < 6; side++) {
+                    int sprite = nativeBlock.d((ali) world, 286, 63, 286, side);
+                    switch (side) {
+                        case 0: nativeRenderer.a(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 1: nativeRenderer.b(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 2: nativeRenderer.c(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 3: nativeRenderer.d(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 4: nativeRenderer.e(nativeBlock, 0D, 0D, 0D, sprite); break;
+                        case 5: nativeRenderer.f(nativeBlock, 0D, 0D, 0D, sprite); break;
+                    }
+                }
+                int[] expected = takeFaceVertices();
+                adz.a.b();
+                emit.invoke(vesselRenderer, wu.a(0, 0, 0, 1, 1, 1), nativeBlock, cell, active);
+                int[] actual = takeFaceVertices();
+                for (int vertex = 0; vertex < 24; vertex++) for (int component = 0; component < 5; component++) {
+                    int entry = vertex * 8 + component;
+                    check(actual[entry] == expected[entry], "macerator world/ship position or UV differs at vertex " + vertex);
+                }
+            }
+        }
+        facing.invoke(cell, 0F);
+        System.out.println("PASS Macerator native world/ship vertices and UVs for all four facings, idle and processing");
+    }
+
+    private static int[] takeFaceVertices() throws Exception {
+        // Read the pinned OptiFine tessellator buffer before the OpenGL upload.
+        check(field(adz.a, "i").getInt(adz.a) == 24, "six four-vertex faces");
+        int[] data = java.util.Arrays.copyOf((int[]) field(adz.a, "h").get(adz.a), 24 * 8);
+        adz.a.z = false;
+        return data;
     }
 
     private static void aim(vq player, EntityExpeditionBoat boat, int x, int z, double height) {
@@ -645,7 +923,7 @@ public final class ExpeditionProbe {
             if (i == 1) continue;
             install(player, boat, 1, -3, stack(config.expeditionAlternator + 256));
             install(player, boat, 1, -2, ic2("batBox"));
-            install(player, boat, 1, -1, stack(config.airCompressor));
+            installCompressor(player, boat, config);
             install(player, boat, -1, -1, stack(54));
             install(player, boat, -1, 0, new aan(20, 1, 0));
             install(player, boat, -1, 1, new aan(5, 1, 1));

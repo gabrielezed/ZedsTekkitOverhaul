@@ -13,10 +13,8 @@ final class ItemExpeditionHull extends ItemBoat {
     ItemExpeditionHull(int id) {
         super(id);
         setItemName("ztoExpeditionHull");
-        setIconIndex(0);
+        setIconIndex(boat.getIconFromDamage(0));
     }
-
-    @Override public String getTextureFile() { return ExpeditionRegistry.ITEM_TEXTURE; }
 
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {

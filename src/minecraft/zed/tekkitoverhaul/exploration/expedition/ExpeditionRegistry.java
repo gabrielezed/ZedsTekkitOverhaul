@@ -8,10 +8,10 @@ import net.minecraft.src.ModLoader;
 import zed.tekkitoverhaul.config.ZtoConfig;
 
 public final class ExpeditionRegistry {
-    public static final String ITEM_TEXTURE = "/zed/textures/expedition/items.png";
     static Item hull;
     static Item engine, helm, alternator, belt;
     static ItemStack batBox;
+    static ItemStack waterCell, electrolyzedCell, tinCan, emptyFuelCan, jetpack, foamPack;
     static int compressorId;
     static boolean available;
 
@@ -33,10 +33,10 @@ public final class ExpeditionRegistry {
         }
         ModLoader.registerEntityID(EntityExpeditionBoat.class, "ZTO.ExpeditionBoat", config.expeditionEntity);
         hull = new ItemExpeditionHull(config.expeditionHull);
-        engine = component(config.expeditionEngine, "ztoExpeditionEngine", "Inboard Diesel Engine", 1);
-        helm = component(config.expeditionHelm, "ztoExpeditionHelm", "Helm", 2);
-        alternator = component(config.expeditionAlternator, "ztoExpeditionAlternator", "Alternator", 3);
-        belt = component(config.expeditionBelt, "ztoExpeditionBelt", "Drive Belt", 4);
+        engine = component(config.expeditionEngine, "ztoExpeditionEngine", "Inboard Diesel Engine", Item.minecartPowered);
+        helm = component(config.expeditionHelm, "ztoExpeditionHelm", "Helm", Item.sign);
+        alternator = component(config.expeditionAlternator, "ztoExpeditionAlternator", "Alternator", Item.compass);
+        belt = component(config.expeditionBelt, "ztoExpeditionBelt", "Drive Belt", Item.leather);
         compressorId = config.airCompressor;
         ModLoader.addName(hull, "Expedition Boat");
         ModLoader.addRecipe(new ItemStack(hull), "P P", "LBL", "BBB",
@@ -47,10 +47,8 @@ public final class ExpeditionRegistry {
         available = ExpeditionHooks.register();
     }
 
-    private static Item component(int id, String key, String name, int icon) {
-        Item item = new Item(id) {
-            @Override public String getTextureFile() { return ITEM_TEXTURE; }
-        }.setItemName(key).setIconIndex(icon);
+    private static Item component(int id, String key, String name, Item fallback) {
+        Item item = new Item(id) {}.setItemName(key).setIconIndex(fallback.getIconFromDamage(0));
         ModLoader.addName(item, name);
         return item;
     }
@@ -59,6 +57,13 @@ public final class ExpeditionRegistry {
         try {
             java.lang.reflect.Method get = Class.forName("ic2.api.Items").getMethod("getItem", String.class);
             batBox = ingredient(get, "batBox");
+            waterCell = ingredient(get, "waterCell");
+            electrolyzedCell = ingredient(get, "electrolyzedWaterCell");
+            tinCan = ingredient(get, "tinCan");
+            emptyFuelCan = ingredient(get, "fuelCan");
+            jetpack = ingredient(get, "jetpack");
+            foamPack = ingredient(get, "cfPack");
+            OnboardIc2.resolve(get);
             ElectricCharging.resolve();
             ItemStack iron = ingredient(get, "refinedIronIngot");
             ItemStack cable = ingredient(get, "insulatedCopperCableItem");

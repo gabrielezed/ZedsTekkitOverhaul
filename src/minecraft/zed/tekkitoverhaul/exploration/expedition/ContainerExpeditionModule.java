@@ -21,15 +21,17 @@ final class ContainerExpeditionModule extends Container {
             cell.open = true;
             boat.chestSound(index, true);
         }
-        for (int i = 0; i < cell.module.slots; i++) {
+        for (int i = 0; i < cell.size(); i++) {
             final int slot = i;
             boolean chest = cell.module == DeckModule.CHEST;
             boolean compressor = cell.module == DeckModule.COMPRESSOR;
-            addSlot(new Slot(cell.inventory, i, chest ? 8 + i % 9 * 18 : compressor ? 16 : 8 + i * 36,
-                    chest ? 18 + i / 9 * 18 : compressor ? 26 : 25) {
+            int x = chest ? 8 + i % 9 * 18 : compressor ? 16 : cell.machine != null
+                    ? (i == 1 ? 142 : 16) : cell.module == DeckModule.ENGINE && i == 1 ? 31 : 8;
+            int y = chest ? 18 + i / 9 * 18 : compressor ? 26 : cell.machine != null && i == 2 ? 52 : 25;
+            addSlot(new Slot(cell.inventory, cell.slot(i), x, y) {
                 @Override public boolean isItemValid(ItemStack stack) {
                     return canInteractWith(ContainerExpeditionModule.this.player)
-                            && ContainerExpeditionModule.this.cell.module.valid(slot, stack);
+                            && ContainerExpeditionModule.this.cell.accepts(slot, stack);
                 }
             });
         }
@@ -42,7 +44,7 @@ final class ContainerExpeditionModule extends Container {
     }
 
     static int playerInventoryTop(DeckModule type) {
-        return type == DeckModule.ENGINE ? 145 : type == DeckModule.BATBOX ? 97 : 87;
+        return type == DeckModule.ENGINE ? 126 : type == DeckModule.BATBOX ? 97 : 87;
     }
 
     @Override
@@ -71,11 +73,21 @@ final class ContainerExpeditionModule extends Container {
         ItemStack stack = slot.getStack();
         if (stack == null) return null;
         ItemStack copy = stack.copy();
-        int cargo = cell.module.slots;
+        int cargo = cell.size();
         if (index < cargo) {
             if (!mergeItemStack(stack, cargo, inventorySlots.size(), true)) return null;
         } else if (cell.module == DeckModule.CHEST) {
             if (!mergeItemStack(stack, 0, cargo, false)) return null;
+        } else if (cell.machine != null) {
+            // Dedicated Canner accessories take priority over the general input slot.
+            boolean moved = false;
+            for (int target = cargo - 1; target >= 0; target--) {
+                if (getSlot(target).isItemValid(stack) && mergeItemStack(stack, target, target + 1, false)) {
+                    moved = true;
+                    break;
+                }
+            }
+            if (!moved) return null;
         } else {
             Slot input = getSlot(0);
             if (input.getHasStack() || !input.isItemValid(stack)) return null;

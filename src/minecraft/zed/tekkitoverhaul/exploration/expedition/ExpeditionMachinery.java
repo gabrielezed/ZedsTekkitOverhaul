@@ -36,6 +36,7 @@ final class ExpeditionMachinery {
         DeckGrid.Cell engine = installed(DeckModule.ENGINE);
         DeckGrid.Cell battery = installed(DeckModule.BATBOX);
         DeckGrid.Cell compressor = installed(DeckModule.COMPRESSOR);
+        DeckGrid.Cell machine = installed(DeckModule.IC2);
         if (engine != null) transferBuckets(engine);
         int requested = throttle > .01F ? 1 : throttle < -.01F ? -1 : 0;
         int base = requested == 0 ? 2 : UNITS_PER_MB;
@@ -68,6 +69,7 @@ final class ExpeditionMachinery {
             ItemStack tank = compressor.inventory.getStackInSlot(0);
             if (AirCompression.canCharge(tank, energy, boat.compressorIntake())) energy -= AirCompression.charge(tank);
         }
+        if (machine != null) energy = machine.machine.update(energy, boat.worldObj);
     }
 
     private void transferBuckets(DeckGrid.Cell engine) {

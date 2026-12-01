@@ -182,7 +182,7 @@ try {
                 if ($ExpeditionOwnerSave) {
                     Add-Type -AssemblyName System.IO.Compression.FileSystem
                     $artifact = Join-Path $root "dist-zto/offshore-expeditions-owner-$([guid]::NewGuid().ToString('N')).zip"
-                    [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Offshore Expeditions'),
+                    [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture.FullName 'ZTO Offshore Expeditions - LV Bay'),
                         $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                     Write-Output "Owner save: $artifact"
                 }

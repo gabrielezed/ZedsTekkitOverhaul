@@ -97,4 +97,4 @@ Run `python artwork/tools/motorboat_assets.py` to regenerate the editable motor 
 
 ## Expedition Boat
 
-Run `python artwork/tools/expedition_assets.py` for the original hull, engine, helm, alternator and belt inventory atlas and three local preview sheets. Export with `python artwork/tools/textures.py export` and validate the packaged atlas through the selected profile. The world models sample installed vanilla, BuildCraft and IC2 textures at runtime. [Geometry and texture references](../docs/engineering/expedition-boat.md#artwork-and-verification)
+Run `python artwork/tools/expedition_assets.py` to regenerate the empty and equipped isometric README illustrations. The five item previews in Minecraft render the actual ship or equipment model through Forge. The models sample installed vanilla, BuildCraft and IC2 textures at runtime. [Geometry and texture references](../docs/engineering/expedition-boat.md#artwork-and-verification)

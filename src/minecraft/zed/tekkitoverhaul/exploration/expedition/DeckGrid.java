@@ -3,6 +3,7 @@ package zed.tekkitoverhaul.exploration.expedition;
 import net.minecraft.src.AxisAlignedBB;
 import net.minecraft.src.Block;
 import net.minecraft.src.ItemBlock;
+import net.minecraft.src.IInventory;
 import net.minecraft.src.ItemStack;
 import net.minecraft.src.InventoryBasic;
 import net.minecraft.src.NBTTagCompound;
@@ -14,6 +15,7 @@ import net.minecraft.src.NBTTagShort;
 /** The deck has one owner. Cells never enter the world's chunk block array. */
 final class DeckGrid {
     static final int SIZE = 63;
+    static final int LEGACY_VERSION = 1, LV_VERSION = 2;
     final Cell[] cells = new Cell[SIZE];
 
     static int index(int x, int y, int z) {
@@ -78,7 +80,7 @@ final class DeckGrid {
 
     void read(NBTTagCompound tag) {
         java.util.Arrays.fill(cells, null);
-        if (integer(tag, "DeckVersion", 0) != 1 || !(tag.getTag("Deck") instanceof NBTTagList)) return;
+        if (!(tag.getTag("Deck") instanceof NBTTagList)) return;
         NBTTagList records = tag.getTagList("Deck");
         for (int entry = 0; entry < Math.min(records.tagCount(), SIZE); entry++) {
             if (!(records.tagAt(entry) instanceof NBTTagCompound)) break;
@@ -94,6 +96,8 @@ final class DeckGrid {
             if (cell.inventory != null && record.getTag("Cargo") instanceof NBTTagList) {
                 cell.readInventory(record.getTagList("Cargo"));
             }
+            if (cell.machine != null && record.getTag("Machine") instanceof NBTTagCompound)
+                cell.machine.read(record.getCompoundTag("Machine"));
         }
     }
 
@@ -105,8 +109,21 @@ final class DeckGrid {
         return tag.getTag(name) instanceof NBTTagByte && tag.getBoolean(name);
     }
 
+    static boolean hasUnavailableMachine(NBTTagCompound tag) {
+        if (!(tag.getTag("Deck") instanceof NBTTagList)) return true;
+        NBTTagList deck = tag.getTagList("Deck");
+        for (int i = 0; i < Math.min(SIZE, deck.tagCount()); i++) {
+            if (!(deck.tagAt(i) instanceof NBTTagCompound)) continue;
+            NBTTagCompound record = (NBTTagCompound) deck.tagAt(i);
+            if (record.hasKey("Machine") && OnboardIc2.find(integer(record, "Block", -1), integer(record, "Meta", -1)) == null)
+                return true;
+        }
+        return false;
+    }
+
     void write(NBTTagCompound tag) {
         NBTTagList records = new NBTTagList();
+        int version = LEGACY_VERSION;
         for (int i = 0; i < SIZE; i++) {
             Cell cell = cells[i];
             if (cell == null) continue;
@@ -116,16 +133,23 @@ final class DeckGrid {
             record.setInteger("Meta", cell.meta);
             if (cell.module == DeckModule.CHEST) record.setInteger("Facing", cell.facing);
             if (cell.inventory != null) record.setTag("Cargo", cell.writeInventory());
+            if (cell.machine != null) {
+                version = LV_VERSION;
+                NBTTagCompound state = new NBTTagCompound();
+                cell.machine.write(state);
+                record.setCompoundTag("Machine", state);
+            }
             records.appendTag(record);
         }
-        tag.setInteger("DeckVersion", 1);
+        tag.setInteger("DeckVersion", version);
         tag.setTag("Deck", records);
     }
 
     static final class Cell {
         final int id, meta;
         final DeckModule module;
-        final InventoryBasic inventory;
+        final IInventory inventory;
+        final OnboardIc2 machine;
         int facing;
         boolean open;
         float lid, previousLid;
@@ -134,18 +158,26 @@ final class DeckGrid {
             this.id = id;
             this.meta = meta;
             this.module = module;
-            inventory = module == null || module.slots == 0 ? null : new InventoryBasic(module.label, module.slots) {
+            machine = module == DeckModule.IC2 ? new OnboardIc2(OnboardIc2.find(id, meta)) : null;
+            inventory = machine != null ? machine.inventory
+                    : module == null || module.slots == 0 ? null : new InventoryBasic(module.label, module.slots) {
                 @Override public int getInventoryStackLimit() { return module == DeckModule.CHEST ? 64 : 1; }
             };
         }
 
         ItemStack drop() { return new ItemStack(id, 1, id == Block.wood.blockID ? meta & 3 : meta); }
 
+        int size() { return machine == null ? module.slots : machine.size(); }
+        int slot(int index) { return machine == null ? index : machine.slot(index); }
+        boolean accepts(int index, ItemStack stack) {
+            return machine == null ? module.valid(index, stack) : machine.accepts(index, stack);
+        }
+
         boolean empty() {
             if (inventory != null) {
-                for (int i = 0; i < module.slots; i++) if (inventory.getStackInSlot(i) != null) return false;
+                for (int i = 0; i < size(); i++) if (inventory.getStackInSlot(slot(i)) != null) return false;
             }
-            return true;
+            return machine == null || !machine.movingCharge();
         }
 
         void tickLid() {
@@ -155,8 +187,8 @@ final class DeckGrid {
 
         private NBTTagList writeInventory() {
             NBTTagList records = new NBTTagList();
-            for (int slot = 0; slot < module.slots; slot++) {
-                ItemStack stack = inventory.getStackInSlot(slot);
+            for (int slot = 0; slot < size(); slot++) {
+                ItemStack stack = inventory.getStackInSlot(slot(slot));
                 if (stack == null || stack.stackSize <= 0) continue;
                 NBTTagCompound record = new NBTTagCompound();
                 record.setInteger("Slot", slot);
@@ -167,11 +199,11 @@ final class DeckGrid {
         }
 
         private void readInventory(NBTTagList records) {
-            for (int i = 0; i < Math.min(records.tagCount(), module.slots); i++) {
+            for (int i = 0; i < Math.min(records.tagCount(), size()); i++) {
                 if (!(records.tagAt(i) instanceof NBTTagCompound)) break;
                 NBTTagCompound record = (NBTTagCompound) records.tagAt(i);
                 int slot = integer(record, "Slot", -1);
-                if (slot < 0 || slot >= module.slots || inventory.getStackInSlot(slot) != null) continue;
+                if (slot < 0 || slot >= size() || inventory.getStackInSlot(slot(slot)) != null) continue;
                 if (!(record.getTag("Stack") instanceof NBTTagCompound)) continue;
                 NBTTagCompound item = record.getCompoundTag("Stack");
                 if (!(item.getTag("id") instanceof NBTTagShort) || !(item.getTag("Damage") instanceof NBTTagShort)
@@ -179,9 +211,10 @@ final class DeckGrid {
                         || item.hasKey("tag") && !(item.getTag("tag") instanceof NBTTagCompound)) continue;
                 ItemStack stack = ItemStack.loadItemStackFromNBT(item);
                 if (stack == null || stack.itemID < 0 || stack.itemID >= net.minecraft.src.Item.itemsList.length
-                        || stack.stackSize <= 0 || stack.getItem() == null || !module.validSaved(slot, stack)) continue;
+                        || stack.stackSize <= 0 || stack.getItem() == null
+                        || machine == null && !module.validSaved(slot, stack)) continue;
                 stack.stackSize = Math.min(stack.stackSize, Math.min(inventory.getInventoryStackLimit(), stack.getMaxStackSize()));
-                inventory.setInventorySlotContents(slot, stack);
+                inventory.setInventorySlotContents(slot(slot), stack);
             }
         }
     }

@@ -169,7 +169,7 @@ public class mod_ZedsTekkitOverhaul extends BaseMod {
         DistillationRegistry.preloadTextures();
         DistillateBucketTextures.register();
         MotorboatClient.registerTextures();
-        net.minecraft.src.forge.MinecraftForgeClient.preloadTexture(ExpeditionRegistry.ITEM_TEXTURE);
+        zed.tekkitoverhaul.exploration.expedition.ExpeditionItemModels.register();
     }
 
     @Override

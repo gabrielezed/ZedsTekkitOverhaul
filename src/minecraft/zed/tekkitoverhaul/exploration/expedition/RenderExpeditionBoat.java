@@ -30,25 +30,26 @@ public final class RenderExpeditionBoat extends Render {
             GL11.glTranslated(x, y, z);
             GL11.glRotatef(-boat.pose(partialTick).yaw, 0, 1, 0);
             GL11.glDisable(GL11.GL_LIGHTING);
-            loadTexture("/item/boat.png");
+            bind("/item/boat.png");
             for (AxisAlignedBB hull : EntityExpeditionBoat.HULL) {
                 // Reuse the floor planking from the stock boat UV sheet across the structural members.
                 light(boat, nativeLight, (hull.minX + hull.maxX) / 2, 0, (hull.minZ + hull.maxZ) / 2);
-                draw(hull, null, 0, false);
+                drawHullPart(hull);
             }
-            loadTexture("/terrain.png");
+            bind("/terrain.png");
             drawMounts(boat);
             if (boat.deck.cells[DeckModule.ENGINE.mount] != null) drawUnderwaterDrive(boat, partialTick);
             for (int i = 0; i < DeckGrid.SIZE; i++) {
                 DeckGrid.Cell cell = boat.deck.cells[i];
                 if (cell == null) continue;
                 light(boat, nativeLight, DeckGrid.x(i), DeckGrid.y(i), DeckGrid.z(i));
-                if (cell.module != null && cell.module != DeckModule.COMPRESSOR && cell.module != DeckModule.BATBOX) {
+                if (cell.module != null && cell.module != DeckModule.COMPRESSOR && cell.module != DeckModule.BATBOX
+                        && cell.module != DeckModule.IC2) {
                     renderModule(boat, i, cell, partialTick);
                     continue;
                 }
                 Block block = Block.blocksList[cell.id];
-                loadTexture(block.getTextureFile());
+                bind(block.getTextureFile());
                 boolean glass = block == Block.glass;
                 if (glass) {
                     GL11.glEnable(GL11.GL_BLEND);
@@ -66,6 +67,26 @@ public final class RenderExpeditionBoat extends Render {
         }
     }
 
+    private static void bind(String texture) {
+        net.minecraft.src.RenderEngine engine = ModLoader.getMinecraftInstance().renderEngine;
+        engine.bindTexture(engine.getTexture(texture));
+    }
+
+    static void renderPortable(int part) {
+        bind("/terrain.png");
+        switch (part) {
+            case 0:
+                bind("/item/boat.png");
+                for (AxisAlignedBB hull : EntityExpeditionBoat.HULL) drawHullPart(hull);
+                break;
+            case 1: engine(0, 0); break;
+            case 2: helm(0); break;
+            case 3: alternator(0); break;
+            case 4: serviceBelt(0); break;
+            default: throw new IllegalArgumentException("Invalid Expedition Boat part " + part);
+        }
+    }
+
     private static void light(EntityExpeditionBoat boat, int nativeLight, double x, double y, double z) {
         int level = nativeLight & 65535;
         for (int i = 0; i < DeckGrid.SIZE; i++) {
@@ -79,7 +100,7 @@ public final class RenderExpeditionBoat extends Render {
 
     private static void drawMounts(EntityExpeditionBoat boat) {
         for (DeckModule module : DeckModule.values()) {
-            if (module.mount < 0 || boat.deck.cells[module.mount] != null) continue;
+            if (module.mount < 0 || module == DeckModule.IC2 || boat.deck.cells[module.mount] != null) continue;
             double x = DeckGrid.x(module.mount), z = DeckGrid.z(module.mount);
             Block marker = module == DeckModule.HELM ? Block.planks : Block.blockSteel;
             for (int horizontal : new int[] {-1, 1}) {
@@ -132,10 +153,10 @@ public final class RenderExpeditionBoat extends Render {
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(DeckGrid.x(index), DeckGrid.y(index), DeckGrid.z(index));
-            loadTexture("/terrain.png");
+            bind("/terrain.png");
             switch (cell.module) {
                 case CHEST:
-                    loadTexture("/item/chest.png");
+                    bind("/item/chest.png");
                     GL11.glRotatef(-90F * cell.facing, 0, 1, 0);
                     GL11.glTranslated(-.5, 1, .5);
                     GL11.glScalef(1, -1, -1);
@@ -144,35 +165,16 @@ public final class RenderExpeditionBoat extends Render {
                     chest.renderAll();
                     break;
                 case HELM:
-                    draw(box(-.28, 0, -.26, .28, .16, .26), Block.planks, 0, false);
-                    draw(box(-.095, .16, -.12, .095, .86, .12), Block.wood, 0, false);
-                    GL11.glTranslated(0, .80, -.17);
-                    GL11.glRotatef(boat.machinery.rudder * 3, 0, 0, 1);
-                    rotor(Block.wood, .28, .04, .074, true);
+                    helm(boat.machinery.rudder * 3);
                     break;
                 case ENGINE:
-                    draw(box(-.46, 0, -.46, .46, .16, .38), Block.blockSteel, 0, false);
-                    if (boat.machinery.running) GL11.glTranslated(0,
-                            .009 * Math.sin(2 * Math.PI * boat.machinery.pulleyTurns) * boat.machinery.rpm, 0);
-                    loadTexture(COMBUSTION_TEXTURE);
-                    drawSurface(box(-.35, .16, -.38, .35, .47, .26), 13D / 64, 12D / 32, 32D / 64, 24D / 32);
-                    loadTexture("/terrain.png");
-                    for (int cylinder = -1; cylinder <= 1; cylinder++) {
-                        double x = cylinder * .23;
-                        draw(box(x - .09, .47, -.29, x + .09, .66, .19), Block.stone, 0, false);
-                    }
-                    draw(box(-.28, .60, -.28, -.16, .82, -.16), Block.blockSteel, 0, false);
-                    draw(box(-.072, .24, -.73, .072, .39, -.26), Block.stone, 0, false);
-                    pulley(0, .36, -.43, .19, boat.machinery.pulleyTurns - (1 - tick) * boat.machinery.rpm * .23F);
-                    if (boat.machinery.belt) serviceBelt(boat, tick);
+                    float turns = boat.machinery.pulleyTurns - (1 - tick) * boat.machinery.rpm * .23F;
+                    double vibration = boat.machinery.running ? .009 * Math.sin(2 * Math.PI * turns) * boat.machinery.rpm : 0;
+                    engine(turns, vibration);
+                    if (boat.machinery.belt) serviceBelt((turns + 1) % 1);
                     break;
                 case ALTERNATOR:
-                    draw(box(-.34, 0, -.35, .34, .12, .32), Block.blockSteel, 0, false);
-                    loadTexture(IC2_TEXTURE);
-                    drawSurface(box(-.28, .12, -.28, .28, .60, .28), 80D / 256, 48D / 256, 95.95 / 256, 63.95 / 256);
-                    loadTexture("/terrain.png");
-                    draw(box(-.17, .26, -.32, .17, .48, .31), Block.blockSteel, 0, false);
-                    pulley(0, .36, -.43, .14, boat.machinery.belt
+                    alternator(boat.machinery.belt
                             ? (boat.machinery.pulleyTurns - (1 - tick) * boat.machinery.rpm * .23F) * .19F / .14F : 0);
                     break;
                 default: break;
@@ -180,6 +182,40 @@ public final class RenderExpeditionBoat extends Render {
         } finally {
             GL11.glPopMatrix();
         }
+    }
+
+    private static void helm(float angle) {
+        draw(box(-.28, 0, -.26, .28, .16, .26), Block.planks, 0, false);
+        draw(box(-.095, .16, -.12, .095, .86, .12), Block.wood, 0, false);
+        GL11.glTranslated(0, .80, -.17);
+        GL11.glRotatef(angle, 0, 0, 1);
+        rotor(Block.wood, .28, .04, .074, true);
+    }
+
+    private static void engine(float turns, double vibration) {
+        draw(box(-.46, 0, -.46, .46, .16, .38), Block.blockSteel, 0, false);
+        GL11.glPushMatrix();
+        GL11.glTranslated(0, vibration, 0);
+        bind(COMBUSTION_TEXTURE);
+        drawSurface(box(-.35, .16, -.38, .35, .47, .26), 13D / 64, 12D / 32, 32D / 64, 24D / 32);
+        bind("/terrain.png");
+        for (int cylinder = -1; cylinder <= 1; cylinder++) {
+            double x = cylinder * .23;
+            draw(box(x - .09, .47, -.29, x + .09, .66, .19), Block.stone, 0, false);
+        }
+        draw(box(-.28, .60, -.28, -.16, .82, -.16), Block.blockSteel, 0, false);
+        draw(box(-.072, .24, -.73, .072, .39, -.26), Block.stone, 0, false);
+        pulley(0, .36, -.43, .19, turns);
+        GL11.glPopMatrix();
+    }
+
+    private static void alternator(float turns) {
+        draw(box(-.34, 0, -.35, .34, .12, .32), Block.blockSteel, 0, false);
+        bind(IC2_TEXTURE);
+        drawSurface(box(-.28, .12, -.28, .28, .60, .28), 80D / 256, 48D / 256, 95.95 / 256, 63.95 / 256);
+        bind("/terrain.png");
+        draw(box(-.17, .26, -.32, .17, .48, .31), Block.blockSteel, 0, false);
+        pulley(0, .36, -.43, .14, turns);
     }
 
     private static AxisAlignedBB box(double a, double b, double c, double d, double e, double f) {
@@ -204,13 +240,22 @@ public final class RenderExpeditionBoat extends Render {
         }
     }
 
-    private static void serviceBelt(EntityExpeditionBoat boat, float tick) {
+    private static void serviceBelt(double phase) {
         for (int direction : new int[] {-1, 1}) {
             double y = .36 + direction * .16;
             draw(box(0, y - .019, -.47, 1, y + .019, -.40), Block.obsidian, 0, false);
-            double seam = (boat.machinery.pulleyTurns + 1 - (1 - tick) * boat.machinery.rpm * .23F) % 1;
+            double seam = phase;
             if (direction < 0) seam = 1 - seam;
             draw(box(seam - .015, y - .022, -.476, seam + .015, y + .022, -.398), Block.stone, 0, false);
+        }
+        // Join both runs around the drive ends so the detached model is the same continuous belt.
+        for (double end : new double[] {-.07, 1.07}) {
+            draw(box(end - .038, .24, -.47, end + .038, .48, -.40), Block.obsidian, 0, false);
+            double outer = end < 0 ? end - .08 : end + .02;
+            draw(box(outer, .29, -.47, outer + .06, .43, -.40), Block.obsidian, 0, false);
+            double a = Math.min(end, end < 0 ? 0 : 1), b = Math.max(end, end < 0 ? 0 : 1);
+            draw(box(a, .20, -.47, b, .26, -.40), Block.obsidian, 0, false);
+            draw(box(a, .46, -.47, b, .52, -.40), Block.obsidian, 0, false);
         }
     }
 
@@ -234,14 +279,49 @@ public final class RenderExpeditionBoat extends Render {
         for (int side = 0; side < FACES.length; side++) {
             float shade = SHADE[side];
             mesh.setColorOpaque_F(shade, shade, shade);
-            int icon = block == null ? 0 : block.getBlockTextureFromSideAndMetadata(side, meta);
-            double u0 = block == null ? 5D / 64 : (icon % 16) / 16D;
-            double v0 = block == null ? 12D / 32 : (icon / 16) / 16D;
-            double u1 = block == null ? 26D / 64 : u0 + .06245;
-            double v1 = block == null ? 25D / 32 : v0 + .06245;
+            int icon = block.getBlockTextureFromSideAndMetadata(side, meta);
+            double u0 = (icon % 16) / 16D;
+            double v0 = (icon / 16) / 16D;
+            double u1 = u0 + .06245;
+            double v1 = v0 + .06245;
             face(mesh, vertices, side, u0, v0, u1, v1);
         }
         mesh.draw();
+    }
+
+    private static void drawHullPart(AxisAlignedBB box) {
+        double[][] vertices = vertices(box);
+        Tessellator mesh = Tessellator.instance;
+        mesh.startDrawingQuads();
+        for (int side = 0; side < FACES.length; side++) {
+            int[] face = FACES[side];
+            double[] origin = vertices[face[0]], top = vertices[face[1]], right = vertices[face[3]];
+            double uLength = axisLength(origin, right), vLength = axisLength(origin, top);
+            float shade = SHADE[side];
+            mesh.setColorOpaque_F(shade, shade, shade);
+            for (double u = 0; u < uLength; u += 1) {
+                for (double v = 0; v < vLength; v += 1) {
+                    double width = Math.min(1, uLength - u), height = Math.min(1, vLength - v);
+                    plankVertex(mesh, origin, right, top, u / uLength, v / vLength, 0, height);
+                    plankVertex(mesh, origin, right, top, u / uLength, (v + height) / vLength, 0, 0);
+                    plankVertex(mesh, origin, right, top, (u + width) / uLength, (v + height) / vLength, width, 0);
+                    plankVertex(mesh, origin, right, top, (u + width) / uLength, v / vLength, width, height);
+                }
+            }
+        }
+        mesh.draw();
+    }
+
+    private static double axisLength(double[] start, double[] end) {
+        return Math.abs(end[0] - start[0]) + Math.abs(end[1] - start[1]) + Math.abs(end[2] - start[2]);
+    }
+
+    private static void plankVertex(Tessellator mesh, double[] a, double[] u, double[] v,
+                                    double x, double y, double texU, double texV) {
+        mesh.addVertexWithUV(a[0] + (u[0] - a[0]) * x + (v[0] - a[0]) * y,
+                a[1] + (u[1] - a[1]) * x + (v[1] - a[1]) * y,
+                a[2] + (u[2] - a[2]) * x + (v[2] - a[2]) * y,
+                (5 + 15.98 * texU) / 64, (12 + 15.98 * texV) / 32);
     }
 
     private static void drawSurface(AxisAlignedBB box, double u0, double v0, double u1, double v1) {

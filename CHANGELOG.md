@@ -4,6 +4,7 @@
 
 - Added the Expedition Boat, a walkable hull with a bounded construction deck and single-chest storage.
 - Added a physical helm, Diesel propulsion, anchoring and optional belt-driven LV power for a BatBox and an Air Compressor.
+- Opened the utility bay to seven compatible native IC2 LV machines. Updated the onboard panels, repeated the hull wood at block scale and rendered all five expedition items as miniature world models.
 - Oxygen Tank and Air Compressor readouts now show seconds. The Oxygen Tank icon uses the native item charge overlay.
 
 ## 0.5.1-beta.4 — The Living Abyss

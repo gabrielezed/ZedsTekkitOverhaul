@@ -307,7 +307,7 @@ public final class EntityExpeditionBoat extends Entity {
         }
         DeckGrid.Cell block = DeckGrid.fromStack(stack);
         if (block == null) {
-            player.addChatMessage("That item cannot be installed on this deck.");
+            player.addChatMessage("Use a supported building block or a self-contained IC2 LV machine.");
             return true;
         }
         int index = hit.placement();
@@ -394,6 +394,10 @@ public final class EntityExpeditionBoat extends Entity {
         if (hit.index >= 0 && deck.cells[hit.index] != null) {
             DeckGrid.Cell removed = deck.cells[hit.index];
             if (removed.module != null) {
+                if (removed.machine != null && removed.machine.movingCharge()) {
+                    player.addChatMessage("Discharge the electrolyzer into the BatBox before removal.");
+                    return false;
+                }
                 if ((removed.module == DeckModule.ENGINE || removed.module == DeckModule.ALTERNATOR) && machinery.belt) {
                     if (!player.isSneaking() || machinery.running) return false;
                     machinery.belt = false;
@@ -422,7 +426,9 @@ public final class EntityExpeditionBoat extends Entity {
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
-        if (tag.hasKey("DeckVersion") && DeckGrid.integer(tag, "DeckVersion", -1) != 1) {
+        int version = DeckGrid.integer(tag, "DeckVersion", -1);
+        if (tag.hasKey("DeckVersion") && (version != DeckGrid.LEGACY_VERSION && version != DeckGrid.LV_VERSION
+                || version == DeckGrid.LV_VERSION && DeckGrid.hasUnavailableMachine(tag))) {
             unsupportedState = (NBTTagCompound) tag.copy();
             motionX = motionY = motionZ = 0;
             return;

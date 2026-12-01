@@ -13,6 +13,7 @@ import zed.tekkitoverhaul.config.ZtoConfigLoader;
 import zed.tekkitoverhaul.distillation.DistillateType;
 import zed.tekkitoverhaul.distillation.DistillationRegistry;
 import zed.tekkitoverhaul.exploration.expedition.EntityExpeditionBoat;
+import zed.tekkitoverhaul.exploration.expedition.ExpeditionItemModels;
 import zed.tekkitoverhaul.exploration.expedition.ExpeditionRegistry;
 import zed.tekkitoverhaul.exploration.underwater.UnderwaterRegistry;
 
@@ -32,7 +33,7 @@ public final class ExpeditionProbe {
 
     private static void run(File root, boolean ownerSave) throws Exception {
         UnderwaterEquipmentProbe.Fixture world = UnderwaterEquipmentProbe.startFixture(root,
-                ownerSave ? "ZTO Offshore Expeditions" : "expedition");
+                ownerSave ? "ZTO Offshore Expeditions - LV Bay" : "expedition");
         ZtoConfig config = ZtoConfigLoader.load(new File(root, "config").toPath(), false, Logger.getLogger("expedition"));
         BuildCraftCore.initialize();
         BuildCraftEnergy.initialize();
@@ -45,6 +46,7 @@ public final class ExpeditionProbe {
         check(ZTOAgent.expeditionActive(xd.class.getClassLoader()), "native world collision hook installed");
         check("ZTO.ExpeditionBoat".equals(aao.a(config.expeditionEntity)), "registered hull identity");
         verifyRecipes(config);
+        verifyItemModels(config);
         verifyEe2(world, config);
         verifyFutureVersion(world);
         if (ownerSave) {
@@ -135,12 +137,129 @@ public final class ExpeditionProbe {
         world.b(boat);
         world.n();
         verifyMachinery(root, world, client, player, config);
+        verifyLvBay(root, client, config);
+    }
+
+    private static void verifyItemModels(ZtoConfig config) {
+        ExpeditionItemModels.register();
+        for (int id : new int[]{config.expeditionHull, config.expeditionEngine, config.expeditionHelm,
+                config.expeditionAlternator, config.expeditionBelt}) {
+            for (forge.IItemRenderer.ItemRenderType purpose : new forge.IItemRenderer.ItemRenderType[]{
+                    forge.IItemRenderer.ItemRenderType.INVENTORY, forge.IItemRenderer.ItemRenderType.ENTITY,
+                    forge.IItemRenderer.ItemRenderType.EQUIPPED}) {
+                check(forge.MinecraftForgeClient.getItemRenderer(stack(id + 256), purpose) instanceof ExpeditionItemModels,
+                        "registered native miniature model for " + purpose + "/" + id);
+            }
+        }
+    }
+
+    private static void verifyLvBay(File root, Minecraft client, ZtoConfig config) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-lv");
+        client.f = world;
+        vq player = new vq(client, world, new fc("ExpeditionLV", ""), 0) {
+            @Override public void b(String message) {}
+        };
+        client.h = player;
+        client.i = player;
+        player.a = new oy();
+        for (int x = 284; x <= 303; x++) for (int z = 284; z <= 303; z++) {
+            for (int y = 57; y <= 66; y++) world.b(x, y, z, y <= 60 ? 9 : 0, 0);
+        }
+        EntityExpeditionBoat boat = new EntityExpeditionBoat(world);
+        boat.c(X, Y, Z, 0, 0);
+        check(world.a(boat), "LV ship inserted");
+        install(player, boat, 1, -2, ic2("batBox"));
+        for (String invalid : new String[] {"inductionFurnace", "miner", "pump", "massFabricator", "mfeUnit"}) {
+            aan stack = ic2(invalid);
+            if (stack == null) continue;
+            aim(player, boat, 1, -1, 2);
+            player.ap.a[0] = stack;
+            boat.c(player);
+            check(player.ap.a[0] == stack && stack.a == 1, "reject unsupported or world-dependent " + invalid);
+        }
+        checkMachine(player, client, boat, "electroFurnace", stack(15), stack(265), 1, 130, 390);
+        checkMachine(player, client, boat, "macerator", stack(15), ic2("ironDust"), 2, 400, 800);
+        checkMachine(player, client, boat, "extractor", ic2("resin"), ic2("rubber"), 3, 400, 800);
+        checkMachine(player, client, boat, "compressor", ic2("plantBall"),
+                ic2("compressedPlantBall"), 1, 400, 800);
+        checkMachine(player, client, boat, "recycler", stack(4), null, 0, 45, 45);
+
+        install(player, boat, 1, -1, ic2("canner"));
+        dd canner = machinePanel(player, client, boat);
+        player.ap.a[9] = ic2("tinCan");
+        player.ap.a[9].a = 8;
+        check(canner.a(3, 0, true, player) != null && canner.b(2).b().a == 8, "Canner accessory slot shift-click");
+        player.ap.a[9] = stack(260);
+        check(canner.a(3, 0, true, player) != null && canner.b(0).b().c == 260, "Canner food slot");
+        setMachinery(boat, "energy", 1000);
+        for (int tick = 0; tick < 100; tick++) boat.J_();
+        check(canner.b(1).b() != null && canner.b(1).b().c == ic2("filledTinCan").c
+                && canner.b(1).b().a == 2 && save(boat).f("StoredEU") == 900, "native Canner food and EU contract");
+        check(canner.a(1, 0, true, player) != null && canner.a(2, 0, true, player) != null, "Canner output and empty tins recovered");
+        client.s = null;
+        check(boat.a(md.a(player), 1), "remove empty Canner");
+
+        install(player, boat, 1, -1, ic2("electrolyzer"));
+        dd electrolyzer = machinePanel(player, client, boat);
+        player.ap.a[9] = ic2("waterCell");
+        check(electrolyzer.a(2, 0, true, player) != null, "Electrolyzer takes native water cell");
+        setMachinery(boat, "energy", 40000);
+        for (int tick = 0; tick < 20; tick++) boat.J_();
+        ady state = save(boat);
+        check(state.f("DeckVersion") == 2 && state.f("StoredEU") == 39960, "Electrolyzer pays native LV cell rate");
+        EntityExpeditionBoat reloaded = new EntityExpeditionBoat(world);
+        reloaded.e(state);
+        check(save(reloaded).n("Deck").equals(state.n("Deck")), "LV machine inventory and process state round-trip");
+        setMachinery(boat, "energy", 0);
+        for (int tick = 0; tick < 20; tick++) boat.J_();
+        check(save(boat).f("StoredEU") == 40, "Electrolyzer returns the exact previously stored 40 EU");
+        setMachinery(boat, "energy", 40000);
+        for (int tick = 0; tick < 5000; tick++) boat.J_();
+        check(save(boat).f("StoredEU") == 30000 && electrolyzer.b(1).b() == null, "half cell costs 10000 EU");
+        setMachinery(boat, "energy", 40000);
+        for (int tick = 0; tick < 5000; tick++) boat.J_();
+        check(save(boat).f("StoredEU") == 30000 && electrolyzer.b(0).b() == null
+                && electrolyzer.b(1).b().a(ic2("electrolyzedWaterCell")), "one native electrolyte cell costs 20000 EU");
+        check(world.b((int) X + 1, (int) Y, (int) Z - 1) == null, "LV machinery has no world tile");
+        setMachinery(boat, "energy", 0);
+        for (int tick = 0; tick <= 7000; tick++) boat.J_();
+        int recovered = save(boat).f("StoredEU");
+        check(recovered == 12002 && electrolyzer.b(1).b() == null
+                && electrolyzer.b(0).b().a(ic2("waterCell")), "native LV discharge stops above the 30% threshold");
+        setMachinery(boat, "energy", 0);
+        for (int tick = 0; tick < 1000; tick++) boat.J_();
+        check(save(boat).f("StoredEU") + recovered == 14000, "native LV discharge transfers exactly 14000 EU in total");
+        check(electrolyzer.a(0, 0, true, player) != null && boat.a(md.a(player), 1), "remove discharged Electrolyzer");
+        System.out.println("PASS seven native IC2 LV machines, cargo and EU, blocked world/MV machines, schema 2 reload and all Forge model registrations");
+    }
+
+    private static void checkMachine(vq player, Minecraft client, EntityExpeditionBoat boat, String key,
+                                     aan input, aan result, int count, int ticks, int eu) throws Exception {
+        install(player, boat, 1, -1, ic2(key));
+        dd panel = machinePanel(player, client, boat);
+        player.ap.a[9] = input;
+        check(panel.a(2, 0, true, player) != null && panel.b(0).b().c == input.c, key + " input Shift-click");
+        setMachinery(boat, "energy", 1000);
+        for (int tick = 0; tick < ticks; tick++) boat.J_();
+        check(save(boat).f("StoredEU") == 1000 - eu && panel.b(0).b() == null, key + " consumes its native power and ingredient");
+        aan output = panel.b(1).b();
+        if (result != null) check(output != null && output.c == result.c && output.i() == result.i() && output.a == count,
+                key + " returns the native recipe output");
+        if (output != null) check(panel.a(1, 0, true, player) != null, key + " extracts output");
+        client.s = null;
+        check(boat.a(md.a(player), 1), key + " dismantles to a stateless registered block");
+    }
+
+    private static dd machinePanel(vq player, Minecraft client, EntityExpeditionBoat boat) {
+        aim(player, boat, 1, -1, 2);
+        boat.c(player);
+        return ((gb) client.s).d;
     }
 
     private static void verifyRecipes(ZtoConfig config) {
         aan plank = stack(5), wood = stack(17), boat = stack(333);
         recipe(config.expeditionHull, plank, null, plank, wood, boat, wood, boat, boat, boat);
-        aan iron = Items.getItem("refinedIronIngot"), gear = new aan(BuildCraftCore.ironGearItem);
+        aan iron = ic2("refinedIronIngot"), gear = new aan(BuildCraftCore.ironGearItem);
         aan piston = stack(33), tank = new aan(BuildCraftFactory.tankBlock);
         recipe(config.expeditionEngine, iron, gear, iron, piston, new aan(BuildCraftEnergy.engineBlock, 1, 2),
                 piston, iron, tank, iron);
@@ -148,10 +267,10 @@ public final class ExpeditionProbe {
         check(incorrect == null || incorrect.c != config.expeditionEngine + 256, "Steam Engine is rejected");
         aan stick = stack(280);
         recipe(config.expeditionHelm, null, stick, null, stick, stack(265), stick, plank, plank, plank);
-        aan copper = Items.getItem("insulatedCopperCableItem");
-        recipe(config.expeditionAlternator, iron, copper, iron, copper, Items.getItem("electronicCircuit"),
+        aan copper = ic2("insulatedCopperCableItem");
+        recipe(config.expeditionAlternator, iron, copper, iron, copper, ic2("electronicCircuit"),
                 copper, iron, gear, iron);
-        aan rubber = Items.getItem("rubber"), string = stack(287);
+        aan rubber = ic2("rubber"), string = stack(287);
         recipe(config.expeditionBelt, rubber, string, rubber, rubber, null, rubber, null, string, null);
         System.out.println("PASS all five native crafting recipes, NEI shaped-recipe lookup and exact BuildCraft engine metadata");
     }
@@ -187,12 +306,12 @@ public final class ExpeditionProbe {
         EntityExpeditionBoat source = new EntityExpeditionBoat(world);
         source.c(X, Y, Z, 0, 0);
         ady future = save(source);
-        future.a("DeckVersion", 2);
+        future.a("DeckVersion", 3);
         future.a("FutureCargo", 17);
         source.e(future);
         source.J_();
         ady retained = save(source);
-        check(retained.f("DeckVersion") == 2 && retained.f("FutureCargo") == 17 && source.p == Y,
+        check(retained.f("DeckVersion") == 3 && retained.f("FutureCargo") == 17 && source.p == Y,
                 "unknown deck version retains its payload and remains stationary");
     }
 
@@ -230,7 +349,7 @@ public final class ExpeditionProbe {
         install(player, boat, 0, 3, stack(helm));
         install(player, boat, 0, -3, stack(engine));
         install(player, boat, 1, -3, stack(config.expeditionAlternator + 256));
-        install(player, boat, 1, -2, Items.getItem("batBox"));
+        install(player, boat, 1, -2, ic2("batBox"));
         install(player, boat, 1, -1, stack(config.airCompressor));
         install(player, boat, -1, 0, stack(54));
 
@@ -263,9 +382,9 @@ public final class ExpeditionProbe {
         aim(player, boat, 1, -2, 2);
         boat.c(player);
         dd batbox = ((gb) client.s).d;
-        player.ap.a[9] = Items.getItem("energyCrystal");
+        player.ap.a[9] = ic2("energyCrystal");
         check(batbox.a(1, 0, true, player) == null, "LV BatBox rejects higher tier item");
-        player.ap.a[9] = Items.getItem("miningDrill");
+        player.ap.a[9] = ic2("miningDrill");
         check(batbox.a(1, 0, true, player) != null, "native LV drill enters the charging slot");
         boat.J_();
         aan drill = batbox.b(0).b();
@@ -439,9 +558,16 @@ public final class ExpeditionProbe {
         screen.q = 320;
         screen.r = 240;
         screen.c();
+        gb container = (gb) screen;
+        check(container.c <= 240 && container.f >= 0, "panel fits the 240-pixel native viewport");
+        Field height = abp.class.getDeclaredField("b");
+        height.setAccessible(true);
+        abp actionButton = (abp) field(screen, button).get(screen);
+        check(height.getInt(actionButton) == 20 && actionButton.d + 20 <= container.f + container.c - 82,
+                "native button keeps the full skin above the player slots");
         Method action = screen.getClass().getDeclaredMethod("a", abp.class);
         action.setAccessible(true);
-        action.invoke(screen, field(screen, button).get(screen));
+        action.invoke(screen, actionButton);
     }
 
     private static void install(vq player, EntityExpeditionBoat boat, int x, int z, aan stack) {
@@ -473,6 +599,11 @@ public final class ExpeditionProbe {
         field(machinery, name).set(machinery, value);
     }
 
+    private static aan ic2(String name) {
+        aan stack = Items.getItem(name);
+        return stack == null ? null : stack.k();
+    }
+
     private static aan stack(int id) { return new aan(id, 1, 0); }
 
     private static void ownerWorld(UnderwaterEquipmentProbe.Fixture world, ZtoConfig config) throws Exception {
@@ -488,11 +619,12 @@ public final class ExpeditionProbe {
         chargedTank.d = new ady();
         chargedTank.d.a("ZTO_OxygenTicks", 6000);
         aan[] contents = { stack(config.expeditionHelm + 256), stack(config.expeditionEngine + 256),
-                stack(config.expeditionAlternator + 256), stack(config.expeditionBelt + 256), Items.getItem("batBox"),
+                stack(config.expeditionAlternator + 256), stack(config.expeditionBelt + 256), ic2("batBox"),
                 stack(config.airCompressor), stack(54), stack(diesel), stack(diesel), stack(diesel),
                 new aan(5, 48, 1), new aan(17, 16, 0), new aan(20, 16, 0), new aan(89, 8, 0), chargedTank,
-                stack(config.underwaterMask + 256), stack(config.flippers + 256), Items.getItem("miningDrill"),
-                Items.getItem("wrench"), new aan(325, 2, 0), stack(config.expeditionHull + 256) };
+                stack(config.underwaterMask + 256), stack(config.flippers + 256), ic2("miningDrill"),
+                ic2("wrench"), new aan(325, 2, 0), stack(config.expeditionHull + 256), ic2("macerator"),
+                new aan(15, 8, 0), ic2("extractor"), ic2("resin"), ic2("electrolyzer"), ic2("waterCell") };
         for (int i = 0; i < contents.length; i++) supplies.a(i, contents[i]);
         Minecraft client = ModLoader.getMinecraftInstance();
         vq player = new vq(client, world, new fc("ExpeditionOwner", ""), 0) {
@@ -512,7 +644,7 @@ public final class ExpeditionProbe {
             setMachinery(boat, "fuel", i * 2000 * 8);
             if (i == 1) continue;
             install(player, boat, 1, -3, stack(config.expeditionAlternator + 256));
-            install(player, boat, 1, -2, Items.getItem("batBox"));
+            install(player, boat, 1, -2, ic2("batBox"));
             install(player, boat, 1, -1, stack(config.airCompressor));
             install(player, boat, -1, -1, stack(54));
             install(player, boat, -1, 0, new aan(20, 1, 0));
@@ -527,7 +659,7 @@ public final class ExpeditionProbe {
             boat.c(player);
             dd cargo = ((gb) client.s).d;
             setCargo(cargo, player, 27, new aan(297, 6, 0));
-            setCargo(cargo, player, 27, Items.getItem("chainsaw"));
+            setCargo(cargo, player, 27, ic2("chainsaw"));
             cargo.a(player);
             client.s = null;
         }

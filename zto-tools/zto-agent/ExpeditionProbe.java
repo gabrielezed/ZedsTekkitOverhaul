@@ -350,7 +350,10 @@ public final class ExpeditionProbe {
         install(player, boat, 0, -3, stack(engine));
         install(player, boat, 1, -3, stack(config.expeditionAlternator + 256));
         install(player, boat, 1, -2, ic2("batBox"));
-        install(player, boat, 1, -1, stack(config.airCompressor));
+        installCompressor(player, boat, config);
+        check(front(boat, 1, -2) == 2 && front(boat, 1, -1) == 3,
+                "batbox and compressor face their respective placers");
+        verifyIc2TextureFacing(boat, 1, -2);
         install(player, boat, -1, 0, stack(54));
 
         aim(player, boat, 0, -3, 2);
@@ -405,6 +408,15 @@ public final class ExpeditionProbe {
         world.b((int) x + 1, 61, (int) z, 9, 0);
         boat.J_();
         check(compressor.b(0).b().d.f("ZTO_OxygenTicks") == 4, "flooded intake stops onboard charging");
+        aim(player, boat, 1, -1, 2);
+        player.u = 90;
+        player.a.e = true;
+        boat.c(player);
+        player.a.e = false;
+        check(front(boat, 1, -1) == 5, "sneak-right-click turns the existing compressor");
+        boat.J_();
+        check(compressor.b(0).b().d.f("ZTO_OxygenTicks") == 8,
+                "compressor charges through the new grille direction while the former side is flooded");
         world.b((int) x + 1, 61, (int) z, 0, 0);
         client.s = null;
 
@@ -593,6 +605,42 @@ public final class ExpeditionProbe {
         check(player.ap.a[0] == null, "install item " + stack.c + " at " + x + "," + z);
     }
 
+    private static void installCompressor(vq player, EntityExpeditionBoat boat, ZtoConfig config) {
+        aim(player, boat, 1, -1, 2);
+        player.u = 180;
+        player.ap.a[0] = stack(config.airCompressor);
+        boat.c(player);
+        check(player.ap.a[0] == null, "install the compressor with its grille clear of the BatBox");
+    }
+
+    private static int front(EntityExpeditionBoat boat, int x, int z) {
+        no cells = save(boat).n("Deck");
+        for (int i = 0; i < cells.d(); i++) {
+            ady cell = (ady) cells.a(i);
+            if (cell.f("Cell") == 3 * (z + 3) + x + 1) return cell.f("Front");
+        }
+        return -1;
+    }
+
+    private static void verifyIc2TextureFacing(EntityExpeditionBoat boat, int x, int z) throws Exception {
+        Object deck = field(boat, "deck").get(boat);
+        Object cell = ((Object[]) field(deck, "cells").get(deck))[3 * (z + 3) + x + 1];
+        Method facing = cell.getClass().getDeclaredMethod("facePlacer", float.class);
+        Method textureSide = cell.getClass().getDeclaredMethod("textureSide", int.class);
+        facing.setAccessible(true);
+        textureSide.setAccessible(true);
+        int[] fronts = {2, 5, 3, 4};
+        int[][] offsets = ic2.common.BlockMultiID.sideAndFacingToSpriteOffset;
+        for (int direction = 0; direction < fronts.length; direction++) {
+            facing.invoke(cell, direction * 90F);
+            for (int side = 0; side < 6; side++) {
+                int source = (Integer) textureSide.invoke(cell, side);
+                check(offsets[source][3] == offsets[side][fronts[direction]], "ship uses native IC2 face at " + direction + "/" + side);
+            }
+        }
+        facing.invoke(cell, 0F);
+    }
+
     private static void aim(vq player, EntityExpeditionBoat boat, int x, int z, double height) {
         player.c(boat.o + x, boat.p + height, boat.q + z, 0, 90);
         player.ap.a[0] = null;
@@ -661,7 +709,7 @@ public final class ExpeditionProbe {
             if (i == 1) continue;
             install(player, boat, 1, -3, stack(config.expeditionAlternator + 256));
             install(player, boat, 1, -2, ic2("batBox"));
-            install(player, boat, 1, -1, stack(config.airCompressor));
+            installCompressor(player, boat, config);
             install(player, boat, -1, -1, stack(54));
             install(player, boat, -1, 0, new aan(20, 1, 0));
             install(player, boat, -1, 1, new aan(5, 1, 1));

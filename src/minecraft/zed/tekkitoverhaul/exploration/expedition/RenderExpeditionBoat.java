@@ -55,8 +55,7 @@ public final class RenderExpeditionBoat extends Render {
                     GL11.glEnable(GL11.GL_BLEND);
                     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 }
-                draw(boat.deck.shape(i), block, cell.module == DeckModule.COMPRESSOR ? 3 : cell.meta,
-                        Block.lightValue[cell.id] > 0);
+                draw(boat.deck.shape(i), block, cell.textureMeta(), Block.lightValue[cell.id] > 0, cell);
                 if (glass) GL11.glDisable(GL11.GL_BLEND);
             }
             drawSelection(boat);
@@ -157,7 +156,7 @@ public final class RenderExpeditionBoat extends Render {
             switch (cell.module) {
                 case CHEST:
                     bind("/item/chest.png");
-                    GL11.glRotatef(-90F * cell.facing, 0, 1, 0);
+                    GL11.glRotatef(-90F * cell.turnsFromSouth(), 0, 1, 0);
                     GL11.glTranslated(-.5, 1, .5);
                     GL11.glScalef(1, -1, -1);
                     float closed = 1F - (cell.previousLid + (cell.lid - cell.previousLid) * tick);
@@ -272,6 +271,10 @@ public final class RenderExpeditionBoat extends Render {
     }
 
     private static void draw(AxisAlignedBB box, Block block, int meta, boolean luminous) {
+        draw(box, block, meta, luminous, null);
+    }
+
+    private static void draw(AxisAlignedBB box, Block block, int meta, boolean luminous, DeckGrid.Cell cell) {
         double[][] vertices = vertices(box);
         Tessellator mesh = Tessellator.instance;
         mesh.startDrawingQuads();
@@ -279,7 +282,7 @@ public final class RenderExpeditionBoat extends Render {
         for (int side = 0; side < FACES.length; side++) {
             float shade = SHADE[side];
             mesh.setColorOpaque_F(shade, shade, shade);
-            int icon = block.getBlockTextureFromSideAndMetadata(side, meta);
+            int icon = block.getBlockTextureFromSideAndMetadata(cell == null ? side : cell.textureSide(side), meta);
             double u0 = (icon % 16) / 16D;
             double v0 = (icon / 16) / 16D;
             double u1 = u0 + .06245;

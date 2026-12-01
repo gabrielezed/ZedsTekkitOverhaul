@@ -295,7 +295,9 @@ public final class EntityExpeditionBoat extends Entity {
             return true;
         }
         if (stack == null) {
-            if (hit.index < 0 && player.isSneaking() && (machinery.anchored || isStationary() && machinery.gear == 0)) {
+            if (selected != null && selected.hasFront() && player.isSneaking() && isStationary() && !selected.open) {
+                selected.facePlacer(player.rotationYaw - rotationYaw);
+            } else if (hit.index < 0 && player.isSneaking() && (machinery.anchored || isStationary() && machinery.gear == 0)) {
                 machinery.anchored = !machinery.anchored;
                 player.addChatMessage(machinery.anchored ? "Anchor lowered." : "Anchor raised.");
             }
@@ -318,9 +320,7 @@ public final class EntityExpeditionBoat extends Entity {
             return true;
         }
         ShipPose pose = pose();
-        if (block.module == DeckModule.CHEST) {
-            block.facing = MathHelper.floor_double((player.rotationYaw - rotationYaw) / 90D + .5D) & 3;
-        }
+        block.facePlacer(player.rotationYaw - rotationYaw);
         deck.cells[index] = block;
         AxisAlignedBB part = deck.shape(index);
         for (Object value : worldObj.getEntitiesWithinAABBExcludingEntity(this, pose.bounds(part))) {
@@ -377,11 +377,15 @@ public final class EntityExpeditionBoat extends Entity {
 
     boolean compressorIntake() {
         int i = DeckModule.COMPRESSOR.mount;
-        int x = DeckGrid.x(i), z = DeckGrid.z(i);
-        if (deck.cells[DeckGrid.index(x, 0, z + 1)] != null) return false;
+        DeckGrid.Cell compressor = deck.cells[i];
+        if (compressor == null || compressor.module != DeckModule.COMPRESSOR) return false;
+        int x = DeckGrid.x(i) + Facing.offsetsXForSide[compressor.front];
+        int z = DeckGrid.z(i) + Facing.offsetsZForSide[compressor.front];
+        int neighbor = DeckGrid.index(x, 0, z);
+        if (neighbor >= 0 && deck.cells[neighbor] != null) return false;
         ShipPose pose = pose();
-        int wx = MathHelper.floor_double(pose.worldX(x, z + 1)), wy = MathHelper.floor_double(posY + .5),
-                wz = MathHelper.floor_double(pose.worldZ(x, z + 1));
+        int wx = MathHelper.floor_double(pose.worldX(x, z)), wy = MathHelper.floor_double(posY + .5),
+                wz = MathHelper.floor_double(pose.worldZ(x, z));
         return worldObj.blockExists(wx, wy, wz) && worldObj.getBlockMaterial(wx, wy, wz) == Material.air;
     }
 

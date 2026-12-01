@@ -8,9 +8,11 @@ Survival 0.5.1 adds the Abyssal Trench, a deep-ocean biome with fossil formation
 
 ### Offshore Expeditions
 
-![Isometric rendering of a fitted Expedition Boat with a timber deck, Diesel engine, belt, BatBox, compressor, chest and helm](docs/agents/images/offshore-expedition.png)
+![In-game screenshot of an Expedition Boat with a helm, Diesel engine, alternator and onboard equipment](docs/agents/images/offshore-expedition-in-game.png)
 
-Start with an [empty timber hull](docs/agents/images/offshore-empty-hull.png), fit the helm and Diesel engine, and build a deck that suits your expedition. A belt-driven alternator and a BatBox can run either the Air Compressor or a supported IC2 LV machine in the utility bay. Anchor over the dive site, recharge your equipment and return to the same supplies on deck. [Controls, machine list and playtest coordinates](docs/agents/survival-051-beta5.md)
+*Tekkit Dev playtest, captured before the final hull-texture and utility-bay updates.*
+
+Start with an empty timber hull, fit the helm and Diesel engine, and build a deck that suits your expedition. A belt-driven alternator and a BatBox can run either the Air Compressor or a supported IC2 LV machine in the utility bay. Anchor over the dive site, recharge your equipment and return to the same supplies on deck. [Controls, machine list and playtest coordinates](docs/agents/survival-051-beta5.md)
 
 Buried Sunken Observatories contain flooded galleries, finite Enderkin patrols and the Abyssal Custodian. New sanctuaries hold two or three Ender Pearls in a vanilla chest. Historical sites retain the Custodian’s one-pearl defeat reward. Fangfish and diving undead also inhabit open water. [Observatory and test seeds](docs/engineering/sunken-observatory.md) · [Custodian playtest](docs/engineering/abyssal-custodian.md) · [Pearl rules](docs/engineering/ender-pearl-scarcity.md)
 

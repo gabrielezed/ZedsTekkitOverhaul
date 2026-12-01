@@ -57,10 +57,18 @@ public final class ZTOAgent {
     private static volatile WeakReference<ToIntBiFunction<Object, Integer>> oxygenOverlay = new WeakReference<>(null);
     private static volatile WeakReference<BiConsumer<Object[], java.util.List<?>>> expeditionCollision = new WeakReference<>(null);
     private static volatile WeakReference<Consumer<Float>> expeditionPick = new WeakReference<>(null);
+    private static volatile WeakReference<BiConsumer<Object, Boolean>> expeditionUpdates = new WeakReference<>(null);
 
-    public static void registerExpedition(BiConsumer<Object[], java.util.List<?>> collision, Consumer<Float> pick) {
+    public static void registerExpedition(BiConsumer<Object[], java.util.List<?>> collision, Consumer<Float> pick,
+                                          BiConsumer<Object, Boolean> updates) {
         expeditionCollision = new WeakReference<>(collision);
         expeditionPick = new WeakReference<>(pick);
+        expeditionUpdates = new WeakReference<>(updates);
+    }
+
+    public static void expeditionEntityUpdates(Object world, boolean begin) {
+        BiConsumer<Object, Boolean> updates = expeditionUpdates.get();
+        if (updates != null) updates.accept(world, begin);
     }
 
     public static synchronized boolean expeditionActive(ClassLoader loader) {

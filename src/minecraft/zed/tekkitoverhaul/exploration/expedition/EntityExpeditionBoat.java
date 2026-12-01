@@ -249,6 +249,7 @@ public final class EntityExpeditionBoat extends Entity {
                 setPosition(next.x, next.y, next.z);
                 rotationYaw = (next.yaw + 360F) % 360F;
                 if (rider != null) {
+                    if (accepted == 1) ExpeditionHooks.beforeCarry(passenger);
                     Vec3D target = next.world(rider);
                     passenger.boundingBox.offset(target.xCoord - passenger.posX,
                             target.yCoord - passenger.posY, target.zCoord - passenger.posZ);

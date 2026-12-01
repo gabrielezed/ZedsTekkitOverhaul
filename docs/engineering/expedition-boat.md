@@ -12,6 +12,8 @@ Outside supporting water, the hull accelerates downward under gravity, including
 
 The supported player keeps their own velocity and camera orientation. The ship carries deck contact and jumps initiated from deck contact while the player remains within the hull footprint. Helm input temporarily routes the local movement controls to propulsion. Sneaking restores the original player input immediately and the vessel coasts in neutral. The native singleplayer entity and chunk provider own save, reactivation and visibility. The vessel never forces distant chunks to load.
 
+The pinned world entity-update pass (`xd.n()V`) brackets passenger transport. When a ship ticks before its passenger, the passenger's native tick snapshots an already transported position. The end of the pass restores the pre-transport position in both native interpolation histories. When the player ticks first, the native histories already agree with the ship and are used directly. Physics and mouse orientation continue to use the native player state.
+
 The existing OptiFine renderer transformer adds a ship-local pick after native picking (`lr.a(F)V`). The nearest hit wins against native terrain and entity hits. Placement and removal repeat the reach and terrain checks at the authoritative pose. Marked mounts and construction cells consume ordinary held stacks only after installation succeeds. Left-click removes a supported block while stopped. Sneak-right-click places against a module instead of opening it. Unsupported blocks, including unadapted TileEntities, remain in hand.
 
 ## Machinery and resources

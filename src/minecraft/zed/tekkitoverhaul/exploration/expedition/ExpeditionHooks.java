@@ -1,12 +1,15 @@
 package zed.tekkitoverhaul.exploration.expedition;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.src.AxisAlignedBB;
 import net.minecraft.src.Entity;
+import net.minecraft.src.EntityPlayer;
 import net.minecraft.src.ModLoader;
 import net.minecraft.src.MovingObjectPosition;
 import net.minecraft.src.Vec3D;
@@ -22,6 +25,11 @@ final class ExpeditionHooks {
         @Override
         public void accept(Float tick) { pick(tick); }
     };
+    private static final ThreadLocal<TransportFrame> TRANSPORT = new ThreadLocal<TransportFrame>();
+    private static final BiConsumer<Object, Boolean> ENTITY_UPDATES = new BiConsumer<Object, Boolean>() {
+        @Override
+        public void accept(Object world, Boolean begin) { entityUpdates((World) world, begin); }
+    };
 
     private ExpeditionHooks() {}
 
@@ -33,10 +41,57 @@ final class ExpeditionHooks {
             if (!(Boolean) agent.getMethod("expeditionActive", ClassLoader.class).invoke(null, World.class.getClassLoader())) {
                 return false;
             }
-            agent.getMethod("registerExpedition", BiConsumer.class, Consumer.class).invoke(null, COLLISIONS, PICK);
+            agent.getMethod("registerExpedition", BiConsumer.class, Consumer.class, BiConsumer.class)
+                    .invoke(null, COLLISIONS, PICK, ENTITY_UPDATES);
             return true;
         } catch (ReflectiveOperationException unavailable) {
             return false;
+        }
+    }
+
+    static void beforeCarry(EntityPlayer player) {
+        TransportFrame frame = TRANSPORT.get();
+        if (frame != null && frame.world == player.worldObj && !frame.starts.containsKey(player)) {
+            frame.starts.put(player, new PlayerStart(player));
+        }
+    }
+
+    private static void entityUpdates(World world, boolean begin) {
+        if (begin) {
+            if (!world.isRemote && SHIP_WORLDS.containsKey(world)) TRANSPORT.set(new TransportFrame(world));
+            else TRANSPORT.remove();
+            return;
+        }
+        TransportFrame frame = TRANSPORT.get();
+        TRANSPORT.remove();
+        if (frame == null || frame.world != world) return;
+        for (Map.Entry<EntityPlayer, PlayerStart> carried : frame.starts.entrySet()) {
+            EntityPlayer player = carried.getKey();
+            PlayerStart start = carried.getValue();
+            // When the boat moved first, the player's tick captured a position already on the moved deck.
+            if (player.ticksExisted == start.tick || player.isDead || player.worldObj != world) continue;
+            player.prevPosX = player.lastTickPosX = start.x;
+            player.prevPosY = player.lastTickPosY = start.y;
+            player.prevPosZ = player.lastTickPosZ = start.z;
+        }
+    }
+
+    private static final class TransportFrame {
+        final World world;
+        final Map<EntityPlayer, PlayerStart> starts = new IdentityHashMap<EntityPlayer, PlayerStart>();
+
+        TransportFrame(World world) { this.world = world; }
+    }
+
+    private static final class PlayerStart {
+        final int tick;
+        final double x, y, z;
+
+        PlayerStart(EntityPlayer player) {
+            tick = player.ticksExisted;
+            x = player.posX;
+            y = player.posY;
+            z = player.posZ;
         }
     }
 

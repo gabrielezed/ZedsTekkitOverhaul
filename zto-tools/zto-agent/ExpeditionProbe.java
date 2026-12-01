@@ -140,6 +140,7 @@ public final class ExpeditionProbe {
         verifyMachinery(root, world, client, player, config);
         verifyLvBay(root, client, config);
         verifyFall(root, client);
+        verifyPassengerInterpolation(root, client);
     }
 
     private static void verifyItemModels(ZtoConfig config) {
@@ -260,6 +261,52 @@ public final class ExpeditionProbe {
         check(client.s != null && client.s.getClass().getName().startsWith("ic2.platform.Gui"),
                 "onboard machine opens the native IC2 screen");
         return ((gb) client.s).d;
+    }
+
+    private static void verifyPassengerInterpolation(File root, Minecraft client) throws Exception {
+        for (boolean boatFirst : new boolean[] {true, false}) {
+            UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root,
+                    boatFirst ? "expedition-interpolation-ship-first" : "expedition-interpolation-player-first");
+            client.f = world;
+            for (int cx = 16; cx <= 21; cx++) for (int cz = 16; cz <= 21; cz++) world.d(cx, cz);
+            for (int x = 287; x <= 300; x++) for (int z = 287; z <= 300; z++) world.b(x, 60, z, 9, 0);
+            EntityExpeditionBoat boat = new EntityExpeditionBoat(world);
+            boat.c(X, Y, Z, 25, 0);
+            vq player = new vq(client, world, new fc("ExpeditionInterpolation", ""), 0) {
+                @Override public void J_() {
+                    super.B();
+                    b(.06, -.01, 0);
+                }
+            };
+            client.h = player;
+            client.i = player;
+            player.a = new oy();
+            player.c(X, Y, Z, 0, 0);
+            if (boatFirst) check(world.a(boat), "insert ship before player");
+            check(world.a((nn) player), "insert interpolation player");
+            if (!boatFirst) check(world.a(boat), "insert player before ship");
+            field(boat, "speed").setDouble(boat, .55);
+            for (int tick = 0; tick < 5; tick++) {
+                double x = player.o - boat.o, y = player.p - boat.p, z = player.q - boat.q;
+                int playerTick = player.V, boatTick = boat.V;
+                world.n();
+                check(player.V == playerTick + 1 && boat.V == boatTick + 1, "both native entity updates ran");
+                check(Math.abs(boat.q - boat.P) > .3, "the native world tick moved the hull");
+                for (double t : new double[] {0, .25, .5, .75, 1}) {
+                    near(lerp(player.N, player.o, t) - lerp(boat.N, boat.o, t), x + .06 * t, "camera X moves smoothly relative to deck");
+                    near(lerp(player.O, player.p, t) - lerp(boat.O, boat.p, t), y, "camera Y moves smoothly relative to deck");
+                    near(lerp(player.P, player.q, t) - lerp(boat.P, boat.q, t), z, "camera Z moves smoothly relative to deck");
+                    near(lerp(player.l, player.o, t) - lerp(boat.l, boat.o, t), x + .06 * t, "view X interpolates from the same origin");
+                    near(lerp(player.m, player.p, t) - lerp(boat.m, boat.p, t), y, "view Y interpolates from the same origin");
+                    near(lerp(player.n, player.q, t) - lerp(boat.n, boat.q, t), z, "view Z interpolates from the same origin");
+                }
+            }
+        }
+        System.out.println("PASS camera and view interpolation across native ship-first and player-first world ticks");
+    }
+
+    private static double lerp(double from, double to, double t) {
+        return from + (to - from) * t;
     }
 
     private static void verifyFall(File root, Minecraft client) throws Exception {

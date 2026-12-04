@@ -113,9 +113,9 @@ public final class AssaultWorldState extends WorldSavedData {
         int site = siege.getInteger("LastSite");
         long boundary = siege.getLong("LastBoundary");
         String outcome = siege.getString("Outcome");
+        boolean staleOpen = "OPEN".equals(outcome) && (!interrupted || boundary < consumed);
         if (rows.tagCount() < 1 || rows.tagCount() > MAX_COOLDOWNS || site <= 0
-                || boundary > consumed || !outcome.matches("[A-Z_]{2,48}")
-                || ("OPEN".equals(outcome) && (!interrupted || boundary != consumed))) return false;
+                || boundary > consumed || !outcome.matches("[A-Z_]{2,48}") || version == 1 && staleOpen) return false;
         long currentUntil = SiteSiegePolicy.cooldownUntil(boundary);
         long maxUntil = version == 1
                 ? (boundary > Long.MAX_VALUE - LEGACY_COOLDOWN ? Long.MAX_VALUE : boundary + LEGACY_COOLDOWN)
@@ -144,7 +144,8 @@ public final class AssaultWorldState extends WorldSavedData {
         cooldowns.putAll(loaded);
         lastSite = site;
         lastSiteBoundary = boundary;
-        siteOutcome = outcome;
+        // An older reader can advance or close the parent while preserving this optional record opaque.
+        siteOutcome = staleOpen ? "INTERRUPTED_ON_REOPEN" : outcome;
         return true;
     }
 

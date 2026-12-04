@@ -334,6 +334,17 @@ public class SiteSiegeProbe extends SettlementProbe {
         check(saved.g("Boundary") == dusk && saved.m("SiteSiege").f("Version") == 2
                 && "ATTACKERS_GONE".equals(saved.m("SiteSiege").j("Outcome"))
                 && eligibility.invoke(migrated, house, next) == null, "schema 2 preserves migrated admission", here());
+
+        saved.m("SiteSiege").a("Outcome", "OPEN");
+        saved.a("Boundary", next);
+        saved.a("Open", true);
+        migrated.a(saved);
+        ady upgraded = new ady();
+        migrated.b(upgraded);
+        check("BOUNDARY_CONSUMED".equals(eligibility.invoke(migrated, house, next))
+                && eligibility.invoke(migrated, house, next + 8L * LunarSnapshot.DAY) == null
+                && "INTERRUPTED_ON_REOPEN".equals(upgraded.m("SiteSiege").j("Outcome")),
+                "re-upgrade closes an opaque stale siege without replay or storage lockout", here());
     }
 
     private void terminalTransitions(SiegeDirector director, int house) throws Exception {

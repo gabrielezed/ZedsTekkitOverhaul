@@ -413,8 +413,8 @@ public final class SiteSiege {
         if (protection.state == ProtectedInterior.State.PROTECTED) return reject("PROTECTED_INSERTION");
         if (protection.state == ProtectedInterior.State.UNKNOWN) {
             if (protection.reads == 0) return reject("PROTECTION_DEFERRED");
-            if (!"Covered route leaves local search window".equals(protection.reason)
-                    && !"Ambiguous collision geometry".equals(protection.reason))
+            if (protection.cause != ProtectedInterior.Reason.COVERED_SEARCH_LIMIT
+                    && protection.cause != ProtectedInterior.Reason.AMBIGUOUS_COLLISION)
                 return reject("UNCERTAIN_PROTECTION");
         }
         if (!sampler.surfaceAccess(lane, observed.envelope)) return reject(sampler.rejection);
@@ -1256,7 +1256,6 @@ public final class SiteSiege {
     private String unavailable(SiteSnapshot site) {
         if (site == null || site.id <= 0 || site.dimension != 0) return "SITE_UNAVAILABLE";
         if (site.dormant) return "SITE_DORMANT";
-        if (site.perimeterUnresolved && !manual()) return "SITE_FOOTPRINT_UNRESOLVED";
         return usable(site.coverage) ? null : "SITE_" + site.coverage;
     }
 

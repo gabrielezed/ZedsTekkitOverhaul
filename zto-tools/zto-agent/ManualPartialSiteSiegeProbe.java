@@ -4,7 +4,7 @@ import zed.tekkitoverhaul.assault.SiteSiege;
 import zed.tekkitoverhaul.lunar.LunarCalendar;
 import zed.tekkitoverhaul.settlement.SiteSnapshot;
 
-/** Adds the manual admission contract to the historical partial recognition fixture. */
+/** Compares natural and manual admission on the same saved partial factory and exterior. */
 public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
     private ManualPartialSiteSiegeProbe(File root) throws Exception { super(root); }
 
@@ -19,11 +19,12 @@ public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
     }
 
     @SuppressWarnings("unchecked")
-    @Override void onFactoryReopened(int id) {
+    @Override void onFactoryReopened(int id) throws Exception {
         // A deliberately verifiable loaded lane on the south side of the clipped factory.
         for (int x = FAR - 24; x <= FAR + 3; x++) {
             for (int z = AZ + 6; z <= AZ + 28; z++) world.g(x, AY - 1, z, 1);
         }
+        save();
         position(FAR - 5, AY, AZ);
         world.d.add(player);
         world.auditChunks = true;
@@ -38,9 +39,7 @@ public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
                         && active.inserted > 0 && active.progress > 3 && world.chunkMisses == 0,
                 "clipped compound admits a verified local exterior test: " + siegeDetails(active)
                         + " | " + active.requestReason, here());
-        String[] start = active.approach.split(" > ")[0].split(",");
-        check(Integer.parseInt(start[2]) > site.envelope.maxZ + 2 && active.structuralChanges == 0,
-                "insertion remains outside the entire recognized envelope", here());
+        assertExterior(active, site);
         director.cancelTestSiege(world);
         siegeTicks(director, calendar, time + 75, 1);
         check(director.siteSiegeSnapshot(world).request == SiegeDirector.DebugState.CANCELLED
@@ -48,5 +47,33 @@ public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
                 "cancel leaves the clipped compound identity intact", here());
         director.bind(null, null);
         System.out.println("PASS clipped mixed factory manual perimeter from a verified exterior lane " + siegeDetails(active));
+
+        open("partial-owner-factory", false);
+        prepare(FAR - 5, AZ);
+        position(FAR - 5, AY, AZ);
+        ticks(110);
+        world.d.add(player);
+        world.auditChunks = true;
+        long dusk = siegeDusk(0);
+        calendar = siegeCalendar(87, dusk - 1, Long.MIN_VALUE);
+        director = siegeDirector(true, calendar);
+        waitForSiege(director, calendar, dusk);
+        active = director.siteSiegeSnapshot(world);
+        site = settlements.resolve(world, id);
+        check(site.perimeterUnresolved && active.site == id && active.origin == SiteSiege.Origin.NATURAL
+                        && active.inserted > 0 && director.snapshot(world).starts == 0 && world.chunkMisses == 0,
+                "natural dusk admits the same verified clipped site: " + siegeDetails(active), here());
+        assertExterior(active, site);
+        System.out.println("PASS clipped mixed factory natural perimeter from the same saved exterior " + siegeDetails(active));
+        director.bind(null, null);
+    }
+
+    private void assertExterior(SiteSiege.Snapshot active, SiteSnapshot site) {
+        String[] start = active.approach.split(" > ")[0].split(",");
+        int x = Integer.parseInt(start[0]), z = Integer.parseInt(start[2]);
+        boolean outside = x < site.envelope.minX - 2 || x > site.envelope.maxX + 2
+                || z < site.envelope.minZ - 2 || z > site.envelope.maxZ + 2;
+        check(outside && active.structuralChanges == 0 && active.entranceChanges == 0,
+                "insertion remains outside the entire recognized envelope without breaching", here());
     }
 }

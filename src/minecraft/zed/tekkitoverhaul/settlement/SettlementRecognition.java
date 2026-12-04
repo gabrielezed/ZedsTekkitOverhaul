@@ -630,11 +630,11 @@ public final class SettlementRecognition implements SiteQueries {
      */
     @Override public ProtectedInterior.Assessment protection(World context, int x, int y, int z) {
         if (!available(context) || !ProvenanceStore.valid(x, y, z))
-            return ProtectedInterior.unknown(x, y, z, "World or position unavailable");
+            return ProtectedInterior.unknown(x, y, z, ProtectedInterior.Reason.UNAVAILABLE);
         if (localProtection != null && localProtection.x == x && localProtection.y == y && localProtection.z == z)
             return localProtection;
         if (!protectionSlot || survey.reads != 0)
-            return ProtectedInterior.unknown(x, y, z, "Protection budget reserved until an idle survey tick");
+            return ProtectedInterior.unknown(x, y, z, ProtectedInterior.Reason.DEFERRED);
         protectionSlot = false;
         localProtection = interior.assess(world, x, y, z);
         return localProtection;

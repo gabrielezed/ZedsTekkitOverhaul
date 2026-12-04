@@ -84,6 +84,7 @@ public class SettlementProbe implements ISaveEventHandler {
             }
             if (args.length == 2 && "protection".equals(args[1])) {
                 probe.protection();
+                probe.occupationProfile();
                 System.exit(0);
             }
             probe.suspendedCabins();
@@ -1154,6 +1155,28 @@ public class SettlementProbe implements ISaveEventHandler {
                 sample.extent, sample.component, sample.clipping, sample.cover, sample.anchorCover,
                 sample.workbench.found, sample.workbench.associated, sample.workbench.opened,
                 sample.furnace.found, sample.furnace.associated, sample.furnace.opened, sample.assessment, sample.reason);
+    }
+
+    private void occupationProfile() throws Exception {
+        String[] cases = {"center", "edge", "corner"};
+        int[] playerX = {352, 384, 384};
+        int[] playerZ = {352, 352, 384};
+        for (int i = 0; i < cases.length; ++i) {
+            open("occupation-" + cases[i], false);
+            int x = playerX[i], z = playerZ[i];
+            prepare(x, z);
+            room(x - 2, Y, z - 2, true);
+            position(x, Y, z);
+            walk();
+            position(x, Y, z);
+            ticks(4800);
+            TerritorialActivityService.Snapshot activity = territory.snapshot(world, player);
+            Snapshot cabin = here();
+            check(activity.presence == 24, "identical stationary occupation saturates the resident cell", cabin);
+            System.out.printf("Occupation %s: position=%d,%d presence=%d blended=%d threat=%d site=%d state=%s%n",
+                    cases[i], x, z, activity.presence, activity.threat.activity, activity.threat.threat,
+                    cabin.id, cabin.state);
+        }
     }
 
     private void lowCabin(String name, int feet) throws Exception {

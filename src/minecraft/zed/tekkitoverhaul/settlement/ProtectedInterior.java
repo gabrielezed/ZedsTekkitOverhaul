@@ -8,14 +8,33 @@ public final class ProtectedInterior {
     public enum State { PROTECTED, EXPOSED, UNKNOWN }
     public enum Evidence { YES, NO, UNKNOWN }
 
+    public enum Reason {
+        UNAVAILABLE("World or position unavailable"),
+        DEFERRED("Protection budget reserved until an idle survey tick"),
+        NO_STANDING_SPACE("Point lacks clear standing space"),
+        OPEN_OVERHEAD("Open overhead within local window"),
+        EXTERIOR_ROUTE("Passable route to uncovered space"),
+        COVERED_SEARCH_LIMIT("Covered route leaves local search window"),
+        AMBIGUOUS_COLLISION("Ambiguous collision geometry"),
+        ENCLOSED("Cover and no passable local exterior route"),
+        TERRAIN_UNAVAILABLE("Terrain unavailable"),
+        READ_LIMIT("Protection read budget exhausted"),
+        VERTICAL_SEARCH_LIMIT("Vertical route leaves local search window");
+
+        private final String label;
+
+        Reason(String label) { this.label = label; }
+    }
+
     public static final class Assessment {
         public final int x, y, z, reads;
         public final State state;
         public final Evidence overhead, enclosure, exteriorRoute;
         public final String reason;
+        public final Reason cause;
 
         Assessment(int x, int y, int z, int reads, State state, Evidence overhead, Evidence enclosure,
-                   Evidence exteriorRoute, String reason) {
+                   Evidence exteriorRoute, Reason cause) {
             this.x = x;
             this.y = y;
             this.z = z;
@@ -24,7 +43,8 @@ public final class ProtectedInterior {
             this.overhead = overhead;
             this.enclosure = enclosure;
             this.exteriorRoute = exteriorRoute;
-            this.reason = reason;
+            this.cause = cause;
+            reason = cause.label;
         }
     }
 
@@ -40,7 +60,7 @@ public final class ProtectedInterior {
     private boolean uncertain, boundary;
     private World world;
 
-    static Assessment unknown(int x, int y, int z, String reason) {
+    static Assessment unknown(int x, int y, int z, Reason reason) {
         return new Assessment(x, y, z, 0, State.UNKNOWN, Evidence.UNKNOWN, Evidence.UNKNOWN, Evidence.UNKNOWN, reason);
     }
 
@@ -57,16 +77,16 @@ public final class ProtectedInterior {
         try {
             overhead = overhead(0, 0, 0);
             if (!occupiable(0, 0, 0, 0, 0)) {
-                return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, "Point lacks clear standing space");
+                return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, Reason.NO_STANDING_SPACE);
             }
             if (overhead == Evidence.NO) {
-                return result(State.EXPOSED, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, "Open overhead within local window");
+                return result(State.EXPOSED, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, Reason.OPEN_OVERHEAD);
             }
             enqueue(0, 0, 0);
             for (int head = 0; head < tail; head++) {
                 int i = queue[head], px = i % WIDTH - RADIUS, pz = i / WIDTH % WIDTH - RADIUS, py = i / (WIDTH * WIDTH) + LOW;
                 if (overhead(px, py, pz) == Evidence.NO) {
-                    return result(State.EXPOSED, overhead, Evidence.NO, Evidence.YES, "Passable route to uncovered space");
+                    return result(State.EXPOSED, overhead, Evidence.NO, Evidence.YES, Reason.EXTERIOR_ROUTE);
                 }
                 for (int direction = 0; direction < DX.length; direction++) {
                     int dx = DX[direction], dz = DZ[direction];
@@ -77,11 +97,11 @@ public final class ProtectedInterior {
             }
             if (boundary || uncertain || overhead == Evidence.UNKNOWN) {
                 return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN,
-                        boundary ? "Covered route leaves local search window" : "Ambiguous collision geometry");
+                        boundary ? Reason.COVERED_SEARCH_LIMIT : Reason.AMBIGUOUS_COLLISION);
             }
-            return result(State.PROTECTED, overhead, Evidence.YES, Evidence.NO, "Cover and no passable local exterior route");
+            return result(State.PROTECTED, overhead, Evidence.YES, Evidence.NO, Reason.ENCLOSED);
         } catch (Incomplete incomplete) {
-            return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, incomplete.getMessage());
+            return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, incomplete.reason);
         } finally {
             this.world = null;
         }
@@ -207,15 +227,19 @@ public final class ProtectedInterior {
     private static int kind(int shape) { return shape & 15; }
     private static int index(int x, int y, int z) { return ((y - LOW) * WIDTH + z + RADIUS) * WIDTH + x + RADIUS; }
 
-    private Assessment result(State state, Evidence overhead, Evidence enclosure, Evidence exteriorRoute, String reason) {
+    private Assessment result(State state, Evidence overhead, Evidence enclosure, Evidence exteriorRoute, Reason reason) {
         return new Assessment(x, y, z, reads, state, overhead, enclosure, exteriorRoute, reason);
     }
 
     private static final class Incomplete extends RuntimeException {
-        static final Incomplete TERRAIN = new Incomplete("Terrain unavailable");
-        static final Incomplete BUDGET = new Incomplete("Protection read budget exhausted");
-        static final Incomplete WINDOW = new Incomplete("Vertical route leaves local search window");
+        static final Incomplete TERRAIN = new Incomplete(Reason.TERRAIN_UNAVAILABLE);
+        static final Incomplete BUDGET = new Incomplete(Reason.READ_LIMIT);
+        static final Incomplete WINDOW = new Incomplete(Reason.VERTICAL_SEARCH_LIMIT);
+        final Reason reason;
 
-        private Incomplete(String message) { super(message, null, false, false); }
+        private Incomplete(Reason reason) {
+            super(reason.label, null, false, false);
+            this.reason = reason;
+        }
     }
 }

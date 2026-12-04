@@ -8,8 +8,8 @@ The audit's baseline classifications and runtime observations carry forward beca
 
 | Finding | Original severity | Applicability and source concern | Candidate | Resolution, evidence and status |
 | --- | --- | --- | --- | --- |
-| F01 | High | `AssaultWorldState` writes an integer in place of unreadable optional data. | C1 | Preserve the opaque tag and keep siege admission closed. Baseline source and audit reproduction. INVESTIGATING. |
-| F02 | High | `NaturalSpawnProbe` confounds native overshoot and the boosted bound. | C1 | Assert guard operands and matching insertion deltas. Audit reproduced 91 vs 134. INVESTIGATING. |
+| F01 | High | `AssaultWorldState` wrote an integer in place of unreadable optional data. | C1 | Native old-schema, replay, opaque malformed tag and ordinary assault dirty/save/reopen passed. The future payload was recovered byte-for-byte as an NBT value. VERIFIED. |
+| F02 | High | `NaturalSpawnProbe` conflated native overshoot and the boosted bound. | C1 | Pinned probes check pass-entry and boosted insertion contracts, with independently recorded native density and successful insertions. VERIFIED for the matched fixture. |
 | F03 | High | `SiteSiegePolicy` limits frequency and `SiteSiege` rejects unresolved footprints for natural admission. | C2–C3 | Capture baseline and verify cadence and conservative frontage independently. Natural incidence unknown. OPEN. |
 | F04 | High | `SiteSiege` commits and warns before spawning, and contact is distinct from insertion. | C2 | Trace the lifecycle through resolution. Empty warning incidence unknown. OPEN. |
 | F05 | High | Local calendar, territory, siege and boat depend on one observer or client input. | C5 | Separate authority and input seams. Dedicated signatures are prior evidence only. OPEN. |
@@ -18,12 +18,12 @@ The audit's baseline classifications and runtime observations carry forward beca
 | F08 | Medium | Protection reasons are consumed as presentation text. Vault and wide-cover cases remain uncertain. | C3–C5 | Use typed causes and compare representative structures. OPEN. |
 | F09 | Medium | Combat depends on the selected part. Persistent survivors can outlive census observations. | C3–C4 | Track arrival, local defender continuity, retreat and repeated survivor load. OPEN. |
 | F10 | Medium | Industrial relevance depends on multiple role, route and native commit gates. | C4 | Compare native interference and recovery across single-feed and redundant systems. Natural incidence unknown. OPEN. |
-| F11 | Medium | `ThiefTrail` custody spans independently saved player, map and chunk state. | C1–C4 | Reproduce mixed-save outcomes before reconciling by claim token. Audit verified clean recovery only. INVESTIGATING. |
+| F11 | Medium | `ThiefTrail` custody spans independently saved player, map and chunk state. | C1–C4 | Clean recovery and the loaded tagged-drop split now conserve the item. Independent rollback of the initial debit still reproduces both duplication and loss. A moved or consumed drop can remain ambiguous. PARTIALLY_VERIFIED. |
 | F12 | Medium | Dense `ProvenanceStore` saves and coupled `SiteSiege` concerns. | C5 | Measure distinct workloads before extracting or optimizing. Production incidence unknown. OPEN. |
 | F13 | Medium | Deck-local effects and generated machinery have distinct world-query ownership. | C5–C6 | Compare cabin, open deck, dock and refurbished ruins. Cross-system gameplay remains unverified. OPEN. |
-| F14 | Medium | `AerialEcology.Snapshot` attributes site support to Lunar. | C1 | Attribute from the existing admission origin. Baseline source checked. INVESTIGATING. |
+| F14 | Medium | `AerialEcology.Snapshot` attributed site support to Lunar. | C1 | Native ordinary wildlife, natural Player Assault and daytime manual Site Siege identify distinct origins. VERIFIED headlessly. |
 | F15 | Medium | Provenance, site and history capacity limits and loaded population scans. | C3–C5 | Measure and expose eviction/refusal without ID reuse. Long-world incidence unknown. OPEN. |
-| F16 | High | `LunarAerialProbe` terminates before even the first ground window closes. | C1–C2 | Observe complete deployment and report early contact and native rejection independently. Audit reproduced 104 light rejections before tick 350. INVESTIGATING. |
+| F16 | High | `LunarAerialProbe` terminated before even the first ground window closed. | C1–C2 | Bounded three-wave observation logs reservation, native rejection, first insertion and terminal state. A separate native combat sample reports first damage. VERIFIED for the controlled fixture. Natural encounter frequency remains open in C2. |
 
 ## 2026-12-04 · C1 opened at f14bd44
 
@@ -44,3 +44,21 @@ The first pack attempt exposed RetroGuard's erased signatures in new probe code.
 The focused thief probe reproduced three failures from three identical starting items. A newer map and stale player snapshot yielded four after recovery. A newer player and missing claim yielded two. A newer saved native drop and stale live claim yielded four. The fixture uses native player NBT snapshots, native MapStorage and native chunk save and reload. It leaves the original resource and metadata intact in the clean case. No real player save was involved.
 
 The narrow F11 patch records the existing token in native loose-item metadata and looks for it in the bounded release area. This addresses a loaded surviving drop only. A receipt stored solely in the player ForgeData would disappear across the pinned native respawn path, which recreates the player and copies selected vanilla fields. A receipt must survive normal respawn and distinguish an uncommitted debit from an already consumed release before it can safely reconcile the remaining two splits. Next action is to verify the tagged-drop repair and keep unresolved conservation defects visible in C1 acceptance.
+
+## 2026-12-04 · C1 candidate b3a3a1b
+
+`build-and-deploy.bat` passed again at `b3a3a1ba336a5447026b47247a03568754969d28`. The untracked owner draft accounted for the build's dirty flag. The published archives and the isolated staged Prism install matched mod SHA-256 `5d272c7c15bf76c32bb68675c3b3f4b4c33e45478eb98b8203bd8a34b7067fd3` and agent SHA-256 `aaa30baa28cdad743fda323902a2ab37546a82eaa7f11877e4f9f5a11dcf8571`. Profile `local-dev` kept the baseline fingerprint. No owner instance was changed.
+
+`test-zto-agent.ps1 -Focus thief` passed clean recovery and the new token check. The newer-chunk case reopened at two inventory items plus one native drop, down from four total before the fix. The newer-map and newer-player cases still yielded four and two respectively. These are known conservation failures even when the probe exits successfully. A future acquisition protocol should use one native commit owner for the debit and receipt. Preserve legacy claims and ordinary native drop pickup semantics. A release recovered from an unloaded or consumed item has separate evidence needs.
+
+`-Focus natural-spawn` yielded 82 quiet versus 134 occupied. The exact-pair full run independently yielded 83 versus 134, with a vanilla cap of 79. Both runs passed the per-pass checks. `-Focus expedition` and `-Focus underwater` passed native integration. Review of the compatibility matrix confirms owner graphical checks remain NOT RUN.
+
+The owner configuration explicitly enables `experimentalEnderkinEncounters`. Fresh defaults disable it. Both enable natural Site Siege. Keep these profiles distinct when collecting the first natural C2 baseline. Existing controlled dusk probes establish placement and admission results in their own fixtures. They do not measure naturally experienced frequency over consecutive days.
+
+The full pinned `test-zto-agent.ps1 -Pack` runner completed with exit 0 on the exact pair above. The Normal lunar fixture recorded four ground deployments by tick 350, eight total, one air slot, 62 native light rejections, first ground insertion at tick 200 and `RESOLVED/ENCOUNTER_TIMEOUT`. The native combat sample observed first defender damage at tick 152. The pre-drop-fix pack run also reached final resolution, with first insertion at tick 300. These are controlled deployment and combat observations. The same candidate also passed `-Focus trench` and `-Focus custodian` for generation, disk restoration, structure and reward behavior.
+
+### C1 checkpoint
+
+F01, F02, F14 and the F16 verification defect are verified in the pinned headless scope. F11 remains open for inventory-versus-custody rollback after the bounded repair. Keep the candidate in review, preserve the two negative conservation observations and exclude any claim of transactional crash safety. An owner review should exercise the three origins in the Debug Hub from marked disposable worlds only. The existing [manual siege checklist](survival-040-alpha2.md) describes the daytime request and cancellation path. Owner visual acceptance is NOT RUN.
+
+The next independent implementation action is the C2 natural baseline, before cadence or balance changes. Use pinned default terrain and the normal scheduler under the two recorded configurations. Capture occupied dusk, recognition, approach, reservation, warning, insertion, first contact and release. Continue F11 acquisition work before release readiness and preserve the existing native pickup contract while investigating.

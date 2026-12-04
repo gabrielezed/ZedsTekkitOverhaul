@@ -1,6 +1,7 @@
 import java.io.File;
 import java.nio.file.Path;
 import java.util.logging.Logger;
+import zed.tekkitoverhaul.assault.AssaultDiagnostics;
 import zed.tekkitoverhaul.assault.SiegeDirector;
 import zed.tekkitoverhaul.assault.SiteSiege;
 import zed.tekkitoverhaul.config.ZtoConfig;
@@ -71,6 +72,8 @@ public final class NaturalLunarBaselineProbe extends SettlementProbe {
                 config.lunarPatrols, config.lunarOutdoorLightPressure, config.experimentalEnderkinEncounters);
         director.attachAerialEcology(aerial);
         director.attachSites(config.experimentalSiteSieges, config.siteSiegeStructuralBreaching, settlements);
+        AssaultDiagnostics diagnostics = new AssaultDiagnostics(300);
+        director.setDiagnostics(diagnostics);
         director.bind(world, calendar.view());
 
         System.out.printf("Campaign %s seed=%d site=%d at %d,%d,%d Normal Enderkin=%s territoryRoster=%s days=%d%n",
@@ -121,10 +124,17 @@ public final class NaturalLunarBaselineProbe extends SettlementProbe {
                                 + "siteAttempts=%d siteInserted=%d siteArrivals=%d siteResult=%s/%s "
                                 + "assaultStarts=%d assaultWarnings=%d attempts=%d ground=%d airSlots=%d assaultResult=%s/%s firstDamageAnySource=%d%n",
                         profile, site.opportunity, site.site, site.validRoutes, site.candidates, site.phase, siteWarnings,
-                        site.attempts, site.inserted, site.arrivals, site.rejection, site.outcome,
+                        site.attempts, site.inserted, site.arrivals, site.objectiveOutcome, site.outcome,
                         majorStarts, assaultWarnings, majorStarts == 0 ? 0 : assault.attempts,
                         majorStarts == 0 ? 0 : assault.spawns.size(),
                         majorStarts == 0 ? 0 : assault.aerialAllocation, assault.state, assault.reason, firstDamage);
+                for (Object event : diagnostics.history()) {
+                    String line = event.toString();
+                    if (!line.contains("] SITE_SIEGE | ")) continue;
+                    long timestamp = Long.parseLong(line.substring(1, line.indexOf(']')));
+                    if (timestamp >= time - LunarSnapshot.NIGHT_END + LunarSnapshot.NIGHT_START)
+                        System.out.println(line);
+                }
             }
         }
         System.out.printf("Campaign complete profile=%s fullMoons=%d occupiedDusks=%d recognizedDusks=%d%n",

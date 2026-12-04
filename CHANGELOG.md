@@ -5,6 +5,8 @@
 - Preserve unreadable optional Site Siege data through ordinary assault saves and keep the shared consumed boundary.
 - Attribute ordinary wildlife, Player Assault and Site Siege aerial encounters to their respective origins.
 - Identify a still-loaded Thief drop by claim token when the native chunk is newer than the trail save.
+- Offer a natural Site Siege opportunity every Full Moon and let the same site qualify on the next cycle. Preserve the shared dusk watermark and migrate historical site cooldowns.
+- Show siege eligibility, warning, native deployment, arrival and resolution in developer diagnostics.
 
 ## 0.5.1-beta.5 — Offshore Expeditions
 

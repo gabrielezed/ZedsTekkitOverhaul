@@ -13,10 +13,13 @@ import net.minecraft.src.NBTTagCompound;
 import net.minecraft.src.NBTTagLong;
 import net.minecraft.src.World;
 import net.minecraft.src.WorldSavedData;
+import zed.tekkitoverhaul.lunar.LunarSnapshot;
 
 /** One high-water mark keyed by the vanilla night boundary, independent of phase adjustments. */
 public final class AssaultWorldState extends WorldSavedData {
     private static final String KEY = "zto_player_assault";
+    private static final int SIEGE_VERSION = 2;
+    private static final long LEGACY_COOLDOWN = 16L * LunarSnapshot.DAY;
     long consumed = Long.MIN_VALUE;
     boolean interrupted;
     private static final int MAX_COOLDOWNS = 128;
@@ -99,11 +102,13 @@ public final class AssaultWorldState extends WorldSavedData {
         if (!tag.hasKey("SiteSiege")) return true;
         if (!(tag.getTag("SiteSiege") instanceof NBTTagCompound)) return false;
         NBTTagCompound siege = tag.getCompoundTag("SiteSiege");
-        if (!(siege.getTag("Version") instanceof NBTTagInt) || siege.getInteger("Version") != 1
+        if (!(siege.getTag("Version") instanceof NBTTagInt)
                 || !(siege.getTag("Cooldowns") instanceof NBTTagList)
                 || !(siege.getTag("LastSite") instanceof NBTTagInt)
                 || !(siege.getTag("LastBoundary") instanceof NBTTagLong)
                 || !(siege.getTag("Outcome") instanceof NBTTagString)) return false;
+        int version = siege.getInteger("Version");
+        if (version != 1 && version != SIEGE_VERSION) return false;
         NBTTagList rows = siege.getTagList("Cooldowns");
         int site = siege.getInteger("LastSite");
         long boundary = siege.getLong("LastBoundary");
@@ -111,6 +116,10 @@ public final class AssaultWorldState extends WorldSavedData {
         if (rows.tagCount() < 1 || rows.tagCount() > MAX_COOLDOWNS || site <= 0
                 || boundary > consumed || !outcome.matches("[A-Z_]{2,48}")
                 || ("OPEN".equals(outcome) && (!interrupted || boundary != consumed))) return false;
+        long currentUntil = SiteSiegePolicy.cooldownUntil(boundary);
+        long maxUntil = version == 1
+                ? (boundary > Long.MAX_VALUE - LEGACY_COOLDOWN ? Long.MAX_VALUE : boundary + LEGACY_COOLDOWN)
+                : currentUntil;
         Map<Integer, Long> loaded = new TreeMap<Integer, Long>();
         for (int i = 0; i < rows.tagCount(); i++) {
             if (!(rows.tagAt(i) instanceof NBTTagCompound)) return false;
@@ -119,10 +128,19 @@ public final class AssaultWorldState extends WorldSavedData {
                 return false;
             int id = row.getInteger("Site");
             long until = row.getLong("Until");
-            if (id <= 0 || until > SiteSiegePolicy.cooldownUntil(boundary) || loaded.put(id, until) != null)
+            if (id <= 0 || until > maxUntil || loaded.put(id, until) != null)
                 return false;
         }
-        if (!Long.valueOf(SiteSiegePolicy.cooldownUntil(boundary)).equals(loaded.get(site))) return false;
+        if (!Long.valueOf(maxUntil).equals(loaded.get(site))) return false;
+        if (version == 1) {
+            long reduction = LEGACY_COOLDOWN - SiteSiegePolicy.COOLDOWN;
+            for (Map.Entry<Integer, Long> row : loaded.entrySet()) {
+                long until = row.getValue();
+                // Saturated legacy values can no longer identify their original reservation.
+                row.setValue(row.getKey() == site || until == Long.MAX_VALUE ? currentUntil
+                        : Math.max(Long.MIN_VALUE + reduction, until) - reduction);
+            }
+        }
         cooldowns.putAll(loaded);
         lastSite = site;
         lastSiteBoundary = boundary;
@@ -139,7 +157,7 @@ public final class AssaultWorldState extends WorldSavedData {
             tag.setTag("SiteSiege", unreadableSiege.copy());
         } else if (lastSite > 0) {
             NBTTagCompound siege = new NBTTagCompound();
-            siege.setInteger("Version", 1);
+            siege.setInteger("Version", SIEGE_VERSION);
             siege.setInteger("LastSite", lastSite);
             siege.setLong("LastBoundary", lastSiteBoundary);
             siege.setString("Outcome", siteOutcome);

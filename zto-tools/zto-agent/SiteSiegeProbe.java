@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import zed.tekkitoverhaul.assault.AssaultDiagnostics;
 import zed.tekkitoverhaul.assault.AssaultWorldState;
 import zed.tekkitoverhaul.assault.SiegeDirector;
 import zed.tekkitoverhaul.assault.SiteSiege;
@@ -75,7 +76,7 @@ public class SiteSiegeProbe extends SettlementProbe {
         check(director.snapshot(world).starts == 1 && "DISABLED".equals(director.siteSiegeSnapshot(world).eligibility),
                 "disabled siege leaves a recognized house on the legacy path", here());
 
-        // Advance the real lunar authority to a deterministic eligible residue in this marked fixture.
+        // Use the historical fixture's dusk so old and current artifacts can be compared on the same terrain.
         dusk = siegeDusk(3);
         director.bind(null, null);
         calendar = siegeCalendar(3, dusk - 1, Long.MIN_VALUE);
@@ -124,7 +125,7 @@ public class SiteSiegeProbe extends SettlementProbe {
                 "native ranged combat resumes after arrival: " + siegeDetails(active), here());
         endSamples("open-walled-house");
         long cooldown = active.cooldownUntil;
-        check(cooldown == dusk + 16L * LunarSnapshot.DAY, "two-cycle cooldown", here());
+        check(cooldown == dusk + 8L * LunarSnapshot.DAY, "cooldown reaches the next Full Moon", here());
         System.out.println("PASS native site movement " + siegeDetails(active) + " | chunk misses " + world.chunkMisses
                 + " | recognition peak " + here().peakReads);
         measureSave();
@@ -157,7 +158,8 @@ public class SiteSiegeProbe extends SettlementProbe {
         check("SITE_COOLDOWN".equals(director.siteSiegeSnapshot(world).rejection)
                         && director.snapshot(world).starts == 1,
                 "persisted site cooldown preserves fallback on a distinct eligible boundary", here());
-        System.out.println("PASS disabled and missing-site fallback, mutual exclusion, reopen, two-cycle cooldown, replay");
+        verifyLegacyCooldown(house, dusk);
+        System.out.println("PASS disabled and missing-site fallback, mutual exclusion, reopen, legacy cooldown migration, replay");
 
         open("siege-sealed", false);
         prepare(X, Z);
@@ -269,7 +271,7 @@ public class SiteSiegeProbe extends SettlementProbe {
         check(legacy.equals(roundtrip), "malformed optional NBT remains opaque", here());
 
         ady future = new ady();
-        future.a("Version", 2);
+        future.a("Version", 99);
         ady futureHistory = new ady();
         futureHistory.a("Unrecognized", new byte[] {1, -2, 3});
         future.a("History", futureHistory);
@@ -298,6 +300,40 @@ public class SiteSiegeProbe extends SettlementProbe {
         check(dusk == roundtrip.g("Boundary") && future.equals(roundtrip.m("SiteSiege")),
                 "re-upgrade can read the original future payload after ordinary assault dirty/save/reopen", here());
         System.out.println("PASS legacy major NBT, malformed data and native future payload preservation");
+    }
+
+    private void verifyLegacyCooldown(int house, long dusk) throws Exception {
+        ady parent = new ady();
+        parent.a("Boundary", dusk);
+        parent.a("Open", false);
+        ady legacy = new ady();
+        legacy.a("Version", 1);
+        legacy.a("LastSite", house);
+        legacy.a("LastBoundary", dusk);
+        legacy.a("Outcome", "ATTACKERS_GONE");
+        no rows = new no();
+        ady row = new ady();
+        row.a("Site", house);
+        row.a("Until", dusk + 16L * LunarSnapshot.DAY);
+        rows.a(row);
+        legacy.a("Cooldowns", rows);
+        parent.a("SiteSiege", legacy);
+
+        AssaultWorldState migrated = new AssaultWorldState("zto_player_assault");
+        migrated.a(parent);
+        Method eligibility = AssaultWorldState.class.getDeclaredMethod("siegeEligibility", int.class, long.class);
+        eligibility.setAccessible(true);
+        long next = dusk + 8L * LunarSnapshot.DAY;
+        check("BOUNDARY_CONSUMED".equals(eligibility.invoke(migrated, house, dusk))
+                && "SITE_COOLDOWN".equals(eligibility.invoke(migrated, house, next - 1))
+                && eligibility.invoke(migrated, house, next) == null,
+                "legacy cooldown is migrated without replay or skipping the next Full Moon", here());
+        ady saved = new ady();
+        migrated.b(saved);
+        migrated.a(saved);
+        check(saved.g("Boundary") == dusk && saved.m("SiteSiege").f("Version") == 2
+                && "ATTACKERS_GONE".equals(saved.m("SiteSiege").j("Outcome"))
+                && eligibility.invoke(migrated, house, next) == null, "schema 2 preserves migrated admission", here());
     }
 
     private void terminalTransitions(SiegeDirector director, int house) throws Exception {
@@ -495,11 +531,18 @@ public class SiteSiegeProbe extends SettlementProbe {
         dusk = siegeDusk(3);
         calendar = siegeCalendar(51, dusk - 1, dusk - LunarSnapshot.DAY);
         director = siegeDirector(true, calendar);
+        AssaultDiagnostics diagnostics = new AssaultDiagnostics(64);
+        director.setDiagnostics(diagnostics);
         siegeTicks(director, calendar, dusk, 48);
         SiteSiege.Snapshot waiting = director.siteSiegeSnapshot(world);
         check(waiting.kind == SiegeDirector.EncounterKind.SITE_SIEGE && waiting.site == site && waiting.inserted == 0
                         && "WAITING_FOR_DARKNESS".equals(waiting.eligibility) && waiting.cooldownUntil > dusk,
                 "validated geometry commits before dusk fallback deadline", here());
+        String warningTrace = diagnostics.history().toString();
+        int reserved = warningTrace.indexOf("Reserved boundary");
+        int warned = warningTrace.indexOf("Warning issued");
+        check(reserved >= 0 && warned > reserved && !warningTrace.contains("First native insertion"),
+                "reservation and warning precede native deployment", here());
         toggle(X, Y, Z + 2);
         siegeTicks(director, calendar, dusk + 48, 1050);
         SiteSiege.Snapshot blocked = director.siteSiegeSnapshot(world);

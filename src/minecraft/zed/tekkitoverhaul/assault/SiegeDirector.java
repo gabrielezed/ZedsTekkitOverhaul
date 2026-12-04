@@ -104,6 +104,7 @@ public final class SiegeDirector implements LunarService.Listener {
     public void attachSites(boolean siteSieges, boolean structuralBreaching, SiteQueries sites) {
         siteSiege = new SiteSiege(enabled && siteSieges, structuralBreaching, sites);
         siteSiege.attachAerialEcology(aerialEcology);
+        siteSiege.setDiagnostics(diagnostics);
     }
 
     public SiteSiege.Snapshot siteSiegeSnapshot(World context) {
@@ -283,6 +284,7 @@ public final class SiegeDirector implements LunarService.Listener {
 
     public void setDiagnostics(AssaultDiagnostics diagnostics) {
         this.diagnostics = diagnostics;
+        if (siteSiege != null) siteSiege.setDiagnostics(diagnostics);
     }
 
     @Override
@@ -347,10 +349,7 @@ public final class SiegeDirector implements LunarService.Listener {
                     pending = boundary;
                     return;
                 }
-                if (decision == SiteSiege.Admission.COMMITTED) {
-                    if (diagnostics != null) diagnostics.assault(world.getWorldTime(), "Site siege admitted");
-                    return;
-                }
+                if (decision == SiteSiege.Admission.COMMITTED) return;
             }
             territorialAdaptation = adaptPlayerAssault && territory != null;
             admissionThreat = territorialAdaptation ? territory.assess(world, player) : null;

@@ -141,6 +141,9 @@ final class GuiSiteSiege extends GuiScreen {
         rows.add("Cooldown " + cooldown(view.cooldownUntil, lunar));
         rows.add("Territorial Threat " + (view.liveThreat < 0 ? "-" : view.liveThreat)
                 + " live | " + (view.threat < 0 ? "-" : view.threat) + " at admission");
+        if (view.threat >= 0)
+            rows.add("Environment " + view.environmentalThreat + " | occupation " + view.territorialThreat
+                    + (view.pointsToNextTier == 0 ? " | highest natural tier" : " | next natural tier +" + view.pointsToNextTier));
         rows.add("Routes " + view.validRoutes + " valid / " + view.failedRoutes + " failed | " + view.planningColumns + " samples");
         rows.add("Reassessment " + view.reassessments + " | " + view.reassessment);
         rows.add("Native despawns " + view.nativeDespawns);

@@ -62,3 +62,7 @@ The full pinned `test-zto-agent.ps1 -Pack` runner completed with exit 0 on the e
 F01, F02, F14 and the F16 verification defect are verified in the pinned headless scope. F11 remains open for inventory-versus-custody rollback after the bounded repair. Keep the candidate in review, preserve the two negative conservation observations and exclude any claim of transactional crash safety. An owner review should exercise the three origins in the Debug Hub from marked disposable worlds only. The existing [manual siege checklist](survival-040-alpha2.md) describes the daytime request and cancellation path. Owner visual acceptance is NOT RUN.
 
 The next independent implementation action is the C2 natural baseline, before cadence or balance changes. Use pinned default terrain and the normal scheduler under the two recorded configurations. Capture occupied dusk, recognition, approach, reservation, warning, insertion, first contact and release. Continue F11 acquisition work before release readiness and preserve the existing native pickup contract while investigating.
+
+## 2026-12-04 · C2 measurement opened at 0163461
+
+C1 is under review in [draft PR #66](https://github.com/gabrielezed/ZedsTekkitOverhaul/pull/66). Its documented custody failure remains open. Start C2 on a separate branch with a scripted occupied cabin on native Default terrain. Keep the current scheduler for the baseline, and count only native contiguous boundaries. The script's preparation and observation are controlled inputs. A paired run is evidence for its seed and observer schedule.

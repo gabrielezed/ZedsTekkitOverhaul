@@ -1222,11 +1222,15 @@ public class SettlementProbe implements ISaveEventHandler {
     }
 
     void open(String name, boolean structures) throws Exception {
+        open(name, new fj(32021L, 0, structures, false, vx.c));
+    }
+
+    void open(String name, fj settings) throws Exception {
         territory.bind(null);
         provenance.bind(null);
         settlements.bind(null);
         Path marker = new File(root, name + "/.zto-disposable").toPath();
-        Fixture incoming = new Fixture(new aia(root, name, false), name, structures);
+        Fixture incoming = new Fixture(new aia(root, name, false), name, settings);
         if (!Files.exists(marker)) Files.createFile(marker);
         bind(incoming);
     }
@@ -1643,6 +1647,7 @@ public class SettlementProbe implements ISaveEventHandler {
         private int hiddenX = Integer.MIN_VALUE, hiddenZ = Integer.MIN_VALUE;
         boolean auditChunks, auditBlocks;
         int remoteChunk, remoteReads, chunkMisses, blockReads, metadataReads;
+        int siteWarnings, assaultWarnings;
 
         boolean measurePaths;
         long pathNanos, peakPathNanos;
@@ -1676,11 +1681,19 @@ public class SettlementProbe implements ISaveEventHandler {
         }
 
         Fixture(aia save, String name, boolean structures) {
-            super(save, name, new fj(32021L, 0, structures, false, vx.c));
+            this(save, name, new fj(32021L, 0, structures, false, vx.c));
+        }
+
+        Fixture(aia save, String name, fj settings) {
+            super(save, name, settings);
         }
 
         @Override public void a(nn entity, String sound, float gain, float pitch) {}
-        @Override public void a(double x, double y, double z, String sound, float gain, float pitch) {}
+        @Override public void a(double x, double y, double z, String sound, float gain, float pitch) {
+            if (!"ambient.cave.cave".equals(sound) || pitch != 0.85F) return;
+            if (gain == 0.7F) ++siteWarnings;
+            else if (gain == 0.5F) ++assaultWarnings;
+        }
 
         void hideChunk(int x, int z) {
             hiddenX = x;

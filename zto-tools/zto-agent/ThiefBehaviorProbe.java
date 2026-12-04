@@ -120,6 +120,81 @@ public final class ThiefBehaviorProbe {
                 "the trail clears when the cache is recovered");
         check(cached.b(fq.class) == 1, "cache survives save and can be recovered exactly once");
         System.out.printf("PASS Thief theft, interruption, hotbar cue, Anvil reload and one-shot recovery; chased %.1f blocks%n", travelled);
+        inspectSplitSaves(root, fight, payload);
+    }
+
+    private static void inspectSplitSaves(File root, Method fight, ady payload) throws Exception {
+        SilentWorld initial = new SilentWorld(root, "thief-split");
+        ProbePlayer victim = new ProbePlayer(initial);
+        EntityThief carrier = atContact(initial, victim);
+        aan original = new aan(35, 3, 14);
+        original.d = payload;
+        victim.ap.a[20] = original;
+        ady playerBeforeTheft = new ady();
+        victim.d(playerBeforeTheft);
+        reach(fight, carrier, 35);
+        reach(fight, carrier, 51);
+        check(original.a == 2 && carrier.carryingLoot(), "mixed-save fixture commits a real one-item theft");
+        ady playerAfterTheft = new ady();
+        victim.d(playerAfterTheft);
+        initial.z.a(); // Only MapStorage reached disk. The carrier was never saved in a native chunk.
+
+        SilentWorld mapOnly = new SilentWorld(root, "thief-split");
+        ProbePlayer staleInventory = new ProbePlayer(mapOnly);
+        staleInventory.e(playerBeforeTheft);
+        ThiefTrail.inspect(mapOnly, staleInventory);
+        long recovered = matchingDrops(mapOnly, payload);
+        check(staleInventory.ap.a[20].a == 3 && ThiefTrail.inspect(mapOnly, staleInventory) == null,
+                "fixture reopens the pre-debit player and resolves missing-carrier custody");
+        System.out.printf("F11 interrupted save, newer custody: original=3 inventory=%d tagged drops=%d total=%d%n",
+                staleInventory.ap.a[20].a, recovered, staleInventory.ap.a[20].a + recovered);
+
+        SilentWorld playerOnly = new SilentWorld(root, "thief-player-only");
+        ProbePlayer debitedInventory = new ProbePlayer(playerOnly);
+        debitedInventory.e(playerAfterTheft);
+        ThiefTrail.inspect(playerOnly, debitedInventory);
+        recovered = matchingDrops(playerOnly, payload);
+        check(debitedInventory.ap.a[20].a == 2 && ThiefTrail.inspect(playerOnly, debitedInventory) == null,
+                "fixture reopens the debited inventory without updated map custody");
+        System.out.printf("F11 interrupted save, newer player: original=3 inventory=%d tagged drops=%d total=%d%n",
+                debitedInventory.ap.a[20].a, recovered, debitedInventory.ap.a[20].a + recovered);
+
+        SilentWorld release = new SilentWorld(root, "thief-chunk-only");
+        ProbePlayer defender = new ProbePlayer(release);
+        EntityThief doomed = atContact(release, defender);
+        aan second = new aan(35, 3, 14);
+        second.d = payload;
+        defender.ap.a[20] = second;
+        reach(fight, doomed, 35);
+        reach(fight, doomed, 51);
+        release.z.a(); // Persist the claim, then save only the chunk containing the released item.
+        check(doomed.a(md.a(defender), 20), "mixed-save drop fixture defeats the carrier");
+        doomed.A();
+        check(matchingDrops(release, payload) == 1, "the native release has a single exact item before save");
+        release.z().a(true, null);
+        ce.a.a();
+        agp.a();
+
+        SilentWorld chunkOnly = new SilentWorld(root, "thief-chunk-only");
+        ProbePlayer afterDrop = new ProbePlayer(chunkOnly);
+        afterDrop.e(playerAfterTheft);
+        check(matchingDrops(chunkOnly, payload) == 1, "the native chunk restores the released item");
+        ThiefTrail.inspect(chunkOnly, afterDrop);
+        recovered = matchingDrops(chunkOnly, payload);
+        check(recovered == 1 && ThiefTrail.inspect(chunkOnly, afterDrop) == null,
+                "a native drop bearing the persisted claim token prevents a second release");
+        System.out.printf("F11 interrupted save, newer drop: original=3 inventory=%d tagged drops=%d total=%d%n",
+                afterDrop.ap.a[20].a, recovered, afterDrop.ap.a[20].a + recovered);
+    }
+
+    private static long matchingDrops(SilentWorld world, ady payload) {
+        int count = 0;
+        for (Object entity : world.b) {
+            if (!(entity instanceof fq)) continue;
+            aan stack = ((fq) entity).a;
+            if (stack.c == 35 && stack.i() == 14 && payload.equals(stack.d)) count += stack.a;
+        }
+        return count;
     }
 
     private static EntityThief atContact(SilentWorld world, ProbePlayer player) {

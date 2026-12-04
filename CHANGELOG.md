@@ -1,5 +1,11 @@
 # ZedsTekkitOverhaul changelog
 
+## Unreleased
+
+- Preserve unreadable optional Site Siege data through ordinary assault saves and keep the shared consumed boundary.
+- Attribute ordinary wildlife, Player Assault and Site Siege aerial encounters to their respective origins.
+- Identify a still-loaded Thief drop by claim token when the native chunk is newer than the trail save.
+
 ## 0.5.1-beta.5 — Offshore Expeditions
 
 - Added the Expedition Boat, a walkable hull with a bounded construction deck and single-chest storage.

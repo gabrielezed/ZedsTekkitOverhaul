@@ -17,6 +17,7 @@ import net.minecraft.src.WorldSavedData;
 /** Single custody for the local Overworld. A Thief's entity tag references this stack by token. */
 public final class ThiefTrail extends WorldSavedData {
     private static final String KEY = "zto_thief_trail";
+    private static final String DROP_TOKEN = "ZtoThiefDropToken";
     private ItemStack loot;
     private String token = "", victim = "";
     private int x, y, z;
@@ -124,14 +125,24 @@ public final class ThiefTrail extends WorldSavedData {
 
     private boolean missingCarrier(World world) {
         if (!world.checkChunksExist(x - 8, 0, z - 8, x + 8, 0, z + 8)) return false;
-        AxisAlignedBB area = AxisAlignedBB.getBoundingBoxFromPool(x - 8, Math.max(0, y - 8), z - 8,
-                x + 9, y + 9, z + 9);
-        for (Object entity : world.getEntitiesWithinAABB(EntityThief.class, area))
+        for (Object entity : world.getEntitiesWithinAABB(EntityThief.class, recoveryArea()))
             if (((EntityThief) entity).carries(token)) return false;
         return true;
     }
 
+    private AxisAlignedBB recoveryArea() {
+        return AxisAlignedBB.getBoundingBoxFromPool(x - 8, Math.max(0, y - 8), z - 8, x + 9, y + 9, z + 9);
+    }
+
     private boolean drop(World world, int bx, int by, int bz) {
+        // The native chunk can contain the release even when MapStorage rolled back to the live claim.
+        for (Object entity : world.getEntitiesWithinAABB(EntityItem.class, recoveryArea())) {
+            EntityItem previous = (EntityItem) entity;
+            if (previous.isDead || !token.equals(previous.getEntityData().getString(DROP_TOKEN))) continue;
+            finishDrop(MathHelper.floor_double(previous.posX), MathHelper.floor_double(previous.posY),
+                    MathHelper.floor_double(previous.posZ));
+            return true;
+        }
         for (int dy : new int[] {0, 1, -1, 2, -2}) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -140,21 +151,26 @@ public final class ThiefTrail extends WorldSavedData {
                             || world.getBlockId(px, py, pz) != 0 || world.getBlockId(px, py + 1, pz) != 0
                             || !world.isBlockNormalCube(px, py - 1, pz)) continue;
                     EntityItem item = new EntityItem(world, px + 0.5, py + 0.1, pz + 0.5, loot);
+                    item.getEntityData().setString(DROP_TOKEN, token);
                     item.motionX = item.motionY = item.motionZ = 0;
                     item.delayBeforeCanPickup = 10;
                     if (!world.spawnEntityInWorld(item)) continue;
-                    x = px;
-                    y = py;
-                    z = pz;
-                    loot = null;
-                    token = victim = "";
-                    cached = false;
-                    markDirty();
+                    finishDrop(px, py, pz);
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private void finishDrop(int px, int py, int pz) {
+        x = px;
+        y = py;
+        z = pz;
+        loot = null;
+        token = victim = "";
+        cached = false;
+        markDirty();
     }
 
     static boolean validItem(ItemStack stack) {

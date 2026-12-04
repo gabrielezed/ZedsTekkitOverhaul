@@ -16,6 +16,8 @@ The Saboteur runtime suite covers `exercise`, `restart` and `stress` modes. Both
 
 Use `zto-tools/test-zto-agent.ps1 -Pack` to verify the pinned overlay and direct industrial hooks without a graphical process. It also compares ordinary hostile populations in matched quiet and occupied Tekkit worlds. The [compatibility manifest](compatibility-acceptance.md) tracks live gesture, rendering and throughput checks separately.
 
+Use `-Focus natural-spawn` for native cap operands and matched night samples, `-Focus aerial` for ordinary wildlife, `-Focus lunar-aerial` for combined deployment and contact observations, and `-Focus thief` for clean and mixed-save custody. The mixed-save probe reports inventory and drop conservation independently of the clean recovery checks.
+
 Use `zto-tools/test-zto-agent.ps1 -Focus observatory` for revision-aware native site generation and persistence, flooded routes, protected old chunks, scoped OptiFine ceiling culling, native lighting, and creature damage and combat. Pass `-ObservatoryPreviewDirectory` to select the output folder for graphs, native sections and scene snapshots. [Observatory walkthrough and seeds](survival-051-beta1.md#owner-save)
 
 Use `zto-tools/test-zto-agent.ps1 -Focus custodian` for the focused native Custodian and EE2 scarcity fixture. Add `-CustodianOwnerSave` to export only the marked owner world as a zip. The test deletes its runtime workspace after export. [Custodian walkthrough](../engineering/abyssal-custodian.md)

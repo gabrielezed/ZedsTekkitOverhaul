@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.TreeMap;
+import net.minecraft.src.NBTBase;
 import net.minecraft.src.NBTTagInt;
 import net.minecraft.src.NBTTagList;
 import net.minecraft.src.NBTTagString;
@@ -20,7 +21,8 @@ public final class AssaultWorldState extends WorldSavedData {
     boolean interrupted;
     private static final int MAX_COOLDOWNS = 128;
     private final Map<Integer, Long> cooldowns = new TreeMap<Integer, Long>();
-    private boolean valid, siegeDataValid = true;
+    private boolean valid;
+    private NBTBase unreadableSiege;
     int lastSite;
     long lastSiteBoundary = Long.MIN_VALUE;
     String siteOutcome = "NONE";
@@ -45,7 +47,7 @@ public final class AssaultWorldState extends WorldSavedData {
     }
 
     String siegeEligibility(int site, long boundary) {
-        if (!siegeDataValid) return "SITE_STORAGE_UNAVAILABLE";
+        if (unreadableSiege != null) return "SITE_STORAGE_UNAVAILABLE";
         if (boundary <= consumed) return "BOUNDARY_CONSUMED";
         if (cooldownUntil(site) > boundary) return "SITE_COOLDOWN";
         int unexpired = 0;
@@ -80,11 +82,16 @@ public final class AssaultWorldState extends WorldSavedData {
 
     @Override
     public void readFromNBT(NBTTagCompound tag) {
+        cooldowns.clear();
+        unreadableSiege = null;
+        lastSite = 0;
+        lastSiteBoundary = Long.MIN_VALUE;
+        siteOutcome = "NONE";
         valid = tag.getTag("Boundary") instanceof NBTTagLong && tag.getTag("Open") instanceof NBTTagByte;
         if (valid) {
             consumed = tag.getLong("Boundary");
             interrupted = tag.getBoolean("Open");
-            siegeDataValid = readSieges(tag);
+            if (!readSieges(tag)) unreadableSiege = tag.getTag("SiteSiege").copy();
         }
     }
 
@@ -127,9 +134,9 @@ public final class AssaultWorldState extends WorldSavedData {
     public void writeToNBT(NBTTagCompound tag) {
         tag.setLong("Boundary", consumed);
         tag.setBoolean("Open", interrupted);
-        if (!siegeDataValid) {
-            // Preserve fail-closed siege admission on future saves while keeping ordinary assault available.
-            tag.setInteger("SiteSiege", -1);
+        if (unreadableSiege != null) {
+            // The common boundary remains writable while the optional record is unavailable.
+            tag.setTag("SiteSiege", unreadableSiege.copy());
         } else if (lastSite > 0) {
             NBTTagCompound siege = new NBTTagCompound();
             siege.setInteger("Version", 1);

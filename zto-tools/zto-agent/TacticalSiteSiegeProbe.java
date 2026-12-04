@@ -256,6 +256,7 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         EntitySkelebird bird = siteBird();
         SiteSiege.Snapshot deployed = director.siteSiegeSnapshot(world);
         check(bird != null && bird.siegeSite() == site && deployed.activeAerial == 1
+                && "Site Siege".equals(air.snapshot().encounterSource)
                 && deployed.inserted <= deployed.planned && deployed.censusInserted == deployed.inserted
                 && deployed.censusLoaded > 0, "siege spends one reserved air slot: "
                 + deployed.aerialStatus + " | " + siegeDetails(deployed), here());

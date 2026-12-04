@@ -83,7 +83,7 @@ public final class AerialEcologyProbe {
         admitHigh(fallback, 0);
         Snapshot smaller = fallback.snapshot();
         check(smaller.requestedMembers == 3 && smaller.insertedMembers == 2 && smaller.placementTries == 9
-                && smaller.ordinaryAdmissions == 1 && "Ordinary".equals(smaller.encounterSource),
+                && smaller.ordinaryAdmissions == 1 && "Ordinary wildlife".equals(smaller.encounterSource),
                 "eight blocked three-bird sites trigger a real two-bird formation");
         verifyFormation(fallback);
         System.out.println("Formation fallback: requested 3, inserted 2 on site 9");

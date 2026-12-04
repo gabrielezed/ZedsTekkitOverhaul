@@ -15,7 +15,8 @@ param(
     [ValidateSet('furnace','mining','breacher','provenance','settlement','cabin','mutations','biome','settlement-profile',
         'compound','protection','query','industrial','industrial-profile','modded','modded-profile',
         'partial','partial-baseline','site-siege','site-siege-escalation','site-siege-industry','site-siege-terrain',
-        'site-siege-completion','underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian')][string]$Focus
+        'site-siege-completion','natural-spawn','aerial','lunar-aerial','thief',
+        'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian')][string]$Focus
 )
 
 $ErrorActionPreference = 'Stop'
@@ -188,9 +189,16 @@ try {
                 }
                 return
             }
-            if ($Focus -eq 'biome') {
-                & $PackJava '-Xverify:all' "-javaagent:$agent" -cp ($headless -join ';') BiomeEcologyProbe $out.FullName
-                if ($LASTEXITCODE) { throw 'Biome ecology probe failed.' }
+            $headlessProbes = @{
+                biome = 'BiomeEcologyProbe'
+                'natural-spawn' = 'NaturalSpawnProbe'
+                aerial = 'AerialEcologyProbe'
+                'lunar-aerial' = 'LunarAerialProbe'
+                thief = 'ThiefBehaviorProbe'
+            }
+            if ($Focus -and $headlessProbes.ContainsKey($Focus)) {
+                & $PackJava '-Xverify:all' "-javaagent:$agent" -cp ($headless -join ';') $headlessProbes[$Focus] $out.FullName
+                if ($LASTEXITCODE) { throw "Native $Focus probe failed." }
                 return
             }
             if ($Focus -in 'mutations','settlement-profile','compound','protection','query','industrial-profile') {

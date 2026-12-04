@@ -262,8 +262,20 @@ public class SiteSiegeProbe extends SettlementProbe {
         decoded.b(roundtrip);
         check(roundtrip.g("Boundary") == dusk && !roundtrip.c("SiteSiege"),
                 "legacy NBT roundtrips without acquiring a siege extension", here());
-        legacy.a("SiteSiege", -1);
+        legacy.a("SiteSiege", -7);
         decoded.a(legacy);
+        roundtrip = new ady();
+        decoded.b(roundtrip);
+        check(legacy.equals(roundtrip), "malformed optional NBT remains opaque", here());
+
+        ady future = new ady();
+        future.a("Version", 2);
+        ady futureHistory = new ady();
+        futureHistory.a("Unrecognized", new byte[] {1, -2, 3});
+        future.a("History", futureHistory);
+        legacy.a("SiteSiege", future);
+        decoded.a(legacy);
+        futureHistory.a("Unrecognized", new byte[] {9});
         world.a("zto_player_assault", decoded);
         calendar = siegeCalendar(10, dusk - 1, Long.MIN_VALUE);
         director = siegeDirector(true, calendar);
@@ -277,7 +289,15 @@ public class SiteSiegeProbe extends SettlementProbe {
         check("SITE_STORAGE_UNAVAILABLE".equals(director.siteSiegeSnapshot(world).rejection)
                         && director.snapshot(world).starts == 1,
                 "malformed siege data fails closed and preserves player assault eligibility", here());
-        System.out.println("PASS legacy major NBT and malformed optional siege data");
+        world.z.a();
+        open("siege-malformed", false);
+        AssaultWorldState reopened = (AssaultWorldState) world.a(AssaultWorldState.class, "zto_player_assault");
+        roundtrip = new ady();
+        reopened.b(roundtrip);
+        futureHistory.a("Unrecognized", new byte[] {1, -2, 3});
+        check(dusk == roundtrip.g("Boundary") && future.equals(roundtrip.m("SiteSiege")),
+                "re-upgrade can read the original future payload after ordinary assault dirty/save/reopen", here());
+        System.out.println("PASS legacy major NBT, malformed data and native future payload preservation");
     }
 
     private void terminalTransitions(SiegeDirector director, int house) throws Exception {

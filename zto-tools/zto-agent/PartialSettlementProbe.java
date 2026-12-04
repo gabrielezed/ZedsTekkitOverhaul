@@ -173,6 +173,6 @@ public class PartialSettlementProbe extends SiteSiegeProbe {
                 "an unloaded local exterior produces no siege insertion and preserves site identity", here());
         director.bind(null, null);
         world.d.remove(player);
-        System.out.println("PASS partial site discoverable, unresolved exterior safely rejected, ordinary assault retained");
+        System.out.println("PASS partial site discoverable, unloaded exterior safely rejected, ordinary assault retained");
     }
 }

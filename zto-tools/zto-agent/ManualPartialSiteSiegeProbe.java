@@ -54,7 +54,7 @@ public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
         ticks(110);
         world.d.add(player);
         world.auditChunks = true;
-        long dusk = siegeDusk(0);
+        long dusk = siegeDusk(1); // The earlier unloaded control already consumed the first boundary.
         calendar = siegeCalendar(87, dusk - 1, Long.MIN_VALUE);
         director = siegeDirector(true, calendar);
         waitForSiege(director, calendar, dusk);

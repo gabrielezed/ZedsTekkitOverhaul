@@ -41,6 +41,8 @@ SiteQueries returns an unresolved site with PARTIAL coverage when its evidence i
 
 Alpha.2 keeps the unresolved-perimeter gate for natural sieges. A manual perimeter request can use a loaded local route with additional exterior standing checks, open sky, a position outside the full recorded envelope and an EXPOSED Protected Interior assessment. [Manual siege contract](survival-040-alpha2.md)
 
+The C3 consolidation applies the existing verified local exterior path to natural admission as well. A partial site can use perimeter pressure when the local exterior route, standing space, loaded population area and insertion clearance all validate. Unresolved geometry grants no internal insertion or opening objective. The paired factory probe saves one loaded exterior, compares its manual and natural admissions, and supplies an unloaded control. [Consolidation evidence](survival-foundations-progress.md)
+
 ## Owner walkthrough
 
 1. Copy the Survival save into an isolated Tekkit Dev profile for the updated build. Leave the existing construction and utility layout in place.

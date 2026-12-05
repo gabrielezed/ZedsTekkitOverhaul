@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import zed.tekkitoverhaul.assault.AssaultDiagnostics;
 import zed.tekkitoverhaul.assault.AssaultWorldState;
 import zed.tekkitoverhaul.assault.SiegeCensus;
 import zed.tekkitoverhaul.assault.SiegeDirector;
@@ -38,6 +39,13 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
                 probe.tacticalSieges();
                 System.exit(0);
             }
+            if (args.length > 1 && "frontage".equals(args[1])) {
+                probe.naturalReinforcedEntrance();
+                probe.naturalEntrance();
+                probe.naturalTrap(false);
+                probe.naturalTrap(true);
+                System.exit(0);
+            }
             probe.manualSiege();
             probe.aerialSurvivor();
             probe.sideEntrance();
@@ -47,6 +55,7 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
             if (args.length < 2) {
                 probe.tacticalSieges();
                 probe.naturalEntrance();
+                probe.naturalReinforcedEntrance();
                 probe.naturalTrap(false);
                 probe.naturalTrap(true);
                 probe.naturalArbitration();
@@ -783,11 +792,24 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         long dusk = siegeDusk(0);
         LunarCalendar calendar = siegeCalendar(83, dusk - 1, Long.MIN_VALUE);
         SiegeDirector director = siegeDirector(true, calendar);
-        zed.tekkitoverhaul.assault.AssaultDiagnostics diagnostics = new zed.tekkitoverhaul.assault.AssaultDiagnostics(32);
+        AssaultDiagnostics diagnostics = new AssaultDiagnostics(32);
         director.setDiagnostics(diagnostics);
         long first = waitForSiege(director, calendar, dusk);
         long windup = waitForPhase(director, calendar, first, "PRESSURING");
-        siegeTicks(director, calendar, windup, 70);
+        long firstInfantryEntry = -1;
+        String infantryTrace = "";
+        long limit = windup + director.siteSiegeSnapshot(world).tacticsEnd;
+        for (long tick = windup; tick < limit && (firstInfantryEntry < 0 || tick < windup + 70); tick++) {
+            player.l(20);
+            siegeTicks(director, calendar, tick, 1);
+            for (Object actor : world.b) if (actor instanceof SiegeZombie) {
+                SiegeZombie infantry = (SiegeZombie) actor;
+                if (firstInfantryEntry < 0 && infantry.o > X + 1 && infantry.o < X + 4
+                        && infantry.q > Z + 1 && infantry.q < Z + 4) firstInfantryEntry = tick - windup;
+                if ((tick - windup) % 150 == 0) infantryTrace += " +" + (tick - windup) + " " + tankPosition(infantry);
+            }
+            if (director.siteSiegeSnapshot(world).kind == SiegeDirector.EncounterKind.NONE) break;
+        }
         SiteSiege.Snapshot opened = director.siteSiegeSnapshot(world);
         check(opened.origin == SiteSiege.Origin.NATURAL && opened.site == site && opened.entranceChanges == 1
                         && opened.structuralChanges == 0 && opened.arrivals > 0 && director.snapshot(world).starts == 0,
@@ -795,8 +817,10 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         check(diagnostics.history().stream().anyMatch(event ->
                         event.toString().contains("First objective action | ENTRANCE_OPENED")),
                 "first native entrance change has separate objective evidence", here());
+        check(firstInfantryEntry >= 0, "native infantry uses the opening created by the natural Breacher: "
+                + diagnostics.history() + " | infantry " + infantryTrace, here());
         director.bind(null, null);
-        System.out.println("PASS natural AUTO shares the Breacher's physical approach and native entrance transition");
+        System.out.printf("PASS natural Breacher opens the door; infantry enters at windup +%d ticks%n", firstInfantryEntry);
     }
 
     private void naturalTrap(boolean armed) throws Exception {
@@ -838,6 +862,31 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
                         + " | coordinates " + tankPosition(crossing), here());
         System.out.printf("PASS natural exterior trap armed=%s damage=%d last=%s%n", armed, damage, tankPosition(crossing));
         director.bind(null, null);
+    }
+
+    private void naturalReinforcedEntrance() throws Exception {
+        int site = tacticalHouse("natural-reinforced-entrance", 64, false);
+        int z = Z + 2;
+        world.g(X, Y, z, 0);
+        world.g(X, Y + 1, z, 0);
+        place(330, X, Y - 1, z, 1);
+        int lower = world.e(X, Y, z);
+        check(world.a(X, Y, z) == 71 && world.a(X, Y + 1, z) == 71 && (lower & 4) == 0,
+                "native item places both halves of a closed iron door", here());
+        long dusk = siegeDusk(0);
+        LunarCalendar calendar = siegeCalendar(142, dusk - 1, Long.MIN_VALUE);
+        SiegeDirector director = siegeDirector(true, calendar);
+        long time = waitForSiege(director, calendar, dusk);
+        for (int tick = 0; tick < 600; tick++) siegeTicks(director, calendar, time++, 1);
+        SiteSiege.Snapshot result = director.siteSiegeSnapshot(world);
+        check(result.origin == SiteSiege.Origin.NATURAL && result.site == site && result.inserted > 0
+                        && result.entranceChanges == 0 && result.structuralChanges == 0
+                        && world.a(X, Y, z) == 71 && world.e(X, Y, z) == lower && player.bb() == 20,
+                "natural frontage puts pressure on the iron door while retaining the defender's shelter: "
+                        + siegeDetails(result) + " | door " + world.a(X, Y, z) + "/" + world.e(X, Y, z)
+                        + " expected metadata " + lower + " | defender " + player.bb() + " HP", here());
+        director.bind(null, null);
+        System.out.println("PASS same natural frontage preserves the closed iron entrance and defender");
     }
 
     private void naturalArbitration() throws Exception {

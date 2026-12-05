@@ -15,6 +15,7 @@ import zed.tekkitoverhaul.territory.TerritorialActivityService;
 /** Exercises ordinary siege discovery with a site recognized through the generic equipment path. */
 public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
     private enum Supply { SINGLE, BUFFERED, REDUNDANT, SHIELDED }
+    private final ItemArmorQuantumSuit[] quantumParts = new ItemArmorQuantumSuit[4];
 
     private ModdedSiteSiegeProbe(File root) throws Exception { super(root); }
 
@@ -30,6 +31,10 @@ public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
                 probe.normalSupplyComparisons();
                 System.exit(0);
             }
+            if (args.length > 1 && "armor".equals(args[1])) {
+                probe.naturalArmorComparisons();
+                System.exit(0);
+            }
             probe.mixedModSite();
             probe.protectedEquipment();
             probe.infiltration("open");
@@ -37,6 +42,7 @@ public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
             probe.infiltration("sealed");
             probe.infiltration("cargo");
             probe.normalSupplyComparisons();
+            probe.naturalArmorComparisons();
         } catch (Throwable failure) {
             failure.printStackTrace();
             System.exit(1);
@@ -250,29 +256,76 @@ public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
             break;
         }
         check(aggressor != null, "native natural assault supplies the damage source", here());
-        int[] leather = {301, 300, 299, 298}, iron = {309, 308, 307, 306};
         int[] health = new int[3];
         long spent = 0;
         for (int gear = 0; gear < health.length; gear++) {
             yw defender = new yw(world) {
                 @Override public void ab() {}
             };
-            for (int slot = 0; slot < defender.ap.b.length; slot++) {
-                if (gear == 2) {
-                    ItemArmorQuantumSuit part = new ItemArmorQuantumSuit(22040 + slot, 0, 0, 3 - slot);
-                    defender.ap.b[slot] = new aan(part);
-                    spent += ElectricItem.charge(defender.ap.b[slot], 1000000, 3, true, false);
-                } else defender.ap.b[slot] = new aan(gear == 0 ? leather[slot] : iron[slot], 1, 0);
-            }
+            equip(defender, gear);
+            if (gear == 2) spent = charge(defender);
             defender.a(md.a(aggressor), 10);
             health[gear] = defender.bb();
-            if (gear == 2) for (aan part : defender.ap.b)
-                spent -= ElectricItem.discharge(part, Integer.MAX_VALUE, 3, true, true);
+            if (gear == 2) spent -= charge(defender);
         }
         check(health[0] < health[1] && health[1] < health[2] && spent > 0,
                 "native combat damage rewards better armor and charges QuantumSuit energy", here());
         System.out.printf("PASS same natural siege damage source: leather=%d HP, iron=%d HP, QuantumSuit=%d HP and %d EU%n",
                 health[0], health[1], health[2], spent);
+    }
+
+    private void equip(yw defender, int gear) {
+        int[] leather = {301, 300, 299, 298}, iron = {309, 308, 307, 306};
+        for (int slot = 0; slot < defender.ap.b.length; slot++) {
+            if (gear == 2) {
+                if (quantumParts[slot] == null) quantumParts[slot] = new ItemArmorQuantumSuit(22040 + slot, 0, 0, 3 - slot);
+                aan part = new aan(quantumParts[slot]);
+                ElectricItem.charge(part, 1000000, 3, true, false);
+                defender.ap.b[slot] = part;
+            } else defender.ap.b[slot] = new aan(gear == 0 ? leather[slot] : iron[slot], 1, 0);
+        }
+    }
+
+    private static long charge(yw player) {
+        long stored = 0;
+        for (aan part : player.ap.b)
+            stored += ElectricItem.discharge(part, Integer.MAX_VALUE, 3, true, true);
+        return stored;
+    }
+
+    private void naturalArmorComparisons() throws Exception {
+        int[] health = new int[3];
+        long spent = 0;
+        for (int gear = 0; gear < health.length; gear++) {
+            tacticalHouse("natural-armor-" + gear, 64, false);
+            toggle(X, Y, Z + 2);
+            equip(player, gear);
+            long initialCharge = gear == 2 ? charge(player) : 0;
+            position(X - 1, Y, Z + 2);
+            long dusk = siegeDusk(0);
+            LunarCalendar calendar = siegeCalendar(170 + gear, dusk - 1, Long.MIN_VALUE);
+            world.q = 2;
+            SiegeDirector director = siegeDirector(true, calendar);
+            long time = waitForSiege(director, calendar, dusk);
+            int hitTick = -1;
+            for (int tick = 0; tick < 650; tick++) {
+                siegeTicks(director, calendar, time++, 1);
+                long used = gear == 2 ? initialCharge - charge(player) : 0;
+                if (player.bb() < 20 || used > 0) {
+                    hitTick = tick;
+                    spent += used;
+                    break;
+                }
+            }
+            SiteSiege.Snapshot current = director.siteSiegeSnapshot(world);
+            check(current.origin == SiteSiege.Origin.NATURAL && hitTick >= 0,
+                    "natural assault reaches the defender with gear " + gear + ": " + siegeDetails(current), here());
+            health[gear] = player.bb();
+            System.out.printf("Natural frontage gear=%d first hit=+%d HP=%d EU=%d%n", gear, hitTick, health[gear], spent);
+            director.bind(null, null);
+        }
+        check(health[0] < health[1] && health[1] < health[2] && spent > 0,
+                "natural frontage retains iron and powered armor advantages", here());
     }
 
     @SuppressWarnings("unchecked")

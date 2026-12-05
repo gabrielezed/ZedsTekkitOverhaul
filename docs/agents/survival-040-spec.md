@@ -16,7 +16,7 @@
 - **Implemented and awaiting owner acceptance:** The range of fortress layouts that can be defended in ordinary Survival, the readability of ground specialists and reinforcement pacing, and the effectiveness of advanced Tekkit equipment during an encounter.
 - **Required for completion:** Bounded tactical reassessment when routes and specialists change, limited persistent aerial pressure through verified exposed airspace, bounded survivor accounting with explicit unknown states, natural enablement that preserves explicit settings, observable lunar eligibility and recovery, and the acceptance and performance evidence in sections 26–31.
 - **Deferred:** New enemies and defensive machines, Survival 0.5 exploration and End progression, and dedicated multiplayer certification. Existing pack abilities and native world ownership remain the integration points for later work.
-- **Provisional balance:** One natural opportunity per three full moons is the alpha.4 baseline. Compare a two-cycle cadence with the same physical admission and cooldown rules before choosing a release cadence. Higher-threat air pressure may replace a small number of planned ground slots. Geometry, arbitration and local caps can yield zero aerial insertions.
+- **Approved cadence:** Every Full Moon is a theoretical natural Site Siege opportunity. Higher-threat air pressure may replace a small number of planned ground slots. Geometry, arbitration and local caps can yield zero aerial insertions. See the [consolidation decisions](survival-foundations-decisions.md).
 
 The director owns mobilization and tactical assignments. Every inserted siege actor belongs to the native world after insertion. Tactical release, save, chunk eviction, player absence and elapsed time preserve living siege actors. Native death and Peaceful behavior still apply. A tactical release never establishes a casualty or a cleared battlefield.
 
@@ -267,7 +267,7 @@ Do not introduce a second lunar calendar.
 
 ## 6.2 Initial scheduling policy
 
-Evaluate the existing natural full-moon night event using the calendar’s eight-day cycle. A deterministic, reproducible rarity decision provisionally permits one in three opportunities, subject to site cooldown and feasibility. A disposable-world fixture may override rarity while preserving the admission boundary.
+Evaluate every natural full-moon night event using the calendar’s eight-day cycle. Site admission remains subject to occupation, relevant defender presence, loaded geometry and population headroom.
 
 ## 6.3 No constant escalation
 
@@ -281,7 +281,7 @@ Establish a meaningful site-level cooldown after a siege.
 
 A recently defended site should not immediately receive another full strategic attack.
 
-A committed siege starts a persistent site cooldown of at least two eight-day lunar cycles. Save/reload preserves the cooldown and the consumed boundary.
+A committed siege starts a persistent site cooldown of one eight-day lunar cycle. Equality at the next natural dusk is eligible. Save/reload preserves the cooldown and the consumed boundary. The reader validates the historical sixteen-day values in schema 1 and converts them to one cycle on the next save in schema 2.
 
 ## 6.5 Encounter arbitration
 

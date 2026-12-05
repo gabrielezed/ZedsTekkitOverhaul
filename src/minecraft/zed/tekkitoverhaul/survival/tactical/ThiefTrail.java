@@ -2,6 +2,7 @@ package zed.tekkitoverhaul.survival.tactical;
 
 import java.io.File;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import net.minecraft.src.AxisAlignedBB;
 import net.minecraft.src.Block;
 import net.minecraft.src.ChunkCoordinates;
@@ -14,17 +15,50 @@ import net.minecraft.src.NBTTagCompound;
 import net.minecraft.src.World;
 import net.minecraft.src.WorldSavedData;
 
-/** Single custody for the local Overworld. A Thief's entity tag references this stack by token. */
+/** The local player's native snapshot owns new claims. MapStorage retains historical claims. */
 public final class ThiefTrail extends WorldSavedData {
     private static final String KEY = "zto_thief_trail";
+    private static final String RECEIPT = "ZtoThiefCustody";
+    private static final String DROP_TOKEN = "ZtoThiefDropToken";
+    private static final BiConsumer<Object, Object> RESPAWN = new BiConsumer<Object, Object>() {
+        @Override public void accept(Object previous, Object replacement) {
+            copyReceipt((EntityPlayer) previous, (EntityPlayer) replacement);
+        }
+    };
+    private static final boolean RESPAWN_READY = bindRespawn();
     private ItemStack loot;
     private String token = "", victim = "";
     private int x, y, z;
     private int originX, originY, originZ;
     private boolean cached;
     private boolean valid;
+    private EntityPlayer owner;
+    private NBTTagCompound receipt;
 
     public ThiefTrail(String key) { super(key); }
+
+    private static boolean bindRespawn() {
+        try {
+            ClassLoader loader = ThiefTrail.class.getClassLoader();
+            Class<?> agent = Class.forName("zed.tekkitoverhaul.agent.ZTOAgent", false, loader);
+            Class<?> client = Class.forName("net.minecraft.client.Minecraft", false, loader);
+            if (!Boolean.TRUE.equals(agent.getMethod("thiefRespawnActive", ClassLoader.class)
+                    .invoke(null, client.getClassLoader()))) return false;
+            agent.getMethod("registerThiefRespawn", BiConsumer.class).invoke(null, RESPAWN);
+            return true;
+        } catch (ReflectiveOperationException unavailable) {
+            return false;
+        } catch (LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    private static void copyReceipt(EntityPlayer previous, EntityPlayer replacement) {
+        if (previous == null || replacement.worldObj.isRemote || previous.worldObj != replacement.worldObj
+                || !replacement.username.equals(previous.username)) return;
+        NBTTagCompound saved = previous.getEntityData().getCompoundTag(RECEIPT);
+        if (saved.hasKey("Loot")) replacement.getEntityData().setCompoundTag(RECEIPT, (NBTTagCompound) saved.copy());
+    }
 
     public static boolean local(World world) {
         return world != null && !world.isRemote && world.worldProvider.worldType == 0;
@@ -32,15 +66,32 @@ public final class ThiefTrail extends WorldSavedData {
 
     static ThiefTrail get(World world, boolean create) {
         if (!local(world)) return null;
-        ThiefTrail trail = (ThiefTrail) world.loadItemData(ThiefTrail.class, KEY);
-        if (trail != null) return trail.valid ? trail : null;
-        if (!create) return null;
-        File file = world.getSaveHandler().getMapFileFromName(KEY);
-        if (file == null || file.exists()) return null;
-        trail = new ThiefTrail(KEY);
-        trail.valid = true;
-        world.setItemData(KEY, trail);
+        EntityPlayer player = localPlayer(world);
+        NBTTagCompound saved = player == null ? null : player.getEntityData().getCompoundTag(RECEIPT);
+        if (saved != null && saved.hasKey("Loot")) {
+            ThiefTrail trail = new ThiefTrail(KEY);
+            trail.readFromNBT(saved);
+            if (!trail.valid || !trail.samePlayer(player)) return null;
+            trail.owner = player;
+            trail.receipt = saved;
+            return trail;
+        }
+        ThiefTrail legacy = (ThiefTrail) world.loadItemData(ThiefTrail.class, KEY);
+        if (legacy != null && (!legacy.valid || legacy.occupied())) return legacy.valid ? legacy : null;
+        if (!create || player == null || !RESPAWN_READY) return null;
+        File legacyFile = world.getSaveHandler().getMapFileFromName(KEY);
+        if (legacy == null && (legacyFile == null || legacyFile.exists())) return null;
+        ThiefTrail trail = new ThiefTrail(KEY);
+        trail.owner = player;
         return trail;
+    }
+
+    private static EntityPlayer localPlayer(World world) {
+        return world.playerEntities.size() == 1 ? (EntityPlayer) world.playerEntities.get(0) : null;
+    }
+
+    boolean current(World world) {
+        return owner == null || localPlayer(world) == owner && owner.getEntityData().getTag(RECEIPT) == receipt;
     }
 
     boolean occupied() { return loot != null; }
@@ -48,18 +99,25 @@ public final class ThiefTrail extends WorldSavedData {
     boolean carries(String candidate) { return loot != null && !cached && token.equals(candidate); }
 
     String claim(EntityThief thief, EntityPlayer player, int slot) {
-        if (occupied()) return "";
+        if (occupied() || owner != player) return "";
+        int bx = MathHelper.floor_double(thief.posX), by = MathHelper.floor_double(thief.boundingBox.minY);
+        int bz = MathHelper.floor_double(thief.posZ);
+        if (by < 1 || by >= thief.worldObj.getHeight() || !thief.worldObj.blockExists(bx, by, bz)) return "";
         String next = UUID.randomUUID().toString();
         ItemStack removed = player.inventory.decrStackSize(slot, 1);
         if (removed == null) return "";
         loot = removed;
         token = next;
         victim = player.username;
-        locate(thief);
+        x = bx;
+        y = by;
+        z = bz;
         originX = MathHelper.floor_double(player.posX);
         originY = MathHelper.floor_double(player.boundingBox.minY);
         originZ = MathHelper.floor_double(player.posZ);
-        markDirty();
+        receipt = new NBTTagCompound();
+        writeToNBT(receipt);
+        player.getEntityData().setCompoundTag(RECEIPT, receipt);
         return token;
     }
 
@@ -79,7 +137,7 @@ public final class ThiefTrail extends WorldSavedData {
         x = nextX;
         y = nextY;
         z = nextZ;
-        markDirty();
+        saveLocation();
     }
 
     void release(EntityThief thief, String carrier) {
@@ -94,7 +152,7 @@ public final class ThiefTrail extends WorldSavedData {
             x = originX;
             y = originY;
             z = originZ;
-            markDirty();
+            saveLocation();
             if (samePlayer(player)) player.addChatMessage("Your stolen item is cached. Follow its trail with a compass.");
         }
     }
@@ -120,18 +178,39 @@ public final class ThiefTrail extends WorldSavedData {
 
     private boolean samePlayer(EntityPlayer player) { return player != null && victim.equals(player.username); }
 
+    private void saveLocation() {
+        if (receipt == null) {
+            markDirty();
+            return;
+        }
+        receipt.setInteger("X", x);
+        receipt.setInteger("Y", y);
+        receipt.setInteger("Z", z);
+        receipt.setBoolean("Cached", cached);
+    }
+
     private String coordinates() { return x + ", " + y + ", " + z; }
 
     private boolean missingCarrier(World world) {
         if (!world.checkChunksExist(x - 8, 0, z - 8, x + 8, 0, z + 8)) return false;
-        AxisAlignedBB area = AxisAlignedBB.getBoundingBoxFromPool(x - 8, Math.max(0, y - 8), z - 8,
-                x + 9, y + 9, z + 9);
-        for (Object entity : world.getEntitiesWithinAABB(EntityThief.class, area))
+        for (Object entity : world.getEntitiesWithinAABB(EntityThief.class, recoveryArea()))
             if (((EntityThief) entity).carries(token)) return false;
         return true;
     }
 
+    private AxisAlignedBB recoveryArea() {
+        return AxisAlignedBB.getBoundingBoxFromPool(x - 8, Math.max(0, y - 8), z - 8, x + 9, y + 9, z + 9);
+    }
+
     private boolean drop(World world, int bx, int by, int bz) {
+        // The native chunk can contain the release even when MapStorage rolled back to the live claim.
+        for (Object entity : world.getEntitiesWithinAABB(EntityItem.class, recoveryArea())) {
+            EntityItem previous = (EntityItem) entity;
+            if (previous.isDead || !token.equals(previous.getEntityData().getString(DROP_TOKEN))) continue;
+            finishDrop(MathHelper.floor_double(previous.posX), MathHelper.floor_double(previous.posY),
+                    MathHelper.floor_double(previous.posZ));
+            return true;
+        }
         for (int dy : new int[] {0, 1, -1, 2, -2}) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -140,21 +219,27 @@ public final class ThiefTrail extends WorldSavedData {
                             || world.getBlockId(px, py, pz) != 0 || world.getBlockId(px, py + 1, pz) != 0
                             || !world.isBlockNormalCube(px, py - 1, pz)) continue;
                     EntityItem item = new EntityItem(world, px + 0.5, py + 0.1, pz + 0.5, loot);
+                    item.getEntityData().setString(DROP_TOKEN, token);
                     item.motionX = item.motionY = item.motionZ = 0;
                     item.delayBeforeCanPickup = 10;
                     if (!world.spawnEntityInWorld(item)) continue;
-                    x = px;
-                    y = py;
-                    z = pz;
-                    loot = null;
-                    token = victim = "";
-                    cached = false;
-                    markDirty();
+                    finishDrop(px, py, pz);
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private void finishDrop(int px, int py, int pz) {
+        x = px;
+        y = py;
+        z = pz;
+        loot = null;
+        token = victim = "";
+        cached = false;
+        if (receipt == null) markDirty();
+        else owner.getEntityData().setCompoundTag(RECEIPT, new NBTTagCompound());
     }
 
     static boolean validItem(ItemStack stack) {

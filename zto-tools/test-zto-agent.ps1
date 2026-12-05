@@ -12,10 +12,13 @@ param(
     [switch]$TerrainBaseline,
     [switch]$CustodianOwnerSave,
     [switch]$ExpeditionOwnerSave,
+    [ValidateRange(1,30)][int]$NaturalLunarDays = 5,
+    [long]$NaturalLunarSeed = 32022,
     [ValidateSet('furnace','mining','breacher','provenance','settlement','cabin','mutations','biome','settlement-profile',
         'compound','protection','query','industrial','industrial-profile','modded','modded-profile',
         'partial','partial-baseline','site-siege','site-siege-escalation','site-siege-industry','site-siege-terrain',
-        'site-siege-completion','underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian')][string]$Focus
+        'site-siege-completion','natural-spawn','aerial','lunar-aerial','thief','natural-lunar',
+        'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian')][string]$Focus
 )
 
 $ErrorActionPreference = 'Stop'
@@ -77,6 +80,7 @@ try {
         $mixedSiegeSuite = $siteSiegeSuite -and (!$CandidateJar -or $Focus -in 'site-siege-terrain','site-siege-completion')
         if ($siteSiegeSuite -or $partialSuite) { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/SiteSiegeProbe.java' }
         $compileClasspath = $furnaceClasspath
+        if ($Focus -eq 'natural-lunar') { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/NaturalLunarBaselineProbe.java' }
         if ($Focus -in 'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian') {
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/UnderwaterEquipmentProbe.java'
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/DistillationVisualProbe.java'
@@ -133,6 +137,16 @@ try {
         if (!$PackJava) { $PackJava = Join-Path (Split-Path $launch.java) 'java.exe' }
         Push-Location $out.FullName
         try {
+            if ($Focus -eq 'natural-lunar') {
+                $ownerConfig = Join-Path $env:APPDATA 'PrismLauncher/instances/Tekkit Dev/minecraft/config/ZedsTekkitOverhaul.cfg'
+                $destination = New-Item -ItemType Directory -Path (Join-Path $out.FullName 'owner-config')
+                $survivalSettings = '^(?i)\s*(playerAssault|experimentalSiteSieges|siteSiegeStructuralBreaching|lunarPatrols|lunarOutdoorLightPressure|experimentalEnderkinEncounters|experimentalTerritorialThreat|territorialHostileCapBonusPercent|naturalEnderkinSpawning|naturalAerialEncounters|lunarAerialEncounters|aerialEncounterCooldownSeconds|assaultSpawnBudget|assaultWaveInterval|assaultActiveCap|assaultOuterRadius)\s*='
+                Select-String -LiteralPath $ownerConfig -Pattern $survivalSettings | ForEach-Object Line |
+                    Set-Content -LiteralPath (Join-Path $destination.FullName 'ZedsTekkitOverhaul.cfg') -Encoding ascii
+                & $PackJava '-Xverify:all' '-Djava.awt.headless=true' "-javaagent:$agent" -cp $furnaceClasspath NaturalLunarBaselineProbe $out.FullName $NaturalLunarDays $NaturalLunarSeed
+                if ($LASTEXITCODE) { throw 'Native lunar campaign failed.' }
+                return
+            }
             if ($Focus -in 'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian') {
                 $fixture = New-Item -ItemType Directory -Path (Join-Path $out.FullName "$Focus-fixture")
                 $config = New-Item -ItemType Directory -Path (Join-Path $fixture.FullName 'config')
@@ -188,9 +202,16 @@ try {
                 }
                 return
             }
-            if ($Focus -eq 'biome') {
-                & $PackJava '-Xverify:all' "-javaagent:$agent" -cp ($headless -join ';') BiomeEcologyProbe $out.FullName
-                if ($LASTEXITCODE) { throw 'Biome ecology probe failed.' }
+            $headlessProbes = @{
+                biome = 'BiomeEcologyProbe'
+                'natural-spawn' = 'NaturalSpawnProbe'
+                aerial = 'AerialEcologyProbe'
+                'lunar-aerial' = 'LunarAerialProbe'
+                thief = 'ThiefBehaviorProbe'
+            }
+            if ($Focus -and $headlessProbes.ContainsKey($Focus)) {
+                & $PackJava '-Xverify:all' "-javaagent:$agent" -cp ($headless -join ';') $headlessProbes[$Focus] $out.FullName
+                if ($LASTEXITCODE) { throw "Native $Focus probe failed." }
                 return
             }
             if ($Focus -in 'mutations','settlement-profile','compound','protection','query','industrial-profile') {

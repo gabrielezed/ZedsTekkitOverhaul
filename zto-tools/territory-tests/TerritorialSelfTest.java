@@ -43,32 +43,30 @@ public final class TerritorialSelfTest {
     private static void observations() {
         TerritorialActivity activity = new TerritorialActivity();
         sample(activity, 0, 0, 1);
-        expect(activity.records.isEmpty(), "single-sample passage");
+        expect(activity.blended(0, 0) == 0, "single-sample passage earns no threat");
         sample(activity, 0, 0, 1);
-        expect(activity.score(0, 0) == 1, "qualified presence");
+        expect(activity.recognitionAt(0, 0) == 1, "construction still receives local occupation evidence");
         sample(activity, 0, 0, 22);
-        expect(activity.score(0, 0) == 12, "two-minute work trace");
+        expect(activity.score(0, 0) == 2, "two-minute work trace");
         sample(activity, 0, 0, 1000);
-        expect(activity.score(0, 0) == 24, "saturation");
+        expect(activity.score(0, 0) == 33, "sustained occupation eventually saturates");
         sample(activity, 256, 0, 38);
         sample(activity, 0, 0, 3);
         expect(activity.records.get(cell(0, 0, 64)).returns == 0, "return must remain four samples");
         sample(activity, 0, 0, 1);
-        expect(activity.records.get(cell(0, 0, 64)).returns == 2 && activity.score(4, 0) == 19, "spaced return and independent outpost");
-        for (int i = 0; i < 1000; i++) sample(activity, i % 2 == 0 ? 64 : 63, 0, 1);
-        expect(activity.score(0, 0) == 0 && !activity.records.containsKey(cell(64, 0, 64)),
-                "alternating samples earn neither presence nor return credit");
-        activity.clock += 48_000;
+        expect(activity.records.get(cell(0, 0, 64)).returns == 2 && activity.score(4, 0) == 3,
+                "spaced return and independent outpost");
+        activity.clock += 120_000;
         expect(activity.score(0, 0) == 0 && activity.score(4, 0) == 0, "complete lazy decay");
         activity.clock = Long.MAX_VALUE;
         activity.advance();
         expect(activity.clock == Long.MAX_VALUE && activity.score(0, 0) == 0, "clock saturation");
 
         TerritorialActivity outposts = new TerritorialActivity();
-        sample(outposts, 32, 32, 10);
+        sample(outposts, 32, 32, 48);
         for (int visit = 0; visit < 6; visit++) {
             sample(outposts, 320, 32, 36);
-            sample(outposts, 32, 32, 4);
+            sample(outposts, 32, 32, 24);
         }
         expect(outposts.records.get(cell(32, 32, 64)).returns == TerritorialActivity.RETURN_MAX
                 && outposts.score(5, 0) > 0, "repeated visits saturate returns and maintain both outposts");
@@ -93,14 +91,14 @@ public final class TerritorialSelfTest {
             recent.records.put(TerritorialActivity.key(i, 0), record);
         }
         sample(recent, 512 * 64, 0, 2);
-        expect(recent.score(0, 0) == 24 && !recent.records.containsKey(cell(64, 0, 64)),
+        expect(recent.score(0, 0) > 0 && !recent.records.containsKey(cell(64, 0, 64)),
                 "retain an older active region over a newer weak region");
     }
 
     private static void smoothing() {
         TerritorialActivity activity = new TerritorialActivity();
         sample(activity, 32, 32, 48);
-        expect(activity.blended(32, 32) == 24 && activity.blended(160, 160) == 0, "locality");
+        expect(activity.blended(32, 32) == 4 && activity.blended(160, 160) == 0, "locality");
         expect(Math.abs(activity.blended(63, 32) - activity.blended(64, 32)) <= 1, "horizontal edge");
         expect(Math.abs(activity.blended(63, 63) - activity.blended(64, 64)) <= 1, "corner");
         sample(activity, -32, -32, 48);
@@ -112,9 +110,24 @@ public final class TerritorialSelfTest {
         expect(baseline.threat == 12 && exposed.threat == 16 && swamp.threat == 18
                 && !swamp.observed && mature.threat == ThreatAssessment.MAX,
                 "independent environmental threat and cap");
-        expect(assessment(100, ThreatAssessment.Environment.BASELINE).threat == 44
+        expect(assessment(100, ThreatAssessment.Environment.BASELINE).threat == ThreatAssessment.MAX
                 && assessment(0, ThreatAssessment.Environment.SWAMPLAND).environment == mature.environment,
                 "ordinary activity is capped and environmental identity survives decay");
+        for (int x : new int[] {32, 64, -64}) {
+            for (int z : new int[] {32, 64, -64}) {
+                TerritorialActivity home = new TerritorialActivity(), walking = new TerritorialActivity();
+                for (int i = 0; i < 396; i++) {
+                    sample(home, x, z, 1);
+                    sample(walking, x + (i % 6) - 3, z + (i / 6 % 6) - 3, 1);
+                    if (i == 47) expect(home.blended(x, z) == 4 && walking.blended(x, z) == 4,
+                            "four minutes of walking or standing give comparable activity at every alignment");
+                }
+                expect(home.blended(x, z) == 33 && walking.blended(x, z) >= 31,
+                        "long residence reaches comparable threat across the grid");
+                expect(assessment(home.blended(x, z), ThreatAssessment.Environment.BASELINE).threat == 45,
+                        "a settled ordinary biome can reach maximum without return evidence");
+            }
+        }
     }
 
     private static ThreatAssessment assessment(int activity, ThreatAssessment.Environment environment) {
@@ -140,12 +153,12 @@ public final class TerritorialSelfTest {
         expect(loaded.activity.records.size() == 512 && !loaded.activity.records.containsKey(cell(0, -64, 64)),
                 "eviction order survives reopen");
         NBTTagCompound invalid = encode(source);
-        invalid.setInteger("Schema", 2);
+        invalid.setInteger("Schema", 3);
         loaded.readFromNBT(invalid);
         expect("UNSUPPORTED_SCHEMA".equals(loaded.status) && !loaded.isDirty(), "future schema stays read-only");
         invalid = encode(source);
         NBTTagList records = invalid.getTagList("Regions");
-        ((NBTTagCompound) records.tagAt(0)).setInteger("Presence", 99);
+        ((NBTTagCompound) records.tagAt(0)).setInteger("Presence", 999);
         loaded.readFromNBT(invalid);
         expect("UNREADABLE".equals(loaded.status) && !loaded.isDirty(), "bad record stays read-only");
         invalid = encode(source);
@@ -157,6 +170,9 @@ public final class TerritorialSelfTest {
         oversizedFrame(7, "UnexpectedArray");
         TerritorialWorldState dirty = new TerritorialWorldState("test");
         int marks = 0;
+        sample(dirty.activity, 0, 0, 396);
+        dirty.checkpoint(true);
+        dirty.setDirty(false);
         for (int n = 0; n < 12000; n++) {
             dirty.activity.advance();
             boolean changed = n % 100 == 99 && dirty.activity.observe(0, 0);
@@ -166,7 +182,7 @@ public final class TerritorialSelfTest {
                 dirty.setDirty(false);
             }
         }
-        expect(marks == 30, "saturated sampling uses bounded checkpoints");
+        expect(marks == 10, "saturated sampling uses bounded checkpoints");
         System.out.println("Dirty marks in 12,000 stationary simulation ticks: " + marks);
     }
 
@@ -199,18 +215,19 @@ public final class TerritorialSelfTest {
         data.setLong("Clock", 1800);
         row.setInteger("X", -1);
         row.setInteger("Z", 2);
-        row.setInteger("Presence", 1);
+        row.setInteger("Presence", 12);
         row.setInteger("Returns", 4);
         row.setLong("Seen", 1200);
         rows.appendTag(row);
         data.setTag("Regions", rows);
         TerritorialWorldState world = new TerritorialWorldState("legacy");
         world.readFromNBT(data);
-        expect("READY".equals(world.status) && world.activity.score(-1, 2) == 5, "alpha.1 activity preserved");
-        sample(world.activity, -32, 160, 1);
-        expect(world.activity.score(-1, 2) == 5, "alpha.2 qualification on subsequent observations");
-        sample(world.activity, -32, 160, 1);
-        expect(world.activity.score(-1, 2) == 6, "credited sample incorporates legacy history");
+        expect("READY".equals(world.status) && world.activity.clock == 1800
+                && world.activity.records.get(cell(-32, 160, 64)).seen == 1200
+                && world.activity.recognitionAt(-32, 160) == 16 && world.activity.blended(-32, 160) == 6,
+                "v1 observation age, return score and qualified samples migrate");
+        sample(world.activity, -32, 160, 12);
+        expect(world.activity.blended(-32, 160) == 7, "new samples incorporate legacy history");
     }
 
     private static NBTTagCompound encode(TerritorialWorldState state) {

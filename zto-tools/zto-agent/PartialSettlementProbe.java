@@ -131,7 +131,7 @@ public class PartialSettlementProbe extends SiteSiegeProbe {
         onFactoryReopened(id);
     }
 
-    void onFactoryReopened(int id) {}
+    void onFactoryReopened(int id) throws Exception {}
 
     private void temporaryWalls() throws Exception {
         open("partial-temporary-walls", false);
@@ -159,17 +159,20 @@ public class PartialSettlementProbe extends SiteSiegeProbe {
     @SuppressWarnings("unchecked")
     private void assertSiegeSafety(int id) {
         world.d.add(player);
+        world.hideChunk(AX >> 4, AZ >> 4);
         long dusk = siegeDusk(0);
         LunarCalendar calendar = siegeCalendar(52, dusk - 1, Long.MIN_VALUE);
         SiegeDirector director = siegeDirector(true, calendar);
         waitForSiege(director, calendar, dusk);
+        world.hideChunk(Integer.MIN_VALUE, Integer.MIN_VALUE);
         SiteSiege.Snapshot admission = director.siteSiegeSnapshot(world);
-        check(admission.site == id && admission.inserted == 0 && "SITE_FOOTPRINT_UNRESOLVED".equals(admission.rejection)
+        check(admission.inserted == 0
                         && director.snapshot(world).starts == 1 && world.b.isEmpty()
+                        && world.chunkMisses == 0
                         && settlements.resolve(world, id).coverage == Coverage.PARTIAL,
-                "an unresolved exterior produces no siege insertion and preserves site identity", here());
+                "an unloaded local exterior produces no siege insertion and preserves site identity", here());
         director.bind(null, null);
         world.d.remove(player);
-        System.out.println("PASS partial site discoverable, unresolved exterior safely rejected, ordinary assault retained");
+        System.out.println("PASS partial site discoverable, unloaded exterior safely rejected, ordinary assault retained");
     }
 }

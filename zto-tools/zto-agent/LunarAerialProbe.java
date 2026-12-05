@@ -1,5 +1,6 @@
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Random;
 import zed.tekkitoverhaul.assault.SiegeDirector;
 import zed.tekkitoverhaul.lunar.LunarCalendar;
@@ -19,11 +20,12 @@ public final class LunarAerialProbe {
         Fixture normal = new Fixture(root, "moon-air", 2, false);
         normal.start();
         check(normal.director.snapshot(normal.world).aerialAllocation == 1, "Normal spends one lunar air slot");
+        check("Player Assault".equals(normal.air.snapshot().encounterSource), "player assault support origin");
         normal.assertBudget();
         for (int i = 1; i <= 350; ++i) normal.advance(DUSK + i);
         SiegeDirector.Snapshot first = normal.director.snapshot(normal.world);
-        check(first.spawns.size() > 0, "ground waves still insert enemies: "
-                + ((SiegeDirector.WaveSnapshot) first.waves.get(0)).rejections);
+        System.out.printf("Normal at tick 350: ground=%d, first-wave rejections=%s%n",
+                first.spawns.size(), ((SiegeDirector.WaveSnapshot) first.waves.get(0)).rejections);
         normal.world.z.a();
 
         Fixture reload = new Fixture(root, "moon-air", 2, false);
@@ -32,10 +34,54 @@ public final class LunarAerialProbe {
         check(reload.director.snapshot(reload.world).starts == 0 && reload.air.lunarMembers() == 0
                 && reload.air.snapshot().cooldownSeconds > 0, "reopened full moon consumes the original group and keeps quiet period");
 
-        normal.world.q = 3;
-        normal.advance(DUSK + 351);
-        check(normal.director.snapshot(normal.world).state == SiegeDirector.State.ABORTED
-                && normal.air.lunarMembers() == 0, "difficulty change ends lunar air participation");
+        SiegeDirector.Snapshot outcome = first;
+        for (int i = 351; i < 10000 && outcome.state == SiegeDirector.State.ACTIVE; ++i) {
+            normal.advance(DUSK + i);
+            outcome = normal.director.snapshot(normal.world);
+            check(outcome.active + outcome.activeAerial <= outcome.activeCap, "combined active budget");
+        }
+        int firstDeployment = outcome.spawns.isEmpty() ? -1 : ((SiegeDirector.Spawn) outcome.spawns.get(0)).tick;
+        long lightRejections = 0;
+        int groundInsertions = 0, closedWindows = 0;
+        for (Object row : outcome.waves) {
+            SiegeDirector.WaveSnapshot wave = (SiegeDirector.WaveSnapshot) row;
+            groundInsertions += wave.inserted;
+            lightRejections += (Integer) wave.rejections.getOrDefault("VANILLA_LIGHT", 0);
+            if (wave.closedAt >= 0) ++closedWindows;
+        }
+        System.out.printf("Normal complete: ground=%d, air slots=%d, first insertion=%d, light rejections=%d, result=%s/%s%n",
+                groundInsertions, outcome.aerialAllocation, firstDeployment, lightRejections, outcome.state, outcome.reason);
+        check(outcome.state == SiegeDirector.State.RESOLVED && closedWindows == outcome.waves.size(),
+                "all ground deployment windows close before scoring");
+        check(groundInsertions > 0 && groundInsertions + outcome.aerialAllocation <= outcome.budget,
+                "native ground insertion occurs within the allocated encounter budget");
+
+        Fixture contact = new Fixture(root, "moon-contact", 2, false);
+        contact.start();
+        int firstDamage = -1;
+        int startingHealth = contact.player.bb();
+        for (int tick = 1; tick < 10000; ++tick) {
+            contact.advance(DUSK + tick);
+            wu.b();
+            bo.b();
+            for (Object actor : new ArrayList<Object>(contact.world.b)) {
+                if (actor instanceof yy || actor instanceof EntityAerialPredator) contact.world.a((nn) actor, true);
+            }
+            if (contact.player.bb() < startingHealth) {
+                firstDamage = tick;
+                break;
+            }
+            if (contact.director.snapshot(contact.world).state != SiegeDirector.State.ACTIVE) break;
+        }
+        System.out.printf("Native combat sample: first damage tick=%d (-1 means no damage observed), state=%s%n",
+                firstDamage, contact.director.snapshot(contact.world).state);
+
+        Fixture changed = new Fixture(root, "moon-difficulty", 2, false);
+        changed.start();
+        changed.world.q = 3;
+        changed.advance(DUSK + 1);
+        check(changed.director.snapshot(changed.world).state == SiegeDirector.State.ABORTED
+                && changed.air.lunarMembers() == 0, "difficulty change ends lunar air participation");
 
         Fixture hard = new Fixture(root, "moon-hard", 3, true);
         hard.start();
@@ -90,7 +136,8 @@ public final class LunarAerialProbe {
             @Override public int nextInt(int bound) { return bound == 1000 ? 0 : super.nextInt(bound); }
         };
         for (int i = 0; i < 600; ++i) wildlife.air.tick(wildlife.player, false);
-        check(wildlife.air.snapshot().activeMembers == 1, "natural encounter preceded the moon");
+        check(wildlife.air.snapshot().activeMembers == 1
+                && "Ordinary wildlife".equals(wildlife.air.snapshot().encounterSource), "ordinary wildlife origin");
         wildlife.start();
         check(wildlife.air.snapshot().activeMembers == 1 && wildlife.air.lunarMembers() == 0
                 && wildlife.director.snapshot(wildlife.world).aerialAllocation == 0,
@@ -137,7 +184,7 @@ public final class LunarAerialProbe {
             player.c(288.5, 4, 288.5, 0, 0);
             player.z = true;
             territory.bind(world);
-            if (occupied) for (int i = 0; i < 4800; ++i) territory.tick(player, false);
+            if (occupied) NaturalSpawnProbe.establish(territory, player);
             air.bind(world);
             spawning.bind(world);
             calendar.rebaseline(0, DUSK - 1, LunarEvent.Cause.LOADED);

@@ -16,7 +16,8 @@ import net.minecraft.src.WorldSavedData;
 
 public final class TerritorialWorldState extends WorldSavedData {
     static final String KEY = "zto_territorial_activity";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
+    private static final int GRID = 1;
     private static final int CHECKPOINT = 1200;
     private static final int MAX_FILE_BYTES = 65536;
     final TerritorialActivity activity = new TerritorialActivity();
@@ -63,11 +64,12 @@ public final class TerritorialWorldState extends WorldSavedData {
     public void readFromNBT(NBTTagCompound tag) {
         status = "UNREADABLE";
         if (!(tag.getTag("Schema") instanceof NBTTagInt)) return;
-        if (tag.getInteger("Schema") != VERSION) {
+        int version = tag.getInteger("Schema");
+        if (version != 1 && version != VERSION) {
             status = "UNSUPPORTED_SCHEMA";
             return;
         }
-        if (!(tag.getTag("Grid") instanceof NBTTagInt) || tag.getInteger("Grid") != VERSION
+        if (!(tag.getTag("Grid") instanceof NBTTagInt) || tag.getInteger("Grid") != GRID
                 || !(tag.getTag("Dimension") instanceof NBTTagInt) || tag.getInteger("Dimension") != 0
                 || !(tag.getTag("Clock") instanceof NBTTagLong)
                 || !(tag.getTag("Regions") instanceof NBTTagList)) return;
@@ -91,10 +93,12 @@ public final class TerritorialWorldState extends WorldSavedData {
             record.presence = row.getInteger("Presence");
             record.returns = row.getInteger("Returns");
             record.seen = row.getLong("Seen");
-            if (record.presence < 1 || record.presence > TerritorialActivity.PRESENCE_MAX
+            int maximum = version == 1 ? TerritorialActivity.LEGACY_PRESENCE_MAX : TerritorialActivity.PRESENCE_CAPACITY;
+            if (record.presence < 1 || record.presence > maximum
                     || record.returns < 0 || record.returns > TerritorialActivity.RETURN_MAX
                     || record.seen < 0 || record.seen < previousSeen || record.seen > clock
                     || decoded.records.put(TerritorialActivity.key(x, z), record) != null) return;
+            if (version == 1) record.presence *= TerritorialActivity.LEGACY_SAMPLES_PER_POINT;
             previousSeen = record.seen;
         }
         activity.records.clear();
@@ -107,7 +111,7 @@ public final class TerritorialWorldState extends WorldSavedData {
     @Override
     public void writeToNBT(NBTTagCompound tag) {
         tag.setInteger("Schema", VERSION);
-        tag.setInteger("Grid", VERSION);
+        tag.setInteger("Grid", GRID);
         tag.setInteger("Dimension", 0);
         tag.setLong("Clock", activity.clock);
         NBTTagList list = new NBTTagList();

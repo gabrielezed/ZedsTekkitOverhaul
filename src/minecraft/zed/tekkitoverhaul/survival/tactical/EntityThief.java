@@ -170,13 +170,13 @@ public final class EntityThief extends TacticalHostile {
 
     private ThiefTrail trail() {
         if (carrier.length() == 0 || !ThiefTrail.local(worldObj)) return null;
-        if (custody == null) custody = ThiefTrail.get(worldObj, false);
+        if (custody == null || !custody.current(worldObj)) custody = ThiefTrail.get(worldObj, false);
         return custody != null && custody.carries(carrier) ? custody : null;
     }
 
     boolean carries(String token) { return !isDead && carrier.equals(token); }
 
-    public boolean carryingLoot() { return custody != null && custody.carries(carrier); }
+    public boolean carryingLoot() { return custody != null && custody.current(worldObj) && custody.carries(carrier); }
 
     public float theftPose(float partialTick) {
         if (theftStart >= 0) return Math.min(1, (ticksExisted - theftStart + partialTick) / WINDUP);

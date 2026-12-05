@@ -382,7 +382,7 @@ public final class SettlementRecognition implements SiteQueries {
                 } else {
                     result.site = registry.promote(bounds, clock, evidence.manual, evidence.inferred, uses);
                     result.networkUsed = result.site != null && !shelter && uses == 0 && industrialOpenAir;
-                    if (result.site == null) result.reason = "Registry capacity reached";
+                    if (result.site == null) result.reason = promotionRefusal();
                     else if (result.networkUsed) result.reason = "Construction and local wiring corroborated";
                     else if (!shelter && uses == 0 && genericOpenAir) result.reason = "Construction and local equipment corroborated";
                     else if (functionalUses > 0) result.reason = "Construction and device use corroborated";
@@ -461,8 +461,14 @@ public final class SettlementRecognition implements SiteQueries {
             result.part = fragment;
             result.state = "Recognized";
             result.reason = "Strong construction and activity confirmed. Footprint partial.";
-        } else result.reason = "Observed footprint conflicts or registry capacity reached";
+        } else result.reason = promotionRefusal();
         return true;
+    }
+
+    private String promotionRefusal() {
+        if (!registry.writable()) return "Registry unavailable";
+        if (registry.full()) return "Registry capacity reached. Existing IDs retained.";
+        return "Observed footprint overlaps registered construction";
     }
 
     private boolean usedOutside(Bounds known, Evidence evidence) {
@@ -630,11 +636,11 @@ public final class SettlementRecognition implements SiteQueries {
      */
     @Override public ProtectedInterior.Assessment protection(World context, int x, int y, int z) {
         if (!available(context) || !ProvenanceStore.valid(x, y, z))
-            return ProtectedInterior.unknown(x, y, z, "World or position unavailable");
+            return ProtectedInterior.unknown(x, y, z, ProtectedInterior.Reason.UNAVAILABLE);
         if (localProtection != null && localProtection.x == x && localProtection.y == y && localProtection.z == z)
             return localProtection;
         if (!protectionSlot || survey.reads != 0)
-            return ProtectedInterior.unknown(x, y, z, "Protection budget reserved until an idle survey tick");
+            return ProtectedInterior.unknown(x, y, z, ProtectedInterior.Reason.DEFERRED);
         protectionSlot = false;
         localProtection = interior.assess(world, x, y, z);
         return localProtection;
@@ -719,6 +725,7 @@ public final class SettlementRecognition implements SiteQueries {
         public final int id, siteCount, placed, inferred, utilities, cover, anchorCover, clipFaces, activity, walked, uses, reads, peakReads;
         public final int anchorX, anchorY, anchorZ, footY, sampledLayers, knownParts;
         public final long observedTick, assessedTick, assessmentAge;
+        public final int registryCapacity = SiteRegistry.CAPACITY;
         public final boolean useHook, queued;
         public final UtilitySnapshot workbench, furnace, chest;
         public final UtilitySnapshot ic2, generic;

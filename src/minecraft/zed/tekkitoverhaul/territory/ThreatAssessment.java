@@ -23,7 +23,7 @@ public final class ThreatAssessment {
         this.activity = Math.max(0, Math.min(TerritorialActivity.PRESENCE_MAX + TerritorialActivity.RETURN_MAX, activity));
         this.environment = environment;
         this.environmental = environmental;
-        this.threat = this.activity + this.environmental;
+        this.threat = Math.min(MAX, this.activity + this.environmental);
         this.observed = observed;
     }
 }

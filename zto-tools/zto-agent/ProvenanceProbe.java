@@ -5,6 +5,7 @@ import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -105,6 +106,18 @@ public final class ProvenanceProbe {
                 "native save and provenance survive reopen: block=" + reopened.a(X + 1, Y, Z)
                         + " status=" + after.status + " counts=" + after.placed + "/" + after.manualRemoval
                         + "/" + after.quarryRemoval);
+        Field backingStore = WorldProvenance.class.getDeclaredField("store");
+        backingStore.setAccessible(true);
+        Object store = backingStore.get(provenance);
+        Method record = store.getClass().getDeclaredMethod("record", int.class, int.class, int.class, short.class);
+        record.setAccessible(true);
+        for (int section = 0; section < after.capacity; section++)
+            record.invoke(store, X + 16 + 8 * section, Y, Z, (short) 5);
+        WorldProvenance.Snapshot full = provenance.snapshot(reopened, X + 1, Y, Z);
+        check(full.evicted && full.sections == after.capacity && full.position.equals("Unknown history")
+                        && reopened.a(X + 1, Y, Z) == 5,
+                "provenance capacity evicts the oldest evidence without changing native blocks");
+        System.out.printf("PASS provenance retains %d sections and reports the oldest history evicted%n", full.sections);
         byte[] corrupt = {1, 2, 3};
         Files.write(evidence, corrupt);
         provenance.bind(null);

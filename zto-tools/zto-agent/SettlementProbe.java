@@ -25,6 +25,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,6 +36,7 @@ import net.minecraft.client.Minecraft;
 import zed.tekkitoverhaul.settlement.SettlementRecognition;
 import zed.tekkitoverhaul.settlement.SettlementRecognition.Snapshot;
 import zed.tekkitoverhaul.settlement.ProtectedInterior.Assessment;
+import zed.tekkitoverhaul.settlement.ProtectedInterior.Reason;
 import zed.tekkitoverhaul.settlement.ProtectedInterior.Evidence;
 import zed.tekkitoverhaul.settlement.ProtectedInterior.State;
 import zed.tekkitoverhaul.settlement.SiteQueries;
@@ -84,6 +86,8 @@ public class SettlementProbe implements ISaveEventHandler {
             }
             if (args.length == 2 && "protection".equals(args[1])) {
                 probe.protection();
+                probe.occupationProfile();
+                probe.registryCapacity();
                 System.exit(0);
             }
             probe.suspendedCabins();
@@ -92,6 +96,7 @@ public class SettlementProbe implements ISaveEventHandler {
             probe.compound(false);
             probe.compound(true);
             probe.protection();
+            probe.registryCapacity();
             probe.negatives();
             probe.village();
             probe.stress();
@@ -671,6 +676,9 @@ public class SettlementProbe implements ISaveEventHandler {
         }
         expect(assess(cave, Y, Z), State.PROTECTED, Evidence.YES, Evidence.NO, "natural cave");
         check(settlements.locate(world, cave, Y, Z).state == Recognition.UNKNOWN, "cave supplies no site", here());
+        world.g(cave + 1, Y, Z + 1, BENCH);
+        expect(assess(cave, Y, Z), State.PROTECTED, Evidence.YES, Evidence.NO, "underground workshop");
+        world.g(cave + 1, Y, Z + 1, 0);
         world.g(cave, Y + 2, Z, 96);
         Assessment unsupported = assess(cave, Y, Z);
         check(world.a(cave, Y + 2, Z) == 96 && unsupported.state == State.UNKNOWN
@@ -686,9 +694,28 @@ public class SettlementProbe implements ISaveEventHandler {
         world.g(cave + 1, Y + 2, Z, 0);
         expect(assess(cave + 1, Y + 1, Z), State.EXPOSED, Evidence.NO, Evidence.UNKNOWN, "vertical ladder opening");
 
+        int vault = Z + 18;
+        for (int x = X - 2; x <= X + 2; x++) {
+            int roof = Y + 7 - Math.abs(x - X);
+            for (int z = vault - 2; z <= vault + 2; z++) {
+                world.g(x, roof, z, 1);
+                if (Math.abs(x - X) == 2 || Math.abs(z - vault) == 2)
+                    for (int y = Y; y < roof; y++) world.g(x, y, z, 1);
+            }
+        }
+        expect(assess(X, Y, vault), State.PROTECTED, Evidence.YES, Evidence.NO, "vaulted roof");
+        world.g(X, Y + 7, vault, 0);
+        world.g(X, Y + 12, vault, 1);
+        Assessment aboveWindow = assess(X, Y, vault);
+        check(aboveWindow.state == State.UNKNOWN && aboveWindow.cause == Reason.OVERHEAD_SEARCH_LIMIT,
+                "obstruction above the bounded vault scan is unknown", here());
+        world.g(X, Y + 12, vault, 0);
+        expect(assess(X, Y, vault), State.EXPOSED, Evidence.NO, Evidence.UNKNOWN, "open vaulted roof aperture");
+        expect(assess(X, Y, vault + 6), State.EXPOSED, Evidence.NO, Evidence.UNKNOWN, "open courtyard beside roofed hall");
+
         for (int x = X - 31; x <= X - 19; x++) for (int z = Z - 6; z <= Z + 6; z++) world.g(x, Y + 2, z, 1);
         Assessment budget = assess(X - 25, Y, Z);
-        check(budget.state == State.UNKNOWN && budget.reads == 169 && budget.reason.contains("budget"),
+        check(budget.state == State.UNKNOWN && budget.reads == 169 && budget.cause == Reason.READ_LIMIT,
                 "dense roof exhausts a bounded search without guessing", here());
         SettlementProfile.Samples dense = new SettlementProfile.Samples();
         for (int i = -48; i < 144; i++) {
@@ -715,6 +742,39 @@ public class SettlementProbe implements ISaveEventHandler {
             results[i] = zed.tekkitoverhaul.survival.tactical.EnderkinEcology.select(candidate, 0).getClass();
         }
         return results;
+    }
+
+    private void registryCapacity() throws Exception {
+        open("settlement-registry-capacity", false);
+        prepare(X, Z);
+        position(X, Y, Z);
+        Field field = SettlementRecognition.class.getDeclaredField("registry");
+        field.setAccessible(true);
+        Object registry = field.get(settlements);
+        java.lang.reflect.Constructor<SiteSnapshot.Bounds> bounds = SiteSnapshot.Bounds.class.getDeclaredConstructor(
+                int.class, int.class, int.class, int.class, int.class, int.class);
+        bounds.setAccessible(true);
+        Method promote = registry.getClass().getDeclaredMethod("promote", SiteSnapshot.Bounds.class,
+                long.class, int.class, int.class, int.class);
+        promote.setAccessible(true);
+        int capacity = here().registryCapacity;
+        for (int id = 0; id < capacity; id++) {
+            int x = X + 16 * id;
+            check(promote.invoke(registry, bounds.newInstance(x, Y, Z, x + 3, Y + 2, Z + 3), 0L, 24, 0, 0)
+                    != null, "capacity fixture registers a distinct site", here());
+        }
+        for (int tick = 0; tick <= 24000; tick++) territory.tick(null, false);
+        SiteSnapshot original = settlements.resolve(world, 1);
+        check(original.dormant && here().siteCount == capacity, "dormant sites retain their registry slots", here());
+        int x = X + 16 * capacity;
+        check(promote.invoke(registry, bounds.newInstance(x, Y, Z, x + 3, Y + 2, Z + 3), 24001L, 24, 0, 0)
+                        == null && settlements.resolve(world, capacity + 1) == null,
+                "full registry refuses new IDs without reusing dormant entries", here());
+        save();
+        open("settlement-registry-capacity", false);
+        check(here().siteCount == capacity && settlements.resolve(world, 1).envelope.toString().equals(original.envelope.toString()),
+                "native save preserves all registry IDs and the oldest footprint", here());
+        System.out.printf("PASS registry keeps %d IDs, retains dormant site 1, and refuses the next new site%n", capacity);
     }
 
     private void profile() throws Exception {
@@ -1156,6 +1216,29 @@ public class SettlementProbe implements ISaveEventHandler {
                 sample.furnace.found, sample.furnace.associated, sample.furnace.opened, sample.assessment, sample.reason);
     }
 
+    private void occupationProfile() throws Exception {
+        String[] cases = {"center", "edge", "corner"};
+        int[] playerX = {352, 384, 384};
+        int[] playerZ = {352, 352, 384};
+        for (int i = 0; i < cases.length; ++i) {
+            open("occupation-" + cases[i], false);
+            int x = playerX[i], z = playerZ[i];
+            prepare(x, z);
+            room(x - 2, Y, z - 2, true);
+            position(x, Y, z);
+            walk();
+            position(x, Y, z);
+            ticks(4800);
+            TerritorialActivityService.Snapshot activity = territory.snapshot(world, player);
+            Snapshot cabin = here();
+            check(activity.presence == 4 && activity.threat.activity == 4 && cabin.id > 0,
+                    "matched room reaches the same modest territorial activity and recognition at every alignment", cabin);
+            System.out.printf("Occupation %s: position=%d,%d presence=%d blended=%d threat=%d site=%d state=%s%n",
+                    cases[i], x, z, activity.presence, activity.threat.activity, activity.threat.threat,
+                    cabin.id, cabin.state);
+        }
+    }
+
     private void lowCabin(String name, int feet) throws Exception {
         int x = 100, z = 229;
         open(name, false);
@@ -1222,11 +1305,15 @@ public class SettlementProbe implements ISaveEventHandler {
     }
 
     void open(String name, boolean structures) throws Exception {
+        open(name, new fj(32021L, 0, structures, false, vx.c));
+    }
+
+    void open(String name, fj settings) throws Exception {
         territory.bind(null);
         provenance.bind(null);
         settlements.bind(null);
         Path marker = new File(root, name + "/.zto-disposable").toPath();
-        Fixture incoming = new Fixture(new aia(root, name, false), name, structures);
+        Fixture incoming = new Fixture(new aia(root, name, false), name, settings);
         if (!Files.exists(marker)) Files.createFile(marker);
         bind(incoming);
     }
@@ -1643,6 +1730,7 @@ public class SettlementProbe implements ISaveEventHandler {
         private int hiddenX = Integer.MIN_VALUE, hiddenZ = Integer.MIN_VALUE;
         boolean auditChunks, auditBlocks;
         int remoteChunk, remoteReads, chunkMisses, blockReads, metadataReads;
+        int siteWarnings, assaultWarnings;
 
         boolean measurePaths;
         long pathNanos, peakPathNanos;
@@ -1676,11 +1764,19 @@ public class SettlementProbe implements ISaveEventHandler {
         }
 
         Fixture(aia save, String name, boolean structures) {
-            super(save, name, new fj(32021L, 0, structures, false, vx.c));
+            this(save, name, new fj(32021L, 0, structures, false, vx.c));
+        }
+
+        Fixture(aia save, String name, fj settings) {
+            super(save, name, settings);
         }
 
         @Override public void a(nn entity, String sound, float gain, float pitch) {}
-        @Override public void a(double x, double y, double z, String sound, float gain, float pitch) {}
+        @Override public void a(double x, double y, double z, String sound, float gain, float pitch) {
+            if (!"ambient.cave.cave".equals(sound) || pitch != 0.85F) return;
+            if (gain == 0.7F) ++siteWarnings;
+            else if (gain == 0.5F) ++assaultWarnings;
+        }
 
         void hideChunk(int x, int z) {
             hiddenX = x;

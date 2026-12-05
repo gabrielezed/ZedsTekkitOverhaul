@@ -17,6 +17,7 @@ import zed.tekkitoverhaul.settlement.SiteSnapshot.Coverage;
 import zed.tekkitoverhaul.survival.aerial.AerialEcology;
 import zed.tekkitoverhaul.survival.aerial.EntityAerialPredator.Flight;
 import zed.tekkitoverhaul.survival.aerial.EntitySkelebird;
+import zed.tekkitoverhaul.survival.tactical.EntityTank;
 import zed.tekkitoverhaul.territory.NaturalSpawnPressure;
 import zed.tekkitoverhaul.territory.TerritorialActivityService;
 
@@ -32,6 +33,11 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
     public static void main(String[] args) {
         try {
             TacticalSiteSiegeProbe probe = new TacticalSiteSiegeProbe(new File(args[0]));
+            registerActors();
+            if (args.length > 1 && "tactics".equals(args[1])) {
+                probe.tacticalSieges();
+                System.exit(0);
+            }
             probe.manualSiege();
             probe.aerialSurvivor();
             probe.sideEntrance();
@@ -51,12 +57,15 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         System.exit(0);
     }
 
-    private void manualSiege() throws Exception {
+    private static void registerActors() throws Exception {
         Method register = aao.class.getDeclaredMethod("a", Class.class, String.class, int.class);
         register.setAccessible(true);
         register.invoke(null, zed.tekkitoverhaul.assault.SiegeZombie.class, "ZTO.SiegeZombie", 215);
         register.invoke(null, zed.tekkitoverhaul.assault.DebugSiegeSkeleton.class, "ZTO.SiegeSkeleton", 216);
         register.invoke(null, zed.tekkitoverhaul.survival.tactical.EntityTank.class, "ZTO.Tank", 217);
+    }
+
+    private void manualSiege() throws Exception {
         open("siege-debug-no-site", false);
         prepare(X, Z);
         position(X + 2, Y, Z + 2);
@@ -256,6 +265,7 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         EntitySkelebird bird = siteBird();
         SiteSiege.Snapshot deployed = director.siteSiegeSnapshot(world);
         check(bird != null && bird.siegeSite() == site && deployed.activeAerial == 1
+                && "Site Siege".equals(air.snapshot().encounterSource)
                 && deployed.inserted <= deployed.planned && deployed.censusInserted == deployed.inserted
                 && deployed.censusLoaded > 0, "siege spends one reserved air slot: "
                 + deployed.aerialStatus + " | " + siegeDetails(deployed), here());
@@ -729,15 +739,41 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
     }
 
     long waitForPhase(SiegeDirector director, LunarCalendar calendar, long time, String phase) {
-        for (long tick = time; tick < time + 1100; tick++) {
+        boolean trackTank = "BREACHING".equals(phase);
+        long firstTank = -1;
+        EntityTank tank = null;
+        String firstPosition = "-";
+        // The last heavy insertion window alone ends at combat tick 1130. Allow its native approach.
+        long limit = time + (trackTank ? 1800 : 1100);
+        for (long tick = time; tick < limit; tick++) {
             siegeTicks(director, calendar, tick, 1);
             SiteSiege.Snapshot view = director.siteSiegeSnapshot(world);
-            if (view.tacticalPhase.equals(phase)) return tick + 1;
+            if (view.activeCap > 0) check(view.peak <= view.activeCap, "controlled force respects the cap", here());
+            if (trackTank && tank == null) {
+                for (Object actor : world.b) {
+                    if (!(actor instanceof EntityTank)) continue;
+                    tank = (EntityTank) actor;
+                    firstTank = tick - time;
+                    firstPosition = tankPosition(tank);
+                    break;
+                }
+            }
+            if (view.tacticalPhase.equals(phase)) {
+                if (trackTank) System.out.printf("Tank trace: first insertion +%d at %s, windup +%d at %s%n",
+                        firstTank, firstPosition, tick - time, tankPosition(tank));
+                return tick + 1;
+            }
             if (view.request == SiegeDirector.DebugState.RESOLVED || view.request == SiegeDirector.DebugState.REJECTED) break;
         }
         SiteSiege.Snapshot view = director.siteSiegeSnapshot(world);
         throw new AssertionError("missing " + phase + " | " + siegeDetails(view) + " | " + view.outcome
-                + " | " + view.objective + " | target " + view.objectiveTarget + " | reason " + view.requestReason);
+                + " | " + view.objective + " | target " + view.objectiveTarget + " | reason " + view.requestReason
+                + (trackTank ? " | first Tank +" + firstTank + " at " + firstPosition + ", last " + tankPosition(tank) : ""));
+    }
+
+    private static String tankPosition(nn tank) {
+        return tank == null ? "-" : String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f ground=%s",
+                tank.o, tank.p, tank.q, tank.z);
     }
 
     private void naturalEntrance() throws Exception {

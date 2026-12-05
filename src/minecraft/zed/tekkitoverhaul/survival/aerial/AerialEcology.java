@@ -389,7 +389,9 @@ public final class AerialEcology {
             status = ecology.status;
             exposureRequirement = ecology.exposure.requirement();
             ordinarySchedule = ecology.nextOrdinaryCheck();
-            encounterSource = active == null ? "No active encounter" : active.ordinary ? "Ordinary" : "Lunar";
+            if (active == null) encounterSource = "No active encounter";
+            else if (ecology.siteSiege) encounterSource = "Site Siege";
+            else encounterSource = active.ordinary ? "Ordinary wildlife" : "Player Assault";
             lunarStatus = ecology.lunarStatus;
             lastAttempt = ecology.lastAttempt;
             lastEnd = ecology.lastEnd;

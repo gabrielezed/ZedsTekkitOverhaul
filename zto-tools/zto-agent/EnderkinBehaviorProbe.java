@@ -150,7 +150,7 @@ public final class EnderkinBehaviorProbe {
             yw resident = NaturalSpawnProbe.join(ordinary);
             TerritorialActivityService territory = new TerritorialActivityService();
             territory.bind(ordinary);
-            for (int tick = 0; tick < 4800; tick++) territory.tick(resident, false);
+            NaturalSpawnProbe.establish(territory, resident);
             NaturalSpawnPressure pressure = new NaturalSpawnPressure(territory, 70, true);
             pressure.bind(ordinary);
             pressure.register();

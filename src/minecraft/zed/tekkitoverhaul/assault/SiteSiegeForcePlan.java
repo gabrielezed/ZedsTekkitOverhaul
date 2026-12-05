@@ -74,11 +74,19 @@ final class SiteSiegeForcePlan {
         }
     }
 
+    private static final int MODERATE_THREAT = 16, HIGH_THREAT = 24, MAXIMUM_THREAT = ThreatAssessment.MAX - 5;
+
     private static SiteSiege.Intensity classify(ThreatAssessment assessment) {
         int threat = assessment == null ? 0 : assessment.threat;
-        if (threat >= ThreatAssessment.MAX - 5) return SiteSiege.Intensity.MAXIMUM;
-        if (threat >= 24) return SiteSiege.Intensity.HIGH;
-        return threat >= 16 ? SiteSiege.Intensity.MODERATE : SiteSiege.Intensity.LOW;
+        if (threat >= MAXIMUM_THREAT) return SiteSiege.Intensity.MAXIMUM;
+        if (threat >= HIGH_THREAT) return SiteSiege.Intensity.HIGH;
+        return threat >= MODERATE_THREAT ? SiteSiege.Intensity.MODERATE : SiteSiege.Intensity.LOW;
+    }
+
+    static int pointsToNextTier(int threat) {
+        if (threat < MODERATE_THREAT) return MODERATE_THREAT - threat;
+        if (threat < HIGH_THREAT) return HIGH_THREAT - threat;
+        return Math.max(0, MAXIMUM_THREAT - threat);
     }
 
     static final class Wave {

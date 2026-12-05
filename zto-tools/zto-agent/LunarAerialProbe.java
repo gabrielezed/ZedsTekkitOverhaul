@@ -184,7 +184,7 @@ public final class LunarAerialProbe {
             player.c(288.5, 4, 288.5, 0, 0);
             player.z = true;
             territory.bind(world);
-            if (occupied) for (int i = 0; i < 4800; ++i) territory.tick(player, false);
+            if (occupied) NaturalSpawnProbe.establish(territory, player);
             air.bind(world);
             spawning.bind(world);
             calendar.rebaseline(0, DUSK - 1, LunarEvent.Cause.LOADED);

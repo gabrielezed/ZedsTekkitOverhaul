@@ -309,7 +309,7 @@ public final class SurvivalIntegrationProbe {
         TerritorialActivityService territory = new TerritorialActivityService();
         if (occupied) {
             territory.bind(world);
-            for (int tick = 0; tick < 4800; tick++) territory.tick(player, false);
+            NaturalSpawnProbe.establish(territory, player);
         }
         int ambient = world.b(xf.class);
         if (populate) {

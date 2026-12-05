@@ -81,6 +81,11 @@ public final class NaturalSpawnProbe {
         return world;
     }
 
+    static void establish(TerritorialActivityService territory, yw resident) {
+        // Retain the 24-point occupied fixture used by the ecology and assault comparisons.
+        for (int tick = 0; tick < 28800; tick++) territory.tick(resident, false);
+    }
+
     @SuppressWarnings("unchecked")
     static yw join(xd world) {
         yw player = new yw(world) {

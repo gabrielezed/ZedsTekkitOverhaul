@@ -130,7 +130,7 @@ public final class AerialEcologyProbe {
 
         Fixture hard = new Fixture(root, "aerial-hard", 3, 6000);
         hard.position(288.5, 4, true);
-        for (int i = 0; i < 4800; i++) hard.territory.tick(hard.player, false);
+        NaturalSpawnProbe.establish(hard.territory, hard.player);
         admitHigh(hard, 0);
         verifyFormation(hard);
         check(hard.snapshot().activeMembers >= 4 && hard.snapshot().activeMembers <= 5
@@ -229,7 +229,7 @@ public final class AerialEcologyProbe {
 
         Fixture skeleton = new Fixture(root, "aerial-natural-sidestep", 2, 18000);
         skeleton.position(288.5, 4, true);
-        for (int i = 0; i < 4800; ++i) skeleton.territory.tick(skeleton.player, false);
+        NaturalSpawnProbe.establish(skeleton.territory, skeleton.player);
         skeleton.world.speciesRoll = 7;
         skeleton.world.forceRoll = 0;
         skeleton.seconds(30);
@@ -266,7 +266,7 @@ public final class AerialEcologyProbe {
                                 boolean established, boolean sheltered, int trials) throws Exception {
         Fixture fixture = new Fixture(root, name, difficulty, time);
         fixture.position(288.5, 4, true);
-        if (established) for (int t = 0; t < 4800; ++t) fixture.territory.tick(fixture.player, false);
+        if (established) NaturalSpawnProbe.establish(fixture.territory, fixture.player);
         if (sheltered) fixture.world.g(288, 7, 288, 20);
         if (name.startsWith("ridge")) {
             for (int x = 278; x <= 298; ++x) {
@@ -414,7 +414,7 @@ public final class AerialEcologyProbe {
 
         Fixture hard = new Fixture(root, "skelebird-hard", 3, 18000);
         hard.position(288.5, 4, true);
-        for (int i = 0; i < 4800; ++i) hard.territory.tick(hard.player, false);
+        NaturalSpawnProbe.establish(hard.territory, hard.player);
         hard.world.speciesRoll = 31;
         admitHigh(hard, 0);
         verifyFormation(hard);

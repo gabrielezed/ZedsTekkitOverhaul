@@ -47,6 +47,8 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
             if (args.length < 2) {
                 probe.tacticalSieges();
                 probe.naturalEntrance();
+                probe.naturalTrap(false);
+                probe.naturalTrap(true);
                 probe.naturalArbitration();
                 probe.undergroundAndPopulation();
             }
@@ -781,6 +783,8 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         long dusk = siegeDusk(0);
         LunarCalendar calendar = siegeCalendar(83, dusk - 1, Long.MIN_VALUE);
         SiegeDirector director = siegeDirector(true, calendar);
+        zed.tekkitoverhaul.assault.AssaultDiagnostics diagnostics = new zed.tekkitoverhaul.assault.AssaultDiagnostics(32);
+        director.setDiagnostics(diagnostics);
         long first = waitForSiege(director, calendar, dusk);
         long windup = waitForPhase(director, calendar, first, "PRESSURING");
         siegeTicks(director, calendar, windup, 70);
@@ -788,8 +792,52 @@ public class TacticalSiteSiegeProbe extends SiteSiegeProbe {
         check(opened.origin == SiteSiege.Origin.NATURAL && opened.site == site && opened.entranceChanges == 1
                         && opened.structuralChanges == 0 && opened.arrivals > 0 && director.snapshot(world).starts == 0,
                 "natural AUTO uses the same entrance tactic: " + siegeDetails(opened), here());
+        check(diagnostics.history().stream().anyMatch(event ->
+                        event.toString().contains("First objective action | ENTRANCE_OPENED")),
+                "first native entrance change has separate objective evidence", here());
         director.bind(null, null);
         System.out.println("PASS natural AUTO shares the Breacher's physical approach and native entrance transition");
+    }
+
+    private void naturalTrap(boolean armed) throws Exception {
+        int site = tacticalHouse("natural-frontage-trap-" + armed, 64, false);
+        toggle(X, Y, Z + 2);
+        long dusk = siegeDusk(0);
+        LunarCalendar calendar = siegeCalendar(141, dusk - 1, Long.MIN_VALUE);
+        SiegeDirector director = siegeDirector(true, calendar);
+        long time = waitForSiege(director, calendar, dusk);
+        yy crossing = null;
+        for (int tick = 0; crossing == null && tick < 380; tick++) {
+            player.l(20);
+            siegeTicks(director, calendar, time++, 1);
+            for (Object actor : world.b) {
+                if (!(actor instanceof yy)) continue;
+                yy mob = (yy) actor;
+                if (mob.bb() > 0 && mob.o >= X - 4 && mob.o < X - 3 && Math.abs(mob.q - Z - 2.5) < 1) {
+                    crossing = mob;
+                    break;
+                }
+            }
+        }
+        check(crossing != null && director.siteSiegeSnapshot(world).site == site,
+                "natural attacker walks onto the fixed exterior trigger", here());
+        int health = crossing.bb();
+        if (armed) {
+            // The defender exposes lava beneath the already validated dry approach.
+            for (int x = X - 4; x < X - 1; x++)
+                for (int z = Z + 1; z <= Z + 3; z++) world.g(x, Y - 1, z, 11);
+        }
+        int damage = 0;
+        for (int tick = 0; tick < 100; tick++) {
+            player.l(20);
+            siegeTicks(director, calendar, time++, 1);
+            damage = Math.max(damage, health - crossing.bb());
+        }
+        check((armed ? damage > 0 : damage == 0 && crossing.o > X) && world.chunkMisses == 0,
+                "native trap damages a walking actor while the open control crosses | damage " + damage
+                        + " | coordinates " + tankPosition(crossing), here());
+        System.out.printf("PASS natural exterior trap armed=%s damage=%d last=%s%n", armed, damage, tankPosition(crossing));
+        director.bind(null, null);
     }
 
     private void naturalArbitration() throws Exception {

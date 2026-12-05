@@ -1,6 +1,9 @@
 import cpw.mods.fml.common.registry.FMLRegistry;
+import ic2.api.ElectricItem;
+import ic2.common.ItemArmorQuantumSuit;
 import java.io.File;
 import java.nio.file.Files;
+import zed.tekkitoverhaul.assault.AssaultDiagnostics;
 import zed.tekkitoverhaul.assault.SiegeDirector;
 import zed.tekkitoverhaul.assault.SiteSiege;
 import zed.tekkitoverhaul.hopper.BlockHopper;
@@ -132,11 +135,14 @@ public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
         LunarCalendar calendar = siegeCalendar(120 + cycle, dusk - 1, Long.MIN_VALUE);
         world.q = 2;
         SiegeDirector director = siegeDirector(true, calendar);
+        AssaultDiagnostics diagnostics = new AssaultDiagnostics(64);
+        director.setDiagnostics(diagnostics);
         long time = waitForSiege(director, calendar, dusk);
         SiteSiege.Snapshot opened = director.siteSiegeSnapshot(world);
         check(opened.origin == SiteSiege.Origin.NATURAL && opened.site == site && opened.intensity == SiteSiege.Intensity.HIGH
                         && opened.plannedRoles.containsKey("SABOTEUR") == expectReserve,
                 "natural Normal force reserves occasional industrial pressure: " + siegeDetails(opened), here());
+        if (layout == Supply.SINGLE && cycle == 0) compareNativeArmor();
         int pausedTicks = 0, afterPause = 0, maintainedDuringPause = 0, consumed = 0;
         boolean beforePause = false;
         for (int age = 0; age < 1800; age++) {
@@ -177,8 +183,11 @@ public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
         }
         SiteSiege.Snapshot observed = director.siteSiegeSnapshot(world);
         boolean expectPause = expectReserve && layout != Supply.SHIELDED;
+        boolean reportedPause = diagnostics.history().stream().anyMatch(event ->
+                event.toString().contains("First objective action | INDUSTRIAL_DISRUPTION_APPLIED"));
         check(beforePause && (expectPause ? pausedTicks > 0 && afterPause >= 2 : pausedTicks == 0)
-                        && observed.structuralChanges == 0 && observed.kind == SiegeDirector.EncounterKind.NONE,
+                        && reportedPause == expectPause && observed.structuralChanges == 0
+                        && observed.kind == SiegeDirector.EncounterKind.NONE,
                 "physical approach, reversible Normal disruption and native output resume: "
                         + siegeDetails(observed) + " | industry " + observed.industry + " | paused " + pausedTicks, here());
         if (layout == Supply.BUFFERED || layout == Supply.REDUNDANT)
@@ -232,6 +241,38 @@ public final class ModdedSiteSiegeProbe extends TacticalSiteSiegeProbe {
             if (stack != null) total += stack.a;
         }
         return total;
+    }
+
+    private void compareNativeArmor() {
+        yy aggressor = null;
+        for (Object actor : world.b) if (actor instanceof yy) {
+            aggressor = (yy) actor;
+            break;
+        }
+        check(aggressor != null, "native natural assault supplies the damage source", here());
+        int[] leather = {301, 300, 299, 298}, iron = {309, 308, 307, 306};
+        int[] health = new int[3];
+        long spent = 0;
+        for (int gear = 0; gear < health.length; gear++) {
+            yw defender = new yw(world) {
+                @Override public void ab() {}
+            };
+            for (int slot = 0; slot < defender.ap.b.length; slot++) {
+                if (gear == 2) {
+                    ItemArmorQuantumSuit part = new ItemArmorQuantumSuit(22040 + slot, 0, 0, 3 - slot);
+                    defender.ap.b[slot] = new aan(part);
+                    spent += ElectricItem.charge(defender.ap.b[slot], 1000000, 3, true, false);
+                } else defender.ap.b[slot] = new aan(gear == 0 ? leather[slot] : iron[slot], 1, 0);
+            }
+            defender.a(md.a(aggressor), 10);
+            health[gear] = defender.bb();
+            if (gear == 2) for (aan part : defender.ap.b)
+                spent -= ElectricItem.discharge(part, Integer.MAX_VALUE, 3, true, true);
+        }
+        check(health[0] < health[1] && health[1] < health[2] && spent > 0,
+                "native combat damage rewards better armor and charges QuantumSuit energy", here());
+        System.out.printf("PASS same natural siege damage source: leather=%d HP, iron=%d HP, QuantumSuit=%d HP and %d EU%n",
+                health[0], health[1], health[2], spent);
     }
 
     @SuppressWarnings("unchecked")

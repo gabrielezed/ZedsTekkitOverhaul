@@ -647,6 +647,9 @@ public final class IndustrialTheftProbe {
         check(candidate.invoke(null, target.container) == null, "cargo awaiting the first tick after reload makes pipe ineligible");
         queued.clear();
 
+        EntitySaboteur ordinaryRoll = start(world, player, 290.5, 289.5, false);
+        check(ordinaryRoll.pose() != EntitySaboteur.DISMANTLE && world.a(292, 4, 289) == PIPE_BLOCK,
+                "an unselected Normal scan leaves eligible empty transport in place");
         EntitySaboteur contested = start(world, player);
         check(contested.pose() == EntitySaboteur.DISMANTLE, "pipe is empty when dismantling starts");
         EntityPassiveItem cargo = new EntityPassiveItem(world, 292.1, 4.25, 289.5, new aan(4, 5, 0));
@@ -836,11 +839,16 @@ public final class IndustrialTheftProbe {
     }
 
     private static EntitySaboteur start(TestWorld world, yw player, double x, double z) throws Exception {
+        return start(world, player, x, z, true);
+    }
+
+    private static EntitySaboteur start(TestWorld world, yw player, double x, double z, boolean allowNormalRemoval)
+            throws Exception {
         EntitySaboteur mob = new EntitySaboteur(world);
         player.c(x - 1.5, 4, z, 0, 0);
         mob.c(x, 4, z, 0, 0);
         mob.z = true;
-        randomizeActor(mob);
+        randomizeActor(mob, allowNormalRemoval);
         mob.engageEncounterPlayer(player);
         act(mob, 30);
         act(mob, 30);
@@ -848,10 +856,17 @@ public final class IndustrialTheftProbe {
     }
 
     private static void randomizeActor(EntitySaboteur mob) throws Exception {
+        randomizeActor(mob, true);
+    }
+
+    private static void randomizeActor(EntitySaboteur mob, boolean allowNormalRemoval) throws Exception {
         Field random = nn.class.getDeclaredField("U");
         random.setAccessible(true);
         random.set(mob, new Random(32021L) {
-            @Override public int nextInt(int limit) { return limit == 3 ? 0 : super.nextInt(limit); }
+            @Override public int nextInt(int limit) {
+                if (limit == 12) return allowNormalRemoval ? 0 : 1;
+                return limit == 3 ? 0 : super.nextInt(limit);
+            }
         });
     }
 

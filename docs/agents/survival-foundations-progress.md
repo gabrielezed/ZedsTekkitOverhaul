@@ -196,7 +196,7 @@ The following samples are microseconds unless marked milliseconds. Each cell rep
 | Dense clean save | 24 | 2.80 / 7.30 / 21.10 | 2.50 / 4.70 / 15.30 |
 | Dense reopen, ms | 24 | 318.19 / 344.70 / 366.78 | 13.15 / 14.68 / 17.82 |
 
-The dense fixture uses 1,024 sections, 512 tracked positions in each, with one mutation per section for every dirty sample. Its compressed output is 250,204 bytes. The sparse control has one position per section and 1,820 compressed bytes. Encoded files matched byte-for-byte, and native failure and retry controls verified dirty data recovery without replacing prior valid data. At capacity, provenance's short arrays contain 1 MiB of block payload before array/map overhead. The stream buffers are temporary during one save or open. No retained heap or production lifetime claim follows from these controls.
+The dense fixture uses 1,024 sections, 512 tracked positions in each, with one mutation per section for every dirty sample. Its compressed output is 250,204 bytes. The sparse control has one position per section and 1,820 compressed bytes. Encoded files matched byte-for-byte, and native failure and retry controls verified dirty data recovery without replacing prior valid data. A sequential repeat measured 351.39 ms median and 394.04 ms p95 on C4, and 44.20 ms median and 47.33 ms p95 on C5. At capacity, provenance's short arrays contain 1 MiB of block payload before array/map overhead. The stream buffers are temporary during one save or open. No retained heap or production lifetime claim follows from these controls.
 
 The measured native capacities remain 1,024 provenance sections, 256 non-recycled settlement IDs, 512 territory records and 256 recent census observations. Prior C3 refusal/eviction and C5 native reopen evidence distinguish identity from transient evidence and recent census history from actor persistence. The aerial scan grows with loaded population and happens on eligible admission checks. It has no new cache or changed cap. Field evidence is still needed on how frequently typical long-running owner worlds hit these limits. No capacities were raised.
 
@@ -208,7 +208,22 @@ The pinned `test-zto-agent.ps1 -Pack` ran to completion on the exact packaged pa
 
 Focused `expedition`, `observatory`, `trench`, `underwater`, `provenance`, `protection`, `settlement-profile` and `aerial-profile` ran on the same pair. The Expedition Boat retained forward/reverse, helm release, anchor, hull and passenger physics, all seven native LV machines and inventories, native screens, Diesel/EU conservation, disk and chunk reopen, and recovery. The roofed and open-sided cabin blocks vertical exposure. The lateral opening permits an unobstructed horizontal corridor. An open deck, an adjacent dock, a rotated cabin and the native world roof served as separate controls. A travel sample earned no presence point, an anchored resident earned four, native deck construction left no world-block provenance, and only the dockside house earned a site ID.
 
-The Observatory occupation test passed on C4 and C5. The generated engine and its native container were present. Brief visits, one machine interaction and sustained presence left zero settlement IDs. After defeat and confirmed loot consumption, ordinary attributable reconstruction at the entrance earned a settlement ID. The Observatory identity, revision and finite population record persisted. No canonical encounter or consumed treasure was recreated. The existing suite also exercised fourteen of fifteen native admitted sites, retaining the incomplete candidate in the record. Portable lunar and territory checks and the documentation check passed. The pinned feature-preservation matrix was reviewed. Graphical and owner acceptance were NOT RUN.
+The Observatory occupation test passed on C4 and C5. The generated engine and its native container were present. Brief visits, one machine interaction and sustained presence left zero settlement IDs. After defeat and confirmed loot consumption, ordinary attributable reconstruction at the entrance earned a settlement ID. The Observatory identity, revision and finite population record persisted. No canonical encounter or consumed treasure was recreated. The existing suite also exercised fourteen of fifteen surveyed native sites, retaining the incomplete candidate in the record. Portable lunar and territory checks and the documentation check passed. The pinned feature-preservation matrix was reviewed. Graphical and owner acceptance were NOT RUN.
+
+### C5 continuous natural comparison
+
+The pinned `-Focus natural-lunar -NaturalLunarDays 13` finished on C4 and the exact C5 pair at Default Overworld seed 32022. Each artifact ran fresh defaults and the isolated copy of the owner's Survival settings. All four campaigns recorded 13 occupied and recognized dusks, using site ID 1. Each warned once and mobilized at both Full Moons, raw ticks 109000 and 301000, without a replacement personal assault.
+
+| Artifact and settings | First Full Moon, insertions / arrivals | Second Full Moon, insertions / arrivals |
+| --- | ---: | ---: |
+| C4 defaults | 7 / 7 | 7 / 7 |
+| C4 owner | 8 / 9 | 9 / 6 |
+| C5 defaults | 8 / 8 | 9 / 9 |
+| C5 owner | 7 / 7 | 7 / 7 |
+
+C4 owner settings and C5 defaults recorded an entrance action on the first Full Moon and defender damage at tick 109853 from an unclassified source. The other sampled nights recorded no defender damage. Arrivals are tracked tactical events, with a different counting boundary from native insertions. One prior survivor was still loaded at the second C5 default opportunity and two in the owner profile. Both profiles reported a nominal ordinary cap of 134 and a pass-entry count of 134 at the eligible dusks. After the second resolution C5 observed pass-entry counts of 135 and 138. C4 also observed 140 after one resolution. The distinct matched native cap probe passed its insertion guard. A single seed with native simulation and spawn variability establishes recurrence and continuity for these runs. Field force distribution and the incidence of experienced contact remain open.
+
+All mandatory technical gates passed for the tested singleplayer target. [PR #70](https://github.com/gabrielezed/ZedsTekkitOverhaul/pull/70) records the integrated revision and the tested artifact identities. The release version remains `0.5.1-beta.5`.
 
 ### C6 handoff
 

@@ -218,7 +218,9 @@ public final class EntitySaboteur extends TacticalHostile {
         int baseZ = MathHelper.floor_double(posZ);
         int bestPriority = -1;
         double bestDistance = 64.0D;
-        boolean seekTransport = !hasStolenPipe && worldObj.difficultySetting >= 2 && (assignment != null || rand.nextInt(3) == 0);
+        int difficulty = worldObj.difficultySetting;
+        boolean seekTransport = !hasStolenPipe && difficulty >= 2
+                && (difficulty >= 3 && assignment != null || rand.nextInt(difficulty >= 3 ? 3 : 12) == 0);
         for (int x = baseX - 8; x <= baseX + 8; x++) {
             double dx = x + 0.5D - posX;
             for (int z = baseZ - 8; z <= baseZ + 8; z++) {

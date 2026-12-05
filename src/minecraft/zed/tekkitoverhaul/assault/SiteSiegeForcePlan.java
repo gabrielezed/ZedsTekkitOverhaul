@@ -57,6 +57,9 @@ final class SiteSiegeForcePlan {
         if (hard && tier == 3) waves[2].roles[1] = Role.SKIRMISHER;
         if (tier >= 1 && difficulty >= 2 && waves[1].roles.length >= 3 && random.nextInt(3) == 0)
             waves[1].roles[1] = Role.THIEF;
+        // Use the existing second-wave slot and let the normal access and machine checks decide deployment.
+        if (difficulty == 2 && tier >= 2 && !overridden && random.nextInt(4) == 0)
+            waves[1].roles[0] = Role.SABOTEUR;
     }
 
     boolean reserves(Role role) {

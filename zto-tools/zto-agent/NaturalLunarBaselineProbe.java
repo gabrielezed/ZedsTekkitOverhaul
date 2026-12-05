@@ -115,6 +115,7 @@ public final class NaturalLunarBaselineProbe extends SettlementProbe {
                 if (lunar.isFullMoon()) ++fullMoons;
                 System.out.printf("Dusk profile=%s tick=%d phase=%s occupied=%s recognized=%d nativeHostiles=%d%n",
                         profile, time, lunar.phase, occupied, recognized, world.b(xf.class));
+                if (lunar.isFullMoon()) battlefield("eligible dusk", director.siteSiegeSnapshot(world), spawning.snapshot(world));
             }
             if (lunar.night && player.bb() < healthAtDusk && firstDamage < 0) firstDamage = time;
             if (lunar.isFullMoon() && lunar.timeOfDay == LunarSnapshot.NIGHT_END) {
@@ -131,6 +132,7 @@ public final class NaturalLunarBaselineProbe extends SettlementProbe {
                         majorStarts, assaultWarnings, majorStarts == 0 ? 0 : assault.attempts,
                         majorStarts == 0 ? 0 : assault.spawns.size(),
                         majorStarts == 0 ? 0 : assault.aerialAllocation, assault.state, assault.reason, firstDamage);
+                battlefield("after resolution", site, spawning.snapshot(world));
                 for (Object event : diagnostics.history()) {
                     String line = event.toString();
                     if (!line.contains("] SITE_SIEGE | ")) continue;
@@ -144,6 +146,13 @@ public final class NaturalLunarBaselineProbe extends SettlementProbe {
                 profile, fullMoons, occupiedDusks, recognizedDusks);
         ce.a.a();
         agp.a();
+    }
+
+    private static void battlefield(String phase, SiteSiege.Snapshot site, NaturalSpawnPressure.Snapshot spawn) {
+        System.out.printf("Battlefield %s: site=%d insertedHistory=%d loaded=%d unloaded=%d unknown=%d dead=%d released=%d "
+                        + "historyTruncated=%s ordinaryCap=%d entryPopulation=%d%n",
+                phase, site.censusSite, site.censusInserted, site.censusLoaded, site.censusUnloaded, site.censusUnknown,
+                site.censusDead, site.censusReleased, site.censusTruncated, spawn.effectiveCap, spawn.count);
     }
 
     private int[] foundation() {

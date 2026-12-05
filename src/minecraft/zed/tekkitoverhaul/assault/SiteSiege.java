@@ -102,6 +102,7 @@ public final class SiteSiege {
     private TacticalPhase tacticalPhase = TacticalPhase.IDLE;
     private Attacker specialist;
     private int impactTick, windupHealth, firstContact, breachChecks, structuralChanges, entranceChanges;
+    private boolean objectiveActionRecorded;
     private String objectiveOutcome = "NONE", tacticalRejection = "NO_ELIGIBLE_BREACH";
     private int nativeDespawns;
     private String insertionFailure, industrial = "NONE";
@@ -742,8 +743,12 @@ public final class SiteSiege {
         if (role == Role.SKIRMISHER)
             return approach.staging(offset == 0 && attempt == 0 ? 3 : offset, 6);
         if (role == Role.THIEF) return approach.staging(offset == 0 && attempt == 0 ? -3 : offset, 3);
-        if (approach.barrier != null && objectivePending())
-            return approach.staging(offset == 0 && attempt == 0 ? 2 : offset, approach.barrier.structural() ? 5 : 2);
+        if (approach.barrier != null && objectivePending()) {
+            boolean heavy = approach.barrier.structural();
+            // Infantry retries cannot take the center staging lane while the Tank still needs it.
+            if (offset == 0 && (heavy || attempt == 0)) offset = 2;
+            return approach.staging(offset, heavy ? 5 : 2);
+        }
         SiteApproach entrance = openedApproach != null ? openedApproach
                 : approach.objective == SiteApproach.Objective.APPROACH_ENTRANCE ? approach : null;
         if (entrance != null && attempt % 3 != 2) return entrance;
@@ -913,6 +918,8 @@ public final class SiteSiege {
             if (mob instanceof EntitySaboteur && elapsed % 4 == 0) {
                 EntitySaboteur scout = (EntitySaboteur) mob;
                 industrial = scout.targetType() + " / " + scout.lastOutcome() + " / pose " + scout.pose();
+                if (scout.carriesSiteCargo()) recordObjectiveAction("COMPONENT_STOLEN");
+                else if (scout.disruptions() > 0) recordObjectiveAction("INDUSTRIAL_DISRUPTION_APPLIED");
             }
             boolean alive = mob.isEntityAlive();
             boolean loaded = alive && mob.worldObj == world && world.blockExists(x, 64, z)
@@ -1041,10 +1048,20 @@ public final class SiteSiege {
                 if (changed > 0) ((EntityBreacher) mob).signalSiteImpact();
             }
             if (changed == 0) endObjective("IMPACT_REJECTED");
-            else advanceObjective(sampler, barrier.structural() ? "STRUCTURE_BREACHED" : "ENTRANCE_OPENED");
+            else {
+                String action = barrier.structural() ? "STRUCTURE_BREACHED" : "ENTRANCE_OPENED";
+                recordObjectiveAction(action);
+                advanceObjective(sampler, action);
+            }
         } finally {
             account(sampler, start);
         }
+    }
+
+    private void recordObjectiveAction(String action) {
+        if (objectiveActionRecorded) return;
+        objectiveActionRecorded = true;
+        diagnostic("First objective action | " + action);
     }
 
     private boolean tryRetargetBreacher() {
@@ -1207,6 +1224,7 @@ public final class SiteSiege {
         specialist = null;
         breachChecks = structuralChanges = entranceChanges = 0;
         firstContact = -1;
+        objectiveActionRecorded = false;
         triedSpecialist = false;
         objectiveOutcome = "NONE";
         tacticalRejection = "NO_ELIGIBLE_BREACH";

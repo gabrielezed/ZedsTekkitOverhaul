@@ -1,5 +1,7 @@
 package zed.tekkitoverhaul.settlement;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -71,7 +73,7 @@ final class ProvenanceStore {
             if (Files.size(path) > MAX_FILE) throw invalid();
             InputStream file = Files.newInputStream(path);
             try {
-                DataInputStream input = new DataInputStream(new GZIPInputStream(file));
+                DataInputStream input = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file)));
                 try { store.read(input); }
                 finally { input.close(); }
             } finally {
@@ -128,7 +130,7 @@ final class ProvenanceStore {
             pending = Files.createTempFile(path.getParent(), "zto_provenance_", ".tmp");
             OutputStream file = Files.newOutputStream(pending);
             try {
-                DataOutputStream output = new DataOutputStream(new GZIPOutputStream(file));
+                DataOutputStream output = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(file)));
                 try { write(output); }
                 finally { output.close(); }
             } finally {

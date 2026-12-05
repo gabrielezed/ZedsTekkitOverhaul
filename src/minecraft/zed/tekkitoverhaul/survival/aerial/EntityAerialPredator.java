@@ -13,6 +13,7 @@ import net.minecraft.src.NBTTagCompound;
 import net.minecraft.src.NBTTagInt;
 import net.minecraft.src.Vec3D;
 import net.minecraft.src.World;
+import zed.tekkitoverhaul.exploration.expedition.ExpeditionGeometry;
 import zed.tekkitoverhaul.assault.SiegeCensus;
 import zed.tekkitoverhaul.survival.Shoreline;
 import zed.tekkitoverhaul.survival.weather.JetpackWeather;
@@ -771,7 +772,8 @@ public class EntityAerialPredator extends EntityFlying implements IMob, SiegeCen
 
     private boolean unobstructed(double x, double y, double z, double endX, double endY, double endZ) {
         return worldObj.rayTraceBlocks(Vec3D.createVector(x, y, z),
-                Vec3D.createVector(endX, endY, endZ)) == null;
+                Vec3D.createVector(endX, endY, endZ)) == null
+                && !ExpeditionGeometry.blocksRay(worldObj, x, y, z, endX, endY, endZ);
     }
 
     private void enter(Flight state) {

@@ -2,6 +2,8 @@
 
 The [Survival foundations consolidation](survival-foundations-consolidation.md) tracks staged improvements from the `0.5.1-beta.5` baseline. The [progress journal](survival-foundations-progress.md) records current verification and unresolved save cases.
 
+The [survival authority map](../engineering/survival-authority.md) describes the current singleplayer lifecycle, vessel control and dedicated migration boundaries.
+
 The `0.5.1-beta.5` candidate adds an entity-owned walkable Expedition Boat with optional Diesel, a BatBox-backed IC2 LV utility bay and diving equipment. Oxygen indicators use seconds and the native item overlay. [Candidate and owner walkthrough](survival-051-beta5.md)
 
 The `0.5.1-beta.4` candidate composes underwater woodlands and four complementary landscapes within the existing Trench terrain. Independent renewable populations inhabit new and saved Trench chunks. New Custodians start at 150 HP. [Candidate and owner walkthrough](survival-051-beta4.md)

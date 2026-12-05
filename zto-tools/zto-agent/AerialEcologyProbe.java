@@ -29,6 +29,11 @@ public final class AerialEcologyProbe {
             sample(root);
             return;
         }
+        if (args.length > 1 && "profile".equals(args[1])) {
+            profileObserverCadence(terrain);
+            profilePopulation(terrain);
+            return;
+        }
         terrain.world.forceRoll = 0;
         terrain.position(288.5, 52, false);
         terrain.seconds(6);
@@ -465,6 +470,56 @@ public final class AerialEcologyProbe {
             for (EntityAerialPredator other : mobs) {
                 if (mob != other) check(mob.f(other) >= 3 * 3, "formation slots are separated");
             }
+        }
+    }
+
+    private static void profileObserverCadence(Fixture fixture) {
+        fixture.position(288.5, 5, true);
+        SettlementProfile.Samples idle = new SettlementProfile.Samples();
+        SettlementProfile.Samples observation = new SettlementProfile.Samples();
+        SettlementProfile.Samples query = new SettlementProfile.Samples();
+        for (int tick = 1; tick <= 26000; tick++) {
+            long start = System.nanoTime();
+            fixture.territory.tick(fixture.player, false);
+            long observed = System.nanoTime();
+            if (tick > 6000) {
+                if (tick % 100 == 0) observation.add(observed - start);
+                else idle.add(observed - start);
+                start = System.nanoTime();
+                check(fixture.territory.assess(fixture.world, fixture.player) != null, "loaded regional assessment");
+                query.add(System.nanoTime() - start);
+            }
+        }
+        idle.report("territory advance between samples");
+        observation.report("territory advance with observer sample");
+        query.report("territory assessment query");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void profilePopulation(Fixture fixture) throws Exception {
+        java.lang.reflect.Method room = AerialEcology.class.getDeclaredMethod("populationRoom", yw.class, int.class);
+        room.setAccessible(true);
+        fixture.position(288.5, 5, true);
+        for (int count : new int[] {0, 128, 1024, 4096}) {
+            fixture.world.b.clear();
+            for (int i = 0; i < count; i++) {
+                nn actor;
+                if (i < 128) {
+                    actor = i == 0 ? new EntitySkelebird(fixture.world) : new ajg(fixture.world);
+                } else {
+                    actor = new fq(fixture.world, 400, 4, 288, new aan(4, 1, 0));
+                }
+                actor.c(i < 48 ? 300.5 : 400.5, 5, 288.5, 0, 0);
+                fixture.world.b.add(actor);
+            }
+            SettlementProfile.Samples timings = new SettlementProfile.Samples();
+            for (int i = -500; i < 2000; i++) {
+                long start = System.nanoTime();
+                int remaining = (Integer) room.invoke(fixture.ecology, fixture.player, 134);
+                if (i >= 0) timings.add(System.nanoTime() - start);
+                check(count == 0 ? remaining > 0 : remaining == 0, "matched local cap result for sampled population");
+            }
+            timings.report("aerial admission population, " + count + " loaded entries");
         }
     }
 

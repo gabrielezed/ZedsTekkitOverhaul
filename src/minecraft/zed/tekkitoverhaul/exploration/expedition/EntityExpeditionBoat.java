@@ -38,7 +38,8 @@ public final class EntityExpeditionBoat extends Entity {
     private NBTTagCompound unsupportedState;
     private double speed;
     private int soundClock;
-    EntityPlayer pilot;
+    private EntityPlayer pilot;
+    private HelmControl.Source helmInput;
     private EntityPlayer passenger;
     boolean transporting;
     private boolean moving;
@@ -46,7 +47,7 @@ public final class EntityExpeditionBoat extends Entity {
     public EntityExpeditionBoat(World world) {
         super(world);
         setSize(10.4F, 4.55F);
-        if (world != null) ExpeditionHooks.noteVessel(world);
+        if (world != null) ExpeditionGeometry.noteVessel(world);
     }
 
     @Override
@@ -82,11 +83,22 @@ public final class EntityExpeditionBoat extends Entity {
         motionY = verticalSpeed;
         for (DeckGrid.Cell cell : deck.cells) if (cell != null && cell.module == DeckModule.CHEST) cell.tickLid();
         updatePassenger();
-        if (pilot != null && (pilot != passenger || !ExpeditionClient.controlling(this, pilot))) releaseHelm();
+        stepMovement(validatedControl());
+    }
+
+    private HelmControl validatedControl() {
+        if (pilot == null) return HelmControl.NEUTRAL;
+        HelmControl request = pilot == passenger ? helmInput.sample() : null;
+        if (request != null) return request;
+        releaseHelm();
+        return HelmControl.NEUTRAL;
+    }
+
+    private void stepMovement(HelmControl control) {
         int x = MathHelper.floor_double(posX), y = MathHelper.floor_double(posY - .1), z = MathHelper.floor_double(posZ);
         boolean afloat = worldObj.blockExists(x, y, z) && (surfaceWater(x, y, z) || surfaceWater(x, y + 1, z));
-        float throttle = afloat ? ExpeditionClient.throttle(this) : 0;
-        float steering = afloat ? ExpeditionClient.steering(this) : 0;
+        float throttle = afloat ? control.throttle : 0;
+        float steering = afloat ? control.steering : 0;
         machinery.tick(throttle, steering);
         double target = machinery.gear > 0 ? .65 : machinery.gear < 0 ? -.20 : 0;
         double acceleration = target == 0 ? .022 : .035;
@@ -366,7 +378,12 @@ public final class EntityExpeditionBoat extends Entity {
             } else if (selected.module == DeckModule.HELM) {
                 if (pilot == player) releaseHelm();
                 else if (supportedByShip(player, pose())) {
-                    if (ExpeditionClient.takeHelm(this, player)) pilot = player;
+                    HelmControl.Source input = ExpeditionClient.takeHelm(this, player);
+                    if (input != null) {
+                        releaseHelm();
+                        pilot = player;
+                        helmInput = input;
+                    }
                 } else player.addChatMessage("Board the deck to use the helm.");
             } else if (selected.inventory != null) {
                 ExpeditionClient.open(this, player, hit.index, selected);
@@ -435,9 +452,14 @@ public final class EntityExpeditionBoat extends Entity {
         }
     }
 
+    void releaseHelm(HelmControl.Source source) {
+        if (helmInput == source) releaseHelm();
+    }
+
     void releaseHelm() {
         pilot = null;
-        ExpeditionClient.release(this);
+        if (helmInput != null) helmInput.detach();
+        helmInput = null;
     }
 
     boolean isStationary() { return !moving && Math.abs(speed) < .001; }

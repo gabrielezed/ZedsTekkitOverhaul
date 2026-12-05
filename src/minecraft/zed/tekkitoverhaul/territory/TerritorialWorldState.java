@@ -104,7 +104,6 @@ public final class TerritorialWorldState extends WorldSavedData {
         activity.records.clear();
         activity.records.putAll(decoded.records);
         activity.clock = checkpoint = clock;
-        activity.clearVisit();
         status = "READY";
     }
 

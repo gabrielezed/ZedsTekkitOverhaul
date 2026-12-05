@@ -11,6 +11,7 @@ import net.minecraft.src.ItemStack;
 import net.minecraft.src.MathHelper;
 import net.minecraft.src.Material;
 import net.minecraft.src.World;
+import zed.tekkitoverhaul.exploration.expedition.ExpeditionGeometry;
 
 /** Local IC2 1.97 weather state. IC2 owns activation, charge, steering and fall bookkeeping. */
 public final class JetpackWeather {
@@ -173,9 +174,11 @@ public final class JetpackWeather {
             raining = world.isRaining();
             storm = raining && world.isThundering();
             int x = MathHelper.floor_double(player.posX);
-            int y = MathHelper.floor_double(player.boundingBox.minY + PACK_HEIGHT);
+            double chest = player.boundingBox.minY + PACK_HEIGHT;
+            int y = MathHelper.floor_double(chest);
             int z = MathHelper.floor_double(player.posZ);
-            exposed = raining && world.blockExists(x, y, z) && world.canLightningStrikeAt(x, y, z);
+            exposed = raining && world.blockExists(x, y, z) && world.canLightningStrikeAt(x, y, z)
+                    && !ExpeditionGeometry.overheadCover(world, player.posX, chest, player.posZ);
             boolean powered = flightTicks >= 3 && !player.onGround;
             poweredRain = powered && exposed;
             flightTicks = 0;

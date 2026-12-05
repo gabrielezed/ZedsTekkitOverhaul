@@ -2,46 +2,29 @@ package zed.tekkitoverhaul.exploration.expedition;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.src.EntityPlayer;
+import net.minecraft.src.EntityPlayerSP;
 import net.minecraft.src.ModLoader;
 import net.minecraft.src.MovementInput;
 
 final class ExpeditionClient {
-    private static HelmInput helm;
-
     private ExpeditionClient() {}
 
-    static boolean takeHelm(EntityExpeditionBoat boat, EntityPlayer player) {
+    static HelmControl.Source takeHelm(EntityExpeditionBoat boat, EntityPlayer player) {
         Minecraft client = ModLoader.getMinecraftInstance();
-        if (client == null || player != client.thePlayer || client.thePlayer.movementInput == null) return false;
-        if (helm != null) helm.boat.releaseHelm();
-        helm = new HelmInput(client, boat);
-        client.thePlayer.movementInput = helm;
-        player.addChatMessage("Helm engaged. Use movement keys to navigate. Sneak to leave the helm.");
-        return true;
-    }
-
-    static boolean controlling(EntityExpeditionBoat boat, EntityPlayer player) {
-        return helm != null && helm.boat == boat && helm.client.thePlayer == player && helm.attached() && !helm.leave;
-    }
-
-    static float throttle(EntityExpeditionBoat boat) { return inputActive(boat) ? helm.throttle : 0; }
-    static float steering(EntityExpeditionBoat boat) { return inputActive(boat) ? helm.steering : 0; }
-
-    private static boolean inputActive(EntityExpeditionBoat boat) {
-        return helm != null && controlling(boat, boat.pilot) && helm.client.currentScreen == null;
-    }
-
-    static void release(EntityExpeditionBoat boat) {
-        if (helm != null && helm.boat == boat) {
-            helm.detach();
-            helm = null;
+        if (client == null || player != client.thePlayer || client.thePlayer.movementInput == null) return null;
+        if (client.thePlayer.movementInput instanceof HelmInput) {
+            ((HelmInput) client.thePlayer.movementInput).leaveHelm();
         }
+        HelmInput input = new HelmInput(client, boat);
+        client.thePlayer.movementInput = input;
+        player.addChatMessage("Helm engaged. Use movement keys to navigate. Sneak to leave the helm.");
+        return input;
     }
 
     static void open(EntityExpeditionBoat boat, EntityPlayer player, int index, DeckGrid.Cell cell) {
         Minecraft client = ModLoader.getMinecraftInstance();
         if (client != null && client.thePlayer == player && boat.canUse(player, index, cell)) {
-            release(boat);
+            boat.releaseHelm();
             if (cell.machine != null || cell.module == DeckModule.BATBOX) {
                 ExpeditionIc2Screens.open(boat, player, index, cell);
             } else {
@@ -53,18 +36,17 @@ final class ExpeditionClient {
     static void openBatteryService(EntityExpeditionBoat boat, EntityPlayer player, int index, DeckGrid.Cell cell) {
         Minecraft client = ModLoader.getMinecraftInstance();
         if (client != null && client.thePlayer == player && boat.canUse(player, index, cell)) {
-            release(boat);
+            boat.releaseHelm();
             ModLoader.openGUI(player, new GuiExpeditionModule(player, boat, index, cell));
         }
     }
 
-    private static final class HelmInput extends MovementInput {
+    private static final class HelmInput extends MovementInput implements HelmControl.Source {
         final Minecraft client;
         final EntityExpeditionBoat boat;
-        final EntityPlayer player;
+        final EntityPlayerSP player;
         final MovementInput delegate;
-        float throttle, steering;
-        boolean leave;
+        private HelmControl input = HelmControl.NEUTRAL;
 
         HelmInput(Minecraft client, EntityExpeditionBoat boat) {
             this.client = client;
@@ -77,9 +59,18 @@ final class ExpeditionClient {
             return client.thePlayer == player && client.theWorld == boat.worldObj && client.thePlayer.movementInput == this;
         }
 
-        void detach() {
-            if (client.thePlayer == player && client.thePlayer.movementInput == this) {
-                client.thePlayer.movementInput = delegate;
+        void leaveHelm() { boat.releaseHelm(this); }
+
+        @Override
+        public HelmControl sample() {
+            if (!attached()) return null;
+            return client.currentScreen == null ? input : HelmControl.NEUTRAL;
+        }
+
+        @Override
+        public void detach() {
+            if (player.movementInput == this) {
+                player.movementInput = delegate;
             }
         }
 
@@ -87,16 +78,16 @@ final class ExpeditionClient {
         public void updatePlayerMoveState() {
             delegate.updatePlayerMoveState();
             if (!attached() || boat.isDead || delegate.sneak) {
-                leave = true;
-                boat.releaseHelm();
+                leaveHelm();
                 moveForward = delegate.moveForward;
                 moveStrafe = delegate.moveStrafe;
                 jump = delegate.jump;
                 sneak = delegate.sneak;
                 return;
             }
-            throttle = delegate.moveForward;
-            steering = delegate.moveStrafe;
+            if (input.throttle != delegate.moveForward || input.steering != delegate.moveStrafe) {
+                input = new HelmControl(delegate.moveForward, delegate.moveStrafe);
+            }
             moveForward = moveStrafe = 0;
             jump = sneak = false;
         }

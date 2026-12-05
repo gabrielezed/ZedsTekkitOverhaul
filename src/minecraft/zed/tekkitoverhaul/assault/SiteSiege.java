@@ -88,7 +88,7 @@ public final class SiteSiege {
     private final List<SiteApproach> heavyRoutes = new ArrayList<SiteApproach>();
     private int terrainPart, validRoutes, failedRoutes, planningColumns;
     private Bounds part;
-    private EntityPlayer observer;
+    private EntityPlayer defender;
     private long boundary = Long.MIN_VALUE, lunarSession;
     private int optionsTried, frames, attempts, inserted, peak, elapsed, arrivals, steps, peakColumns;
     private int lastVerified;
@@ -117,7 +117,7 @@ public final class SiteSiege {
 
     void attachAerialEcology(AerialEcology ecology) { aerial = ecology; }
 
-    void setDiagnostics(AssaultDiagnostics observer) { diagnostics = observer; }
+    void setDiagnostics(AssaultDiagnostics listener) { diagnostics = listener; }
 
     private void diagnostic(String message) {
         if (diagnostics != null) diagnostics.record(world.getWorldTime(), "SITE_SIEGE", message);
@@ -173,7 +173,7 @@ public final class SiteSiege {
             if (candidates.isEmpty()) return fallback("NO_RECOGNIZED_SITE");
             if (selected.perimeterUnresolved && profile == Profile.BREACH) return fallback("SITE_FOOTPRINT_UNRESOLVED");
         }
-        if (observer != player || !SiegeDirector.available(world, player)) return fallback("PLAYER_UNAVAILABLE");
+        if (defender != player || !SiegeDirector.available(world, player)) return fallback("PLAYER_UNAVAILABLE");
         return plan(player, territory, cap);
     }
 
@@ -189,7 +189,7 @@ public final class SiteSiege {
         requestedIntensity = intensity;
         boundary = time;
         lunarSession = session;
-        observer = player;
+        defender = player;
         opportunity = false;
         outcome = "NONE";
         phase = "PLANNING";
@@ -245,7 +245,7 @@ public final class SiteSiege {
             if (!manual()) storage.startSite(force.siteId, boundary);
             diagnostic((manual() ? "Manual mobilization" : "Reserved boundary " + boundary) + " | Site " + force.siteId);
             mobilization = UUID.randomUUID();
-            observer = player;
+            defender = player;
             phase = "ACTIVE";
             tacticalPhase = TacticalPhase.APPROACHING;
             destination = approach.goal();
@@ -469,16 +469,16 @@ public final class SiteSiege {
         return territory.assessSite(world, x, part.minY, z);
     }
 
-    void tick(EntityPlayer player, LunarSnapshot now, TerritorialActivityService territory) {
+    void tick(LunarSnapshot now, TerritorialActivityService territory) {
         long start = System.nanoTime();
         try {
-            tickForce(player, now, territory);
+            tickForce(now, territory);
         } finally {
             peakTickNanos = Math.max(peakTickNanos, System.nanoTime() - start);
         }
     }
 
-    private void tickForce(EntityPlayer player, LunarSnapshot now, TerritorialActivityService territory) {
+    private void tickForce(LunarSnapshot now, TerritorialActivityService territory) {
         admittedTicks++;
         if (!manual() && (now == null || now.sessionId != lunarSession || !AssaultSchedule.WINDOW.matches(now))) {
             finish("LUNAR_CONTEXT_LOST");
@@ -488,7 +488,7 @@ public final class SiteSiege {
             finish(world.difficultySetting <= 0 ? "PEACEFUL" : "DIFFICULTY_CHANGED");
             return;
         }
-        if (!SiegeDirector.available(world, player) || player != observer || !nearSite(player)) {
+        if (!SiegeDirector.defenderPresent(world, defender) || !nearSite(defender)) {
             finish("PLAYER_ABSENT");
             return;
         }
@@ -535,7 +535,7 @@ public final class SiteSiege {
                 wave.capDeferrals++;
                 count(wave.rejections, "ACTIVE_CAP");
                 count(failures, "ACTIVE_CAP");
-            } else reinforce(player, wave, headroom);
+            } else reinforce(defender, wave, headroom);
         } else if (heavySearch != null && elapsed % 3 == 1) {
             sampleHeavyRoutes();
         } else if (elapsed % 8 == 3 && elapsed >= nextReassessment && reassessPending) {
@@ -680,7 +680,7 @@ public final class SiteSiege {
         if (candidate == null || candidate.barrier == null || candidate.barrier.structural()
                 || candidate.barrier.target.equals(approach.barrier.target)
                 || !specialist.task.rejoin(candidate, sampler, observed.envelope, true)) return false;
-        ((TacticalHostile) specialist.mob).claimSiteSiege(observer, candidate.goal(), force.siteId);
+        ((TacticalHostile) specialist.mob).claimSiteSiege(defender, candidate.goal(), force.siteId);
         approach = candidate;
         destination = candidate.goal();
         specialist.assigned = candidate;
@@ -1146,7 +1146,7 @@ public final class SiteSiege {
             tacticalPhase = TacticalPhase.BATTLEFIELD_ACTIVE;
         else tacticalPhase = TacticalPhase.ABORTED;
         if ("NONE".equals(objectiveOutcome)) objectiveOutcome = cause;
-        observer = null;
+        defender = null;
         liveThreat = -1;
         phase = "TERMINAL";
         outcome = cause;
@@ -1180,7 +1180,7 @@ public final class SiteSiege {
         phase = "IDLE";
         tacticalPhase = TacticalPhase.ABORTED;
         objectiveOutcome = cause;
-        observer = null;
+        defender = null;
         status = cause;
         if (manual()) rejection = cause;
         resetPlan();

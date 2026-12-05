@@ -1,10 +1,7 @@
 package zed.tekkitoverhaul.lunar.client;
 
-import java.io.File;
 import java.util.EnumSet;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
-import java.util.logging.Level;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.ITickHandler;
 import cpw.mods.fml.common.TickType;
@@ -12,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.src.BaseMod;
 import net.minecraft.src.Chunk;
 import net.minecraft.src.EntityPlayer;
-import net.minecraft.src.ISaveHandler;
 import net.minecraft.src.KeyBinding;
 import net.minecraft.src.ModLoader;
 import net.minecraft.src.NBTTagCompound;
@@ -25,7 +21,6 @@ import zed.tekkitoverhaul.assault.AssaultDiagnostics;
 import zed.tekkitoverhaul.assault.SiegeDirector;
 import zed.tekkitoverhaul.assault.SiteSiege;
 import zed.tekkitoverhaul.lunar.LunarCalendar;
-import zed.tekkitoverhaul.lunar.LunarEvent;
 import zed.tekkitoverhaul.lunar.LunarPhase;
 import zed.tekkitoverhaul.lunar.LunarService;
 import zed.tekkitoverhaul.lunar.LunarSnapshot;
@@ -38,32 +33,20 @@ import zed.tekkitoverhaul.settlement.SettlementRecognition;
 import zed.tekkitoverhaul.settlement.SiteQueries;
 import zed.tekkitoverhaul.territory.NaturalSpawnPressure;
 
-/** Owns the one active single-player save session. */
+/** Adapts the pinned singleplayer callbacks and local UI to the survival world session. */
 public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler {
     private Minecraft game;
     private Thread owner;
-    private World world;
-    private ISaveHandler save;
-    private LunarWorldState state;
-    private LunarCalendar calendar;
-    private LunarDiagnostics diagnostics;
     private SiegeDirector assault;
-    private final TerritorialActivityService territory = new TerritorialActivityService();
-    private final WorldProvenance provenance = new WorldProvenance();
-    private final SettlementRecognition settlements = new SettlementRecognition(territory, provenance);
-    private NaturalSpawnPressure naturalSpawning;
-    private AerialEcology aerialEcology;
-    private ForestWildlife forestWildlife;
+    private SurvivalWorldSession session;
+    private final TerritorialActivityService.Observer observation = new TerritorialActivityService.Observer();
     private boolean experimentalTerritorialThreat;
     private SurvivalDebugHud survivalHud;
-    private AssaultDiagnostics survivalDiagnostics;
     private int survivalLogCapacity;
-    private long sessionId;
     private boolean verbose;
     private KeyBinding key, hubKey;
     private long lastKeyEvent = Long.MIN_VALUE;
     private long polledKeyEvent = Long.MIN_VALUE;
-    private String storageStatus = "No active local save";
 
     public void register(BaseMod mod, int keyCode, boolean verbose, SiegeDirector assault,
                          boolean siteSieges, boolean structuralBreaching, boolean survivalDebug,
@@ -75,16 +58,12 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
         owner = Thread.currentThread();
         this.verbose = verbose;
         this.assault = assault;
-        assault.attachSites(siteSieges, structuralBreaching, settlements);
         this.experimentalTerritorialThreat = experimentalTerritorialThreat;
-        naturalSpawning = new NaturalSpawnPressure(territory, territorialHostileCapBonusPercent, naturalEnderkinSpawning);
-        naturalSpawning.register();
-        provenance.register();
-        settlements.register();
-        aerialEcology = new AerialEcology(naturalAerialEncounters, lunarAerialEncounters, aerialEncounterCooldownSeconds,
-                territory, naturalSpawning);
-        assault.attachAerialEcology(aerialEcology);
-        forestWildlife = new ForestWildlife(forestMagpies);
+        survivalLogCapacity = logCapacity;
+        session = new SurvivalWorldSession(assault, this.verbose, survivalLogCapacity, experimentalTerritorialThreat,
+                siteSieges, structuralBreaching, territorialHostileCapBonusPercent, naturalEnderkinSpawning,
+                naturalAerialEncounters, lunarAerialEncounters, aerialEncounterCooldownSeconds, forestMagpies);
+        session.registerNativeHooks();
         JetpackWeather.LOCAL.configure(electricJetpackWeather, new Supplier<EntityPlayer>() {
             @Override public EntityPlayer get() { return game.thePlayer; }
         });
@@ -94,7 +73,6 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
             key = new KeyBinding("Open ZTO Lunar Debug", keyCode);
             ModLoader.registerKey(mod, key, false);
         }
-        survivalLogCapacity = logCapacity;
         if (survivalDebug) {
             survivalHud = new SurvivalDebugHud(this, game, mod, survivalKey, key == null ? 0 : key.keyCode);
         }
@@ -113,19 +91,19 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
         }
     }
 
-    AerialEcology.Snapshot aerialSnapshot() { return aerialEcology.snapshot(); }
+    AerialEcology.Snapshot aerialSnapshot() { return session.aerialEcology.snapshot(); }
 
-    ForestWildlife forestWildlife() { return forestWildlife; }
+    ForestWildlife forestWildlife() { return session.forestWildlife; }
 
     SurvivalDebugHud survivalHud() { return survivalHud; }
 
-    NaturalSpawnPressure.Snapshot naturalSpawnSnapshot(World context) { return naturalSpawning.snapshot(context); }
+    NaturalSpawnPressure.Snapshot naturalSpawnSnapshot(World context) { return session.naturalSpawning.snapshot(context); }
 
     boolean territorialAssaultsEnabled() { return experimentalTerritorialThreat; }
 
     public LunarService service(World context) {
-        return context != null && context == world && context == game.theWorld && calendar != null
-                ? calendar.view() : null;
+        return session != null && context != null && context == session.world && context == game.theWorld && session.calendar != null
+                ? session.calendar.view() : null;
     }
 
     public SiegeDirector.Snapshot assaultSnapshot(World context) {
@@ -133,7 +111,7 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
     }
 
     public SiteSiege.Snapshot siteSiegeSnapshot(World context) {
-        return Thread.currentThread() == owner && context != null && context == world && context == game.theWorld
+        return Thread.currentThread() == owner && context != null && context == session.world && context == game.theWorld
                 ? assault.siteSiegeSnapshot(context) : null;
     }
 
@@ -146,17 +124,17 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
     }
 
     private boolean ownsDebugWorld(World context) {
-        return Thread.currentThread() == owner && context == world && context == game.theWorld && local(context);
+        return Thread.currentThread() == owner && context == session.world && context == game.theWorld && local(context);
     }
 
     public TerritorialActivityService.Snapshot territorialSnapshot(World context) {
         return Thread.currentThread() == owner && context != null && context == game.theWorld
-                ? territory.snapshot(context, game.thePlayer) : null;
+                ? session.territory.snapshot(context, game.thePlayer) : null;
     }
 
     AssaultDiagnostics survivalDiagnostics(World context) {
-        return context != null && context == world && context == game.theWorld
-                && context.worldProvider.worldType == 0 && local(context) ? survivalDiagnostics : null;
+        return context != null && context == session.world && context == game.theWorld
+                && context.worldProvider.worldType == 0 && local(context) ? session.survivalDiagnostics : null;
     }
 
     SiegeDirector.Eligibility assaultEligibility(World context) {
@@ -177,9 +155,9 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
         return service == null ? null : service.snapshot();
     }
 
-    LunarCalendar authority(World context) { return service(context) == null ? null : calendar; }
-    LunarDiagnostics diagnostics() { return diagnostics; }
-    String storageStatus() { return storageStatus; }
+    LunarCalendar authority(World context) { return service(context) == null ? null : session.calendar; }
+    LunarDiagnostics diagnostics() { return session.diagnostics; }
+    String storageStatus() { return session.storageStatus; }
 
     private static boolean local(World world) {
         return world != null && !(world instanceof WorldClient) && !world.isRemote;
@@ -188,107 +166,21 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
     @Override
     public void onWorldLoad(World incoming) {
         if (Thread.currentThread() != owner || !local(incoming) || !incoming.isNewWorld) return;
-        File file = incoming.getSaveHandler().getMapFileFromName(LunarWorldState.KEY);
-        if (file != null && !file.exists()) {
-            long rawTime = incoming.getWorldTime();
-            long alignment = -Math.floorDiv(rawTime, (long) LunarSnapshot.DAY);
-            incoming.setItemData(LunarWorldState.KEY, LunarWorldState.create(alignment, rawTime, "New save alignment"));
-        }
+        session.initializeSave(incoming);
     }
 
-    private void bind(World active) {
-        if (active == world) return;
-        if (!local(active)) {
-            detach();
-            return;
-        }
-        ISaveHandler handler = active.getSaveHandler();
-        boolean sameSave = save == handler;
-        if (!sameSave) detach();
-        world = active;
-        save = handler;
-        territory.bind(active);
-        provenance.bind(active);
-        settlements.bind(active);
-        provenance.bindPlayer(game.thePlayer);
-        naturalSpawning.bind(active);
-        aerialEcology.bind(active);
-        forestWildlife.bind(active);
-        if (sameSave) {
-            if (calendar != null) {
-                assault.bind(active, null);
-                if (survivalDiagnostics != null) survivalDiagnostics.record(active.getWorldTime(), "WORLD",
-                        "Entered dimension " + active.worldProvider.worldType);
-                active.setItemData(LunarWorldState.KEY, state);
-                calendar.rebaseline(active.worldProvider.worldType, active.getWorldTime(), LunarEvent.Cause.DIMENSION_CHANGED);
-                assault.bind(active, calendar.view());
-            }
-            return;
-        }
-
-        File file = handler.getMapFileFromName(LunarWorldState.KEY);
-        state = (LunarWorldState) active.loadItemData(LunarWorldState.class, LunarWorldState.KEY);
-        if (state == null && file != null && !file.exists()) {
-            long time = active.getWorldTime();
-            // Vanilla may return a negative atlas index for signed or overflowing raw days.
-            int cell = (int) (time / LunarSnapshot.DAY) % 8;
-            boolean standard = time >= 0 && cell >= 0;
-            state = LunarWorldState.create(standard ? 4 : 0, time,
-                    standard ? "Aligned legacy save" : "Fallback alignment for unusual legacy time");
-            active.setItemData(LunarWorldState.KEY, state);
-        }
-        storageStatus = state == null ? "Lunar data missing or unreadable" : state.status;
-        if (verbose) ModLoader.getLogger().info("[ZTO lunar] " + storageStatus);
-        if (state == null || !state.valid) return;
-
-        calendar = new LunarCalendar(++sessionId, state.baseline, state.adjustment, state.watermark, new Runnable() {
-            public void run() {
-                state.adjustment = calendar.adjustment();
-                state.watermark = calendar.watermark();
-                state.markDirty();
-            }
-        }, new Consumer<RuntimeException>() {
-            public void accept(RuntimeException failure) {
-                storageStatus = state.status + " | listener failure: " + failure.getClass().getSimpleName();
-                if (verbose) ModLoader.getLogger().log(Level.WARNING, "[ZTO lunar] Listener failed", failure);
-            }
-        });
-        diagnostics = new LunarDiagnostics(verbose);
-        calendar.view().subscribe(diagnostics);
-        survivalDiagnostics = new AssaultDiagnostics(survivalLogCapacity);
-        survivalDiagnostics.record(active.getWorldTime(), "WORLD", "Loaded dimension " + active.worldProvider.worldType);
-        calendar.view().subscribe(survivalDiagnostics);
-        assault.setDiagnostics(survivalDiagnostics);
-        LunarEvent.Cause cause = state.initializedHere ? LunarEvent.Cause.INITIALIZED : LunarEvent.Cause.LOADED;
-        calendar.rebaseline(active.worldProvider.worldType, active.getWorldTime(), cause);
-        assault.bind(active, calendar.view());
-    }
-
-    private void detach() {
-        territory.bind(null);
-        provenance.bind(null);
-        settlements.bind(null);
-        naturalSpawning.bind(null);
-        aerialEcology.bind(null);
-        forestWildlife.bind(null);
-        JetpackWeather.LOCAL.tick(null, null, true);
-        assault.bind(null, null);
-        assault.setDiagnostics(null);
-        survivalDiagnostics = null;
-        if (calendar != null) calendar.detach();
-        calendar = null;
-        diagnostics = null;
-        state = null;
-        save = null;
-        world = null;
-        storageStatus = "No active local save";
+    private void bind(World incoming) {
+        World active = local(incoming) ? incoming : null;
+        if (active == session.world) return;
+        observation.clear();
+        session.bind(active, game.thePlayer);
     }
 
     @Override
     public void tickStart(EnumSet<TickType> ticks, Object... data) {
         if (ticks.contains(TickType.WORLDLOAD)) bind(game.theWorld);
         if (!ticks.contains(TickType.RENDER)) return;
-        if (!local(game.theWorld) && world != null) detach();
+        if (!local(game.theWorld)) bind(null);
         // FML polls the held state. A press and release can occur between polls.
         long event = Keyboard.getEventNanoseconds();
         if (event != polledKeyEvent) {
@@ -305,16 +197,8 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
         if (survivalHud != null && ticks.contains(TickType.RENDER)) survivalHud.render();
         if (!ticks.contains(TickType.WORLD)) return;
         bind(game.theWorld);
-        JetpackWeather.LOCAL.tick(world, world == null ? null : game.thePlayer, game.isGamePaused);
-        territory.tick(game.thePlayer, game.isGamePaused);
-        provenance.bindPlayer(game.thePlayer);
-        settlements.tick(game.thePlayer, game.isGamePaused);
-        aerialEcology.tick(game.thePlayer, game.isGamePaused);
-        forestWildlife.tick(game.thePlayer, game.isGamePaused);
-        if (calendar != null) {
-            calendar.observe(world.getWorldTime());
-            assault.tick(game.thePlayer, game.isGamePaused, territory, experimentalTerritorialThreat);
-        }
+        World world = session.world;
+        if (world != null) session.tick(world, world.getWorldTime(), game.isGamePaused, observation, game.thePlayer);
     }
 
     @Override
@@ -324,18 +208,17 @@ public final class LocalLunarCalendar implements ITickHandler, ISaveEventHandler
     public String getLabel() { return "ZTO Lunar Calendar"; }
 
     WorldProvenance.Snapshot provenanceSnapshot(World context, int x, int y, int z) {
-        return provenance.snapshot(context, x, y, z);
+        return session.provenance.snapshot(context, x, y, z);
     }
 
     SettlementRecognition.Snapshot settlementSnapshot(World context, int x, int y, int z) {
-        return settlements.snapshot(context, x, y, z);
+        return session.settlements.snapshot(context, x, y, z);
     }
 
-    SiteQueries siteQueries() { return settlements; }
+    SiteQueries siteQueries() { return session.settlements; }
 
     public void onWorldSave(World world) {
-        provenance.save(world);
-        settlements.save(world);
+        if (session != null) session.save(world);
     }
     public void onChunkLoad(World world, Chunk chunk) { }
     public void onChunkUnload(World world, Chunk chunk) { }

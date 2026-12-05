@@ -16,7 +16,11 @@ import java.util.Set;
 import java.util.Locale;
 import java.util.logging.Logger;
 import javax.imageio.ImageIO;
+import zed.tekkitoverhaul.agent.ZTOAgent;
 import zed.tekkitoverhaul.config.ZtoConfig;
+import zed.tekkitoverhaul.settlement.SettlementRecognition;
+import zed.tekkitoverhaul.settlement.WorldProvenance;
+import zed.tekkitoverhaul.territory.TerritorialActivityService;
 import zed.tekkitoverhaul.config.ZtoConfigLoader;
 import zed.tekkitoverhaul.exploration.abyssal.AbyssalRegistry;
 import zed.tekkitoverhaul.exploration.abyssal.AbyssalWaterFaces;
@@ -172,6 +176,7 @@ public final class ObservatoryProbe {
                 check(reverseSite != null && reverseSite.ready(reverse), "reverse native order retained every owned slice");
                 check(signature == proceduralGeometry(reverse, reverseSite, plan, null, 0), "reverse native geometry matches");
                 evidence.sameContents(reverse, furniture);
+                verifyRuinOccupation(reverse, reverseSite, furniture, false);
                 verifyLocalPatrol(reverse, reverseSite, minX, minZ, maxX, maxZ);
                 int[] arena = site.arenaCenter();
                 defendOld(root, seed, minX, minZ, maxX, maxZ, x, z, arena[0], arena[2]);
@@ -224,6 +229,7 @@ public final class ObservatoryProbe {
                 CustodianProbe.terminal(terminal, ObservatorySites.nearby(terminal, x, z));
                 check(terminal.a(shrine[0], shrine[1], shrine[2]) != 54 && terminal.b(shrine[0], shrine[1], shrine[2]) == null,
                         "native reload cannot restore a destroyed sanctuary chest");
+                verifyRuinOccupation(terminal, ObservatorySites.nearby(terminal, x, z), furniture, true);
                 if (!custodianOnly) verifyWild(root, seed);
             }
             completed++;
@@ -1573,6 +1579,74 @@ public final class ObservatoryProbe {
             }
         }
         return false;
+    }
+
+    private static void verifyRuinOccupation(xd world, Site site, ObservatoryFurnishingProbe.Sample furniture,
+                                             boolean looted) {
+        long identity = site.identity();
+        int revision = site.revision();
+        String population = site.status();
+        TerritorialActivityService territory = new TerritorialActivityService();
+        WorldProvenance provenance = new WorldProvenance();
+        SettlementRecognition settlements = new SettlementRecognition(territory, provenance);
+        territory.bind(world);
+        provenance.register();
+        provenance.bind(world);
+        settlements.register();
+        settlements.bind(world);
+        ObservatoryFurnishingProbe.At engine = null;
+        for (ObservatoryFurnishingProbe.At at : furniture.cells) {
+            if (at.kind == ObservatoryFurnishingProbe.Kind.ENGINE && world.b(at.x, at.y, at.z) instanceof buildcraft.energy.TileEngine) {
+                engine = at;
+                break;
+            }
+        }
+        check(engine != null, "occupation control includes an original engine");
+        int x = engine.x, y = engine.y, z = engine.z;
+        check(settlements.snapshot(world, x, y, z).siteCount == 0, "native untouched or looted ruin has no settlement");
+        yw observer = NaturalSpawnProbe.join(world);
+        observer.c(x + 1.5, y, z + .5, 0, 0);
+        provenance.bindPlayer(observer);
+        for (int tick = 0; tick < 140; tick++) {
+            territory.tick(observer, false);
+            settlements.tick(observer, false);
+        }
+        check(settlements.snapshot(world, x, y, z).siteCount == 0, "brief visit does not confer settlement status");
+        buildcraft.energy.TileEngine nativeEngine = (buildcraft.energy.TileEngine) world.b(x, y, z);
+        dd container = new buildcraft.energy.ContainerEngine(observer.ap, nativeEngine);
+        // Use the successful callback contract with the native linked container and a headless observer.
+        ZTOAgent.observeSiteUse(true, world, observer, x, y, z, world.a(x, y, z), observer.aq, container, null, null);
+        for (int tick = 0; tick < 4800; tick++) {
+            territory.tick(observer, false);
+            settlements.tick(observer, false);
+        }
+        SettlementRecognition.Snapshot original = settlements.snapshot(world, x, y, z);
+        check(original.siteCount == 0 && territory.snapshot(world, observer).presence >= 4
+                        && provenance.snapshot(world, x, y, z).sections == 0,
+                "sustained occupation and one native utility still require corroborating construction: " + original.reason);
+        if (looted) {
+            int[] entry = site.arenaEntry(false);
+            int roomX = entry[0] - 2, roomZ = entry[2] - 2, feet = entry[1] + 1;
+            SettlementProbe.buildOccupiedFixtureRoom(world, observer, roomX, feet, roomZ);
+            for (int tick = 0; tick < 2400; tick++) {
+                observer.c(roomX + 1.5 + tick / 20 % 3, feet, roomZ + 1.5 + tick / 60 % 3, 0, 0);
+                territory.tick(observer, false);
+                settlements.tick(observer, false);
+            }
+            SettlementRecognition.Snapshot room = settlements.snapshot(world, roomX + 2, feet, roomZ + 2);
+            check(room.id > 0 && room.confidence.startsWith("Observed"),
+                    "occupied construction inside a repurposed site receives independent identity: " + room.reason);
+            int[] shrine = site.shrineChest();
+            check(world.a(shrine[0], shrine[1], shrine[2]) != 54, "rebuilding the entrance cannot regenerate the shrine chest");
+            CustodianProbe.terminal(world, site);
+        }
+        check(site.identity() == identity && site.revision() == revision && site.ready(world)
+                && site.status().equals(population), "settlement observations preserve Observatory stamps and finite patrols");
+        settlements.bind(null);
+        provenance.bind(null);
+        territory.bind(null);
+        world.d.remove(observer);
+        System.out.println("PASS Observatory occupation " + (looted ? "after defeat, plunder and refurbishment" : "with intact stamps and machinery"));
     }
 
     private static void verifyActors(xd world, Site site, int x, int y, int z) {

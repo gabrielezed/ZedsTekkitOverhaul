@@ -100,7 +100,13 @@ public class SiteSiegeProbe extends SettlementProbe {
         check(Integer.parseInt(start[0]) < envelope.minX - 2,
                 "opening lane inserted from the west exterior: " + fixedApproach, here());
         position(X + 3, Y, Z + 2);
-        siegeTicks(director, calendar, afterAdmission, 100);
+        yw alternateObserver = NaturalSpawnProbe.join(world);
+        alternateObserver.c(X + 64, Y, Z, 0, 0);
+        siegeTicks(director, calendar, afterAdmission, 1, alternateObserver);
+        world.d.remove(alternateObserver);
+        check(director.siteSiegeSnapshot(world).kind == SiegeDirector.EncounterKind.SITE_SIEGE,
+                "changing the supplied observer preserves the bound defender and mobilization", here());
+        siegeTicks(director, calendar, afterAdmission + 1, 99);
         active = director.siteSiegeSnapshot(world);
         check(active.site == house && fixedApproach.equals(active.approach) && active.progress >= 4 && active.steps >= 4
                         && active.peak <= active.activeCap && active.inserted <= active.planned && active.peakColumns <= 28
@@ -603,6 +609,10 @@ public class SiteSiegeProbe extends SettlementProbe {
     }
 
     void siegeTicks(SiegeDirector director, LunarCalendar calendar, long from, int count) {
+        siegeTicks(director, calendar, from, count, player);
+    }
+
+    private void siegeTicks(SiegeDirector director, LunarCalendar calendar, long from, int count, yw observer) {
         for (long time = from; time < from + count; time++) {
             world.a(time);
             world.q();
@@ -636,7 +646,7 @@ public class SiteSiegeProbe extends SettlementProbe {
             world.auditBlocks = measured;
             world.blockReads = world.metadataReads = 0;
             long directorStarted = System.nanoTime();
-            director.tick(player, false, siegeTerritory);
+            director.tick(observer, false, siegeTerritory);
             long spent = System.nanoTime() - directorStarted;
             world.auditBlocks = false;
             if (measured) {

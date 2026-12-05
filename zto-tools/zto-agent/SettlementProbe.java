@@ -1708,6 +1708,21 @@ public class SettlementProbe implements ISaveEventHandler {
         ce.a.a();
     }
 
+    static void buildOccupiedFixtureRoom(xd world, yw player, int x, int feet, int z) {
+        player.c(x + 2.5, feet, z + 2.5, 0, 0);
+        for (int dx = 0; dx < 5; dx++) for (int dz = 0; dz < 5; dz++) {
+            for (int dy = -1; dy <= 2; dy++) world.g(x + dx, feet + dy, z + dz, 0);
+            world.g(x + dx, feet - 2, z + dz, 4);
+            check(new aan(5, 1, 0).a(player, world, x + dx, feet - 2, z + dz, 1), "native fixture floor", null);
+            if (dx == 0 || dx == 4 || dz == 0 || dz == 4) {
+                for (int dy = 0; dy < 3; dy++)
+                    check(new aan(5, 1, 0).a(player, world, x + dx, feet + dy - 1, z + dz, 1), "native fixture wall", null);
+            }
+        }
+        for (int dx = 1; dx < 4; dx++) for (int dz = 1; dz < 4; dz++)
+            check(new aan(5, 1, 0).a(player, world, x + dx - 1, feet + 2, z + dz, 5), "native fixture roof", null);
+    }
+
     static void check(boolean expected, String message, Snapshot details) {
         if (expected) return;
         throw new AssertionError(message + (details == null ? "" : " | " + details.state + " " + details.reason

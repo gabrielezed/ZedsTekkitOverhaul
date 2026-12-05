@@ -8,6 +8,7 @@ param(
     [switch]$Pack,
     [switch]$AerialSample,
     [string]$CandidateJar,
+    [string]$ArtifactDirectory,
     [string]$IndustrialProfileBaseline,
     [switch]$TerrainBaseline,
     [switch]$CustodianOwnerSave,
@@ -17,8 +18,8 @@ param(
     [ValidateSet('furnace','mining','breacher','provenance','settlement','cabin','mutations','biome','settlement-profile',
         'compound','protection','query','industrial','industrial-profile','modded','modded-profile',
         'partial','partial-baseline','site-siege','site-siege-escalation','site-siege-industry','site-siege-terrain',
-        'site-siege-completion','natural-spawn','aerial','lunar-aerial','thief','natural-lunar',
-        'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian')][string]$Focus
+        'site-siege-completion','natural-spawn','aerial','aerial-profile','lunar-aerial','thief','natural-lunar',
+        'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian','authority')][string]$Focus
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,7 +39,9 @@ if ($TerrainBaseline -and ($Focus -ne 'site-siege-terrain' -or !$CandidateJar)) 
     throw 'TerrainBaseline requires -Focus site-siege-terrain and -CandidateJar.'
 }
 $root = Split-Path $PSScriptRoot
-$agent = (Resolve-Path -LiteralPath (Join-Path $root 'dist-zto/ZTOAgent.jar')).Path
+if (!$ArtifactDirectory) { $ArtifactDirectory = Join-Path $root 'dist-zto' }
+$ArtifactDirectory = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
+$agent = (Resolve-Path -LiteralPath (Join-Path $ArtifactDirectory 'ZTOAgent.jar')).Path
 $runtimeSource = Join-Path $root 'dist-zto/survival-hud-runtime'
 $game = Join-Path $runtimeSource 'Tekkit Dev/minecraft'
 $overlay = (Resolve-Path -LiteralPath (Join-Path $game 'bin/minecraft.jar')).Path
@@ -53,7 +56,7 @@ try {
         if ($LASTEXITCODE) { throw "Standalone agent probe failed for $runtime" }
     }
     if ($Pack -or $AerialSample -or $Focus) {
-        $candidate = Join-Path $root 'dist-zto/ZedsTekkitOverhaul.jar'
+        $candidate = Join-Path $ArtifactDirectory 'ZedsTekkitOverhaul.jar'
         if ($CandidateJar) { $CandidateJar = (Resolve-Path -LiteralPath $CandidateJar).Path }
         if ($CandidateJar -and !$AerialSample) { $candidate = $CandidateJar }
         $headless = @($out.FullName, $overlay, $candidate, $agent, (Join-Path $root 'jars/bin/lwjgl.jar'))
@@ -80,6 +83,9 @@ try {
         $mixedSiegeSuite = $siteSiegeSuite -and (!$CandidateJar -or $Focus -in 'site-siege-terrain','site-siege-completion')
         if ($siteSiegeSuite -or $partialSuite) { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/SiteSiegeProbe.java' }
         $compileClasspath = $furnaceClasspath
+        if ($Focus -eq 'authority' -or ($Pack -and !$CandidateJar)) {
+            $headlessSources += Join-Path $PSScriptRoot 'zto-agent/SurvivalAuthorityProbe.java'
+        }
         if ($Focus -eq 'natural-lunar') { $headlessSources += Join-Path $PSScriptRoot 'zto-agent/NaturalLunarBaselineProbe.java' }
         if ($Focus -in 'underwater','distillation','motorboat','expedition','abyssal','trench','observatory','custodian') {
             $headlessSources += Join-Path $PSScriptRoot 'zto-agent/UnderwaterEquipmentProbe.java'
@@ -137,6 +143,11 @@ try {
         if (!$PackJava) { $PackJava = Join-Path (Split-Path $launch.java) 'java.exe' }
         Push-Location $out.FullName
         try {
+            if ($Focus -eq 'authority' -or ($Pack -and !$CandidateJar)) {
+                & $PackJava '-Xverify:all' '-Djava.awt.headless=true' "-javaagent:$agent" -cp $furnaceClasspath SurvivalAuthorityProbe $out.FullName
+                if ($LASTEXITCODE) { throw 'Survival world authority fixture failed.' }
+                if ($Focus -eq 'authority') { return }
+            }
             if ($Focus -eq 'natural-lunar') {
                 $ownerConfig = Join-Path $env:APPDATA 'PrismLauncher/instances/Tekkit Dev/minecraft/config/ZedsTekkitOverhaul.cfg'
                 $destination = New-Item -ItemType Directory -Path (Join-Path $out.FullName 'owner-config')
@@ -200,6 +211,11 @@ try {
                         $artifact, [IO.Compression.CompressionLevel]::Optimal, $true)
                     Write-Output "Owner save: $artifact"
                 }
+                return
+            }
+            if ($Focus -eq 'aerial-profile') {
+                & $PackJava '-Xverify:all' "-javaagent:$agent" -cp ($headless -join ';') AerialEcologyProbe $out.FullName profile
+                if ($LASTEXITCODE) { throw 'Aerial population profile failed.' }
                 return
             }
             $headlessProbes = @{

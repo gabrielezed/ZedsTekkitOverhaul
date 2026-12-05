@@ -67,3 +67,9 @@ The installed Minecraft 1.2.5 client reads `music:0.0` and `sound:0.0` from its 
 - Use a manual launch in a separate disposable profile for owner-requested sound design checks. Leave host-wide audio controls alone.
 
 For historical release evidence use the [handbook index](README.md#historical-evidence-and-reference-material). For the current source and ownership map see [current implementation](current-state.md).
+
+## C5 integration notes
+
+[Survival world authority and dedicated migration](../engineering/survival-authority.md) describes the active ownership boundaries and the pinned client ABI that still needs a dedicated counterpart. The calendar and territorial ledger retain their historical layouts. Run `test-zto-agent.ps1 -Focus authority` for repeated native bind, pause, dimension transition, save switching and reopen. It also checks two distinct observation cursors against one active territorial clock. The test exercises a local native world.
+
+Use `-ArtifactDirectory` to select an archived mod and ZTOAgent pair without changing the published local artifacts. Use `-Focus aerial-profile` for the synthetic loaded-list scan and `-Focus settlement-profile` for distinct dirty/clean storage workloads. Use `-Focus expedition` and `-Focus observatory` for ship shelter, coastal occupancy and ruin reuse.

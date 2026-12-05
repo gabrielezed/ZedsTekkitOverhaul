@@ -6,47 +6,81 @@ import net.minecraft.src.ISaveHandler;
 import net.minecraft.src.World;
 import net.minecraft.src.WorldChunkManager;
 
-/** Local simulation adapter. The save handler identifies one save across portal transitions. */
+/** World-owned territorial clock and regional evidence. The save handler identifies one save across portal transitions. */
 public final class TerritorialActivityService {
     private World world;
     private ISaveHandler save;
     private TerritorialWorldState state;
-    private EntityPlayer observer;
-    private int ticks;
+    private final Observer localObserver = new Observer();
+    private Object binding = new Object();
+    private long frame;
+    private boolean sampling;
 
     public void bind(World incoming) {
         if (incoming == world) return;
         if (incoming != null && incoming.isRemote) incoming = null;
         ISaveHandler handler = incoming == null ? null : incoming.getSaveHandler();
-        if (state != null) state.activity.clearVisit();
         if (handler != save) state = null;
         world = incoming;
         save = handler;
-        observer = null;
-        ticks = 0;
+        binding = new Object();
+        frame = 0;
+        sampling = false;
+        localObserver.reset(binding, null);
         if (overworld()) {
             if (state == null) state = TerritorialWorldState.load(world);
             else if ("READY".equals(state.status)) state.attach(world);
         }
     }
 
+    /** Singleplayer convenience entry point for callers that supply one observer per world tick. */
     public void tick(EntityPlayer player, boolean paused) {
-        if (paused || !ready()) return;
-        TerritorialActivity activity = state.activity;
-        activity.advance();
+        if (advance(world, paused)) observe(world, localObserver, player);
+    }
+
+    /** Called once by the world owner, even when there is no eligible observer. */
+    public boolean advance(World context, boolean paused) {
+        if (context != world) return false;
+        sampling = !paused && ready();
+        if (!sampling) return false;
+        frame++;
+        state.activity.advance();
+        state.checkpoint(false);
+        return true;
+    }
+
+    /** One transient sampling cursor per observer. Call after an accepted world advance. */
+    public void observe(World context, Observer observer, EntityPlayer player) {
+        if (context != world || !sampling) return;
         EntityPlayer current = eligible(player) ? player : null;
-        if (current != observer) {
-            activity.clearVisit();
-            ticks = 0;
-            observer = current;
+        if (observer.binding != binding || observer.player != current) observer.reset(binding, current);
+        if (current == null || observer.lastFrame == frame) return;
+        observer.lastFrame = frame;
+        if (++observer.ticks != TerritorialActivity.SAMPLE_TICKS) return;
+        observer.ticks = 0;
+        if (validPosition(current)) {
+            state.checkpoint(state.activity.observe(observer.visit, block(current.posX), block(current.posZ)));
+        } else {
+            observer.visit.clear();
         }
-        boolean changed = false;
-        if (observer != null && ++ticks == TerritorialActivity.SAMPLE_TICKS) {
+    }
+
+    public static final class Observer {
+        private final TerritorialActivity.Visit visit = new TerritorialActivity.Visit();
+        private EntityPlayer player;
+        private Object binding;
+        private long lastFrame;
+        private int ticks;
+
+        private void reset(Object binding, EntityPlayer player) {
+            this.binding = binding;
+            this.player = player;
+            visit.clear();
             ticks = 0;
-            if (validPosition(player)) changed = activity.observe(block(player.posX), block(player.posZ));
-            else activity.clearVisit();
+            lastFrame = 0;
         }
-        state.checkpoint(changed);
+
+        public void clear() { reset(null, null); }
     }
 
     public ThreatAssessment assess(World context, EntityPlayer player) {

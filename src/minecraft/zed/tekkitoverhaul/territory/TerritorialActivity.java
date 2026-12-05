@@ -24,10 +24,6 @@ final class TerritorialActivity {
     final Map<Long, Record> records = new LinkedHashMap<Long, Record>();
     long clock;
     boolean evicted;
-    private Long visit;
-    private int visitSamples;
-    private boolean spacedReturn;
-
     static boolean inBounds(double position) {
         return position >= -WORLD_LIMIT && position < WORLD_LIMIT;
     }
@@ -38,26 +34,20 @@ final class TerritorialActivity {
     static int x(long key) { return (int) (key >> 32); }
     static int z(long key) { return (int) key; }
 
-    void clearVisit() {
-        visit = null;
-        visitSamples = 0;
-        spacedReturn = false;
-    }
-
     void advance() {
         if (clock < Long.MAX_VALUE) clock++;
     }
 
-    boolean observe(int blockX, int blockZ) {
+    boolean observe(Visit visit, int blockX, int blockZ) {
         Long position = key(cell(blockX), cell(blockZ));
-        if (!position.equals(visit)) {
-            visit = position;
-            visitSamples = 0;
+        if (!position.equals(visit.cell)) {
+            visit.cell = position;
+            visit.samples = 0;
             Record record = records.get(position);
-            spacedReturn = record != null && clock - record.seen >= RETURN_AFTER
+            visit.spacedReturn = record != null && clock - record.seen >= RETURN_AFTER
                     && record.presenceAt(clock) >= LEGACY_SAMPLES_PER_POINT;
         }
-        if (visitSamples < RETURN_SAMPLES) visitSamples++;
+        if (visit.samples < RETURN_SAMPLES) visit.samples++;
         Record record = records.remove(position);
         int previousPresence = record == null ? 0 : record.presence;
         int previousReturns = record == null ? 0 : record.returns;
@@ -69,9 +59,9 @@ final class TerritorialActivity {
         }
         record.presence = Math.min(PRESENCE_CAPACITY, record.presenceAt(clock) + 1);
         record.returns = record.returnsAt(clock);
-        if (spacedReturn && visitSamples == RETURN_SAMPLES) {
+        if (visit.spacedReturn && visit.samples == RETURN_SAMPLES) {
             record.returns = Math.min(RETURN_MAX, record.returns + 2);
-            spacedReturn = false;
+            visit.spacedReturn = false;
         }
         record.seen = clock;
         records.put(position, record);
@@ -134,6 +124,18 @@ final class TerritorialActivity {
         Record record = records.get(key(x, z));
         if (record == null) return 0;
         return returns ? record.returnsAt(clock) : record.presenceAt(clock);
+    }
+
+    static final class Visit {
+        private Long cell;
+        private int samples;
+        private boolean spacedReturn;
+
+        void clear() {
+            cell = null;
+            samples = 0;
+            spacedReturn = false;
+        }
     }
 
     static final class Record {

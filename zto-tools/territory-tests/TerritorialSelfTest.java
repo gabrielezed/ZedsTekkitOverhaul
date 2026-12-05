@@ -42,18 +42,19 @@ public final class TerritorialSelfTest {
 
     private static void observations() {
         TerritorialActivity activity = new TerritorialActivity();
-        sample(activity, 0, 0, 1);
+        TerritorialActivity.Visit activityVisit = new TerritorialActivity.Visit();
+        sample(activity, activityVisit, 0, 0, 1);
         expect(activity.blended(0, 0) == 0, "single-sample passage earns no threat");
-        sample(activity, 0, 0, 1);
+        sample(activity, activityVisit, 0, 0, 1);
         expect(activity.recognitionAt(0, 0) == 1, "construction still receives local occupation evidence");
-        sample(activity, 0, 0, 22);
+        sample(activity, activityVisit, 0, 0, 22);
         expect(activity.score(0, 0) == 2, "two-minute work trace");
-        sample(activity, 0, 0, 1000);
+        sample(activity, activityVisit, 0, 0, 1000);
         expect(activity.score(0, 0) == 33, "sustained occupation eventually saturates");
-        sample(activity, 256, 0, 38);
-        sample(activity, 0, 0, 3);
+        sample(activity, activityVisit, 256, 0, 38);
+        sample(activity, activityVisit, 0, 0, 3);
         expect(activity.records.get(cell(0, 0, 64)).returns == 0, "return must remain four samples");
-        sample(activity, 0, 0, 1);
+        sample(activity, activityVisit, 0, 0, 1);
         expect(activity.records.get(cell(0, 0, 64)).returns == 2 && activity.score(4, 0) == 3,
                 "spaced return and independent outpost");
         activity.clock += 120_000;
@@ -63,25 +64,28 @@ public final class TerritorialSelfTest {
         expect(activity.clock == Long.MAX_VALUE && activity.score(0, 0) == 0, "clock saturation");
 
         TerritorialActivity outposts = new TerritorialActivity();
-        sample(outposts, 32, 32, 48);
+        TerritorialActivity.Visit outpostsVisit = new TerritorialActivity.Visit();
+        sample(outposts, outpostsVisit, 32, 32, 48);
         for (int visit = 0; visit < 6; visit++) {
-            sample(outposts, 320, 32, 36);
-            sample(outposts, 32, 32, 24);
+            sample(outposts, outpostsVisit, 320, 32, 36);
+            sample(outposts, outpostsVisit, 32, 32, 24);
         }
         expect(outposts.records.get(cell(32, 32, 64)).returns == TerritorialActivity.RETURN_MAX
                 && outposts.score(5, 0) > 0, "repeated visits saturate returns and maintain both outposts");
 
         TerritorialActivity exploration = new TerritorialActivity();
-        sample(exploration, 0, 0, 48);
+        TerritorialActivity.Visit explorationVisit = new TerritorialActivity.Visit();
+        sample(exploration, explorationVisit, 0, 0, 48);
         // Fill the cap with older records, then revisit the base before inserting a new cell.
-        for (int i = 1; i < TerritorialActivity.CAPACITY; i++) sample(exploration, 64 * i, 0, 2);
+        for (int i = 1; i < TerritorialActivity.CAPACITY; i++) sample(exploration, explorationVisit, 64 * i, 0, 2);
         expect(exploration.score(0, 0) == 0, "extended exploration lets even mature presence decay");
-        sample(exploration, 0, 0, 48);
-        sample(exploration, 512 * 64, 0, 2);
+        sample(exploration, explorationVisit, 0, 0, 48);
+        sample(exploration, explorationVisit, 512 * 64, 0, 2);
         expect(exploration.records.size() == 512 && exploration.evicted && exploration.score(0, 0) > 0
                 && !exploration.records.containsKey(cell(64, 0, 64)), "oldest tie at zero");
         TerritorialActivity recent = new TerritorialActivity();
-        sample(recent, 0, 0, 48);
+        TerritorialActivity.Visit recentVisit = new TerritorialActivity.Visit();
+        sample(recent, recentVisit, 0, 0, 48);
         recent.advance();
         // Equivalent saved observations made recently across the map.
         for (int i = 1; i < TerritorialActivity.CAPACITY; i++) {
@@ -90,18 +94,19 @@ public final class TerritorialSelfTest {
             record.seen = recent.clock;
             recent.records.put(TerritorialActivity.key(i, 0), record);
         }
-        sample(recent, 512 * 64, 0, 2);
+        sample(recent, recentVisit, 512 * 64, 0, 2);
         expect(recent.score(0, 0) > 0 && !recent.records.containsKey(cell(64, 0, 64)),
                 "retain an older active region over a newer weak region");
     }
 
     private static void smoothing() {
         TerritorialActivity activity = new TerritorialActivity();
-        sample(activity, 32, 32, 48);
+        TerritorialActivity.Visit activityVisit = new TerritorialActivity.Visit();
+        sample(activity, activityVisit, 32, 32, 48);
         expect(activity.blended(32, 32) == 4 && activity.blended(160, 160) == 0, "locality");
         expect(Math.abs(activity.blended(63, 32) - activity.blended(64, 32)) <= 1, "horizontal edge");
         expect(Math.abs(activity.blended(63, 63) - activity.blended(64, 64)) <= 1, "corner");
-        sample(activity, -32, -32, 48);
+        sample(activity, activityVisit, -32, -32, 48);
         expect(Math.abs(activity.blended(-1, -1) - activity.blended(0, 0)) <= 1, "signed corner");
         ThreatAssessment baseline = assessment(0, ThreatAssessment.Environment.BASELINE);
         ThreatAssessment exposed = assessment(0, ThreatAssessment.Environment.EXPOSED);
@@ -116,9 +121,11 @@ public final class TerritorialSelfTest {
         for (int x : new int[] {32, 64, -64}) {
             for (int z : new int[] {32, 64, -64}) {
                 TerritorialActivity home = new TerritorialActivity(), walking = new TerritorialActivity();
+                TerritorialActivity.Visit homeVisit = new TerritorialActivity.Visit();
+                TerritorialActivity.Visit walkingVisit = new TerritorialActivity.Visit();
                 for (int i = 0; i < 396; i++) {
-                    sample(home, x, z, 1);
-                    sample(walking, x + (i % 6) - 3, z + (i / 6 % 6) - 3, 1);
+                    sample(home, homeVisit, x, z, 1);
+                    sample(walking, walkingVisit, x + (i % 6) - 3, z + (i / 6 % 6) - 3, 1);
                     if (i == 47) expect(home.blended(x, z) == 4 && walking.blended(x, z) == 4,
                             "four minutes of walking or standing give comparable activity at every alignment");
                 }
@@ -136,9 +143,11 @@ public final class TerritorialSelfTest {
 
     private static void persistence() throws Exception {
         TerritorialWorldState source = new TerritorialWorldState("test");
+        TerritorialActivity.Visit sourceVisit = new TerritorialActivity.Visit();
         TerritorialWorldState loaded = new TerritorialWorldState("test");
+        TerritorialActivity.Visit loadedVisit = new TerritorialActivity.Visit();
         for (int count : new int[] {1, 32, 128, 512}) {
-            for (int i = source.activity.records.size(); i < count; i++) sample(source.activity, 64 * i, -64, 2);
+            for (int i = source.activity.records.size(); i < count; i++) sample(source.activity, sourceVisit, 64 * i, -64, 2);
             NBTTagCompound tag = encode(source);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             NBTTagCompound envelope = new NBTTagCompound();
@@ -149,7 +158,7 @@ public final class TerritorialSelfTest {
                     && source.activity.clock == loaded.activity.clock, "round trip and repeated save");
             System.out.printf("NBT %d records: %d compressed bytes%n", count, bytes.size());
         }
-        sample(loaded.activity, -64, 0, 2);
+        sample(loaded.activity, loadedVisit, -64, 0, 2);
         expect(loaded.activity.records.size() == 512 && !loaded.activity.records.containsKey(cell(0, -64, 64)),
                 "eviction order survives reopen");
         NBTTagCompound invalid = encode(source);
@@ -169,13 +178,14 @@ public final class TerritorialSelfTest {
         oversizedFrame(9, "Regions");
         oversizedFrame(7, "UnexpectedArray");
         TerritorialWorldState dirty = new TerritorialWorldState("test");
+        TerritorialActivity.Visit dirtyVisit = new TerritorialActivity.Visit();
         int marks = 0;
-        sample(dirty.activity, 0, 0, 396);
+        sample(dirty.activity, dirtyVisit, 0, 0, 396);
         dirty.checkpoint(true);
         dirty.setDirty(false);
         for (int n = 0; n < 12000; n++) {
             dirty.activity.advance();
-            boolean changed = n % 100 == 99 && dirty.activity.observe(0, 0);
+            boolean changed = n % 100 == 99 && dirty.activity.observe(dirtyVisit, 0, 0);
             dirty.checkpoint(changed);
             if (dirty.isDirty()) {
                 marks++;
@@ -221,12 +231,13 @@ public final class TerritorialSelfTest {
         rows.appendTag(row);
         data.setTag("Regions", rows);
         TerritorialWorldState world = new TerritorialWorldState("legacy");
+        TerritorialActivity.Visit worldVisit = new TerritorialActivity.Visit();
         world.readFromNBT(data);
         expect("READY".equals(world.status) && world.activity.clock == 1800
                 && world.activity.records.get(cell(-32, 160, 64)).seen == 1200
                 && world.activity.recognitionAt(-32, 160) == 16 && world.activity.blended(-32, 160) == 6,
                 "v1 observation age, return score and qualified samples migrate");
-        sample(world.activity, -32, 160, 12);
+        sample(world.activity, worldVisit, -32, 160, 12);
         expect(world.activity.blended(-32, 160) == 7, "new samples incorporate legacy history");
     }
 
@@ -240,28 +251,30 @@ public final class TerritorialSelfTest {
         final int samples = 100000;
         for (int run = 0; run < 6; run++) {
             TerritorialActivity activity = new TerritorialActivity();
-            for (int i = 0; i < 512; i++) sample(activity, i * 64, 0, 2);
+            TerritorialActivity.Visit activityVisit = new TerritorialActivity.Visit();
+            for (int i = 0; i < 512; i++) sample(activity, activityVisit, i * 64, 0, 2);
             int checksum = 0;
             long begin = System.nanoTime();
             for (int i = 0; i < samples; i++) checksum += TerritorialActivity.cell((int) Math.floor(i * 1.3));
             long positioned = System.nanoTime();
-            for (int i = 0; i < samples; i++) sample(activity, (i & 511) * 64, 0, 2);
+            for (int i = 0; i < samples; i++) sample(activity, activityVisit, (i & 511) * 64, 0, 2);
             long updated = System.nanoTime();
             for (int i = 0; i < samples; i++) checksum += activity.score(i & 511, 0);
             long lookedUp = System.nanoTime();
             for (int i = 0; i < samples; i++) checksum += activity.blended(i & 32767, 0);
             long blended = System.nanoTime();
-            for (int i = 0; i < samples; i++) sample(activity, (i + 512) * 64, 0, 2);
+            for (int i = 0; i < samples; i++) sample(activity, activityVisit, (i + 512) * 64, 0, 2);
             long evicted = System.nanoTime();
             TerritorialActivity dense = new TerritorialActivity();
+            TerritorialActivity.Visit denseVisit = new TerritorialActivity.Visit();
             for (int i = 0; i < 512; i++) {
-                dense.observe(i * 64, 0);
-                dense.observe(i * 64, 0);
+                dense.observe(denseVisit, i * 64, 0);
+                dense.observe(denseVisit, i * 64, 0);
             }
             long denseBegin = System.nanoTime();
             for (int i = 512; i < samples + 512; i++) {
-                dense.observe(i * 64, 0);
-                dense.observe(i * 64, 0);
+                dense.observe(denseVisit, i * 64, 0);
+                dense.observe(denseVisit, i * 64, 0);
             }
             long denseEvicted = System.nanoTime();
             blackhole = checksum;
@@ -271,10 +284,10 @@ public final class TerritorialSelfTest {
         }
     }
 
-    private static void sample(TerritorialActivity activity, int x, int z, int count) {
+    private static void sample(TerritorialActivity activity, TerritorialActivity.Visit visit, int x, int z, int count) {
         for (int i = 0; i < count; i++) {
             activity.clock += TerritorialActivity.SAMPLE_TICKS;
-            activity.observe(x, z);
+            activity.observe(visit, x, z);
         }
     }
 

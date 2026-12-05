@@ -3,6 +3,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.logging.Logger;
 import ic2.api.Items;
+import ic2.common.ItemArmorJetpackElectric;
 import ee.EEMaps;
 import ee.TileCondenser;
 import codechicken.nei.ShapedRecipeHandler;
@@ -17,6 +18,11 @@ import zed.tekkitoverhaul.exploration.expedition.ExpeditionItemModels;
 import zed.tekkitoverhaul.exploration.expedition.ExpeditionRegistry;
 import zed.tekkitoverhaul.exploration.expedition.RenderExpeditionBoat;
 import zed.tekkitoverhaul.exploration.underwater.UnderwaterRegistry;
+import zed.tekkitoverhaul.survival.weather.JetpackWeather;
+import zed.tekkitoverhaul.survival.aerial.EntityAerialPredator;
+import zed.tekkitoverhaul.settlement.SettlementRecognition;
+import zed.tekkitoverhaul.settlement.WorldProvenance;
+import zed.tekkitoverhaul.territory.TerritorialActivityService;
 
 /** Native entity movement and interaction on a deterministic, disposable water fixture. */
 public final class ExpeditionProbe {
@@ -103,12 +109,18 @@ public final class ExpeditionProbe {
         lr renderer = new lr(client);
         renderer.a(1F);
         check(client.z != null && client.z.g == boat, "pinned OptiFine picking selects the nearer hull surface");
+        WorldProvenance provenance = new WorldProvenance();
+        provenance.register();
+        provenance.bind(world);
+        provenance.bindPlayer(player);
         player.ap.a[0] = new aan(5, 2, 1);
         boat.c(player);
         check(player.ap.a[0].a == 1, "native right click installs metadata-bearing held planks");
         ady state = new ady();
         boat.d(state);
         check(state.n("Deck").d() == 1, "one ship-local cell in native NBT");
+        check(provenance.snapshot(world, (int) X, (int) Y, (int) Z).sections == 0,
+                "native deck construction never produces world-block provenance");
         aan tile = new aan(61, 1, 0);
         player.ap.a[0] = tile;
         boat.c(player);
@@ -142,6 +154,136 @@ public final class ExpeditionProbe {
         verifyFall(root, client);
         verifyPassengerInterpolation(root, client);
         verifyDockLaunch(root, client, config);
+        verifyShelter(root);
+        verifyCoastalOccupation(root);
+    }
+
+    private static void verifyShelter(File root) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-shelter");
+        world.rain = true;
+        yw player = NaturalSpawnProbe.join(world);
+        player.ap.b[2] = new aan(new ItemArmorJetpackElectric(22101, 0, 0));
+        JetpackWeather weather = JetpackWeather.LOCAL;
+        weather.configure(true, () -> player);
+
+        Class<?> exposure = Class.forName("zed.tekkitoverhaul.survival.aerial.AerialExposure");
+        java.lang.reflect.Constructor<?> constructor = exposure.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Method sample = exposure.getDeclaredMethod("sample", yw.class);
+        sample.setAccessible(true);
+        Field band = exposure.getDeclaredField("band");
+        band.setAccessible(true);
+
+        EntityExpeditionBoat boat = new EntityExpeditionBoat(world);
+        boat.c(X, Y, Z, 0, 0);
+        check(world.a(boat), "shelter hull inserts natively");
+        ady state = save(boat);
+        no cells = state.n("Deck");
+        boolean ok = shelterCase("open deck", player, boat, 0, false, weather, constructor, sample, band);
+        addCoverCell(cells, 0, 2, 0);
+        boat.e(state);
+        ok &= shelterCase("roofed deck", player, boat, 0, true, weather, constructor, sample, band);
+        for (int side : new int[] {-1, 1}) for (int y = 0; y < 2; y++) {
+            addCoverCell(cells, side, y, 0);
+            addCoverCell(cells, 0, y, side);
+        }
+        boat.e(state);
+        ok &= shelterCase("cabin", player, boat, 0, true, weather, constructor, sample, band);
+        ok &= shelterCase("open deck beside cabin", player, boat, 2, false, weather, constructor, sample, band);
+        Method advance = declared("advance", double.class, double.class, double.class, float.class);
+        check(move(advance, boat, 0, 0, .4, 0), "shelter hull translates");
+        ok &= shelterCase("translating cabin", player, boat, 0, true, weather, constructor, sample, band);
+        check(move(advance, boat, 0, 0, 0, 32), "shelter hull rotates");
+        ok &= shelterCase("rotated cabin", player, boat, 0, true, weather, constructor, sample, band);
+        ok &= shelterCase("rotated open deck", player, boat, 2, false, weather, constructor, sample, band);
+        world.g(294, 61, 299, 4);
+        ok &= shelterCase("cabin beside dock", player, boat, 0, true, weather, constructor, sample, band);
+        world.g(288, 64, 288, 4);
+        player.c(288.5, Y, 288.5, 0, 0);
+        ok &= shelterAt("world block roof", player, true, weather, constructor, sample, band);
+        check(ok, "ship-local overhead cover must reach both exposure consumers");
+        Method dive = EntityAerialPredator.class.getDeclaredMethod("unobstructed", double.class, double.class,
+                double.class, double.class, double.class, double.class);
+        dive.setAccessible(true);
+        EntityAerialPredator bird = new EntityAerialPredator(world);
+        check(!(Boolean) dive.invoke(bird, boat.o, Y + 5, boat.q, boat.o, Y + 1, boat.q),
+                "active dive lane crosses the cabin roof");
+        double openX = boat.o - 2 * Math.sin(Math.toRadians(boat.u));
+        double openZ = boat.q + 2 * Math.cos(Math.toRadians(boat.u));
+        check((Boolean) dive.invoke(bird, openX, Y + 5, openZ, openX, Y + 1, openZ),
+                "active dive lane remains clear above an open deck");
+    }
+
+    private static void addCoverCell(no cells, int x, int y, int z) {
+        ady row = new ady();
+        row.a("Cell", (y * 7 + z + 3) * 3 + x + 1);
+        row.a("Block", 5);
+        row.a("Meta", 0);
+        cells.a(row);
+    }
+
+    private static boolean shelterCase(String label, yw player, EntityExpeditionBoat boat, int localZ,
+                                       boolean expected, JetpackWeather weather, java.lang.reflect.Constructor<?> constructor,
+                                       Method sample, Field band) throws Exception {
+        double heading = Math.toRadians(boat.u);
+        player.c(boat.o - localZ * Math.sin(heading), Y, boat.q + localZ * Math.cos(heading), 0, 0);
+        return shelterAt(label, player, expected, weather, constructor, sample, band);
+    }
+
+    private static boolean shelterAt(String label, yw player, boolean expected, JetpackWeather weather,
+                                     java.lang.reflect.Constructor<?> constructor, Method sample, Field band) throws Exception {
+        Object exposure = constructor.newInstance();
+        sample.invoke(exposure, player);
+        boolean aerial = "COVERED".equals(band.get(exposure).toString());
+        weather.tick(null, null, true);
+        weather.tick(player.k, player, false);
+        check(weather.available(), "pinned IC2 weather hook active");
+        boolean rain = !weather.exposed();
+        System.out.printf("Shelter %s: aerial cover=%s rain cover=%s%n", label, aerial, rain);
+        return aerial == expected && rain == expected;
+    }
+
+    private static void verifyCoastalOccupation(File root) throws Exception {
+        UnderwaterEquipmentProbe.Fixture world = new UnderwaterEquipmentProbe.Fixture(root, "expedition-coast");
+        yw player = NaturalSpawnProbe.join(world);
+        TerritorialActivityService territory = new TerritorialActivityService();
+        WorldProvenance provenance = new WorldProvenance();
+        SettlementRecognition sites = new SettlementRecognition(territory, provenance);
+        territory.bind(world);
+        provenance.register();
+        provenance.bind(world);
+        provenance.bindPlayer(player);
+        sites.bind(world);
+        EntityExpeditionBoat boat = new EntityExpeditionBoat(world);
+        setMachinery(boat, "anchored", true);
+        for (int region = 0; region < 3; region++) {
+            double x = X + (region - 2) * 64;
+            boat.c(x, Y, Z, 0, 0);
+            player.c(x, Y, Z, 0, 0);
+            for (int tick = 0; tick < 100; tick++) territory.tick(player, false);
+            check(territory.snapshot(world, player).presence == 0, "passage through one cell remains nomadic");
+        }
+        check(world.a(boat), "anchored hull inserts at the final berth");
+        for (int tick = 0; tick < 4800; tick++) {
+            territory.tick(player, false);
+            sites.tick(player, false);
+        }
+        check(territory.snapshot(world, player).presence == 4 && sites.snapshot(world, (int) X, 61, (int) Z).siteCount == 0,
+                "anchored observer contributes presence without creating a vessel site");
+
+        int dockX = 306, dockZ = 295, feet = 64;
+        SettlementProbe.buildOccupiedFixtureRoom(world, player, dockX, feet, dockZ);
+        for (int tick = 0; tick < 2400; tick++) {
+            player.c(dockX + 1.5 + tick / 20 % 3, feet, dockZ + 1.5 + tick / 60 % 3, 0, 0);
+            territory.tick(player, false);
+            sites.tick(player, false);
+        }
+        SettlementRecognition.Snapshot dock = sites.snapshot(world, dockX + 2, feet, dockZ + 2);
+        check(dock.id > 0 && dock.siteCount == 1, "native dockside construction has a terrestrial identity: " + dock.reason);
+        check(sites.snapshot(world, (int) X, 61, (int) Z).id == 0
+                        && provenance.snapshot(world, (int) X, 61, (int) Z).position.equals("Unknown history"),
+                "dockside identity and provenance do not transfer to the anchored ship");
+        System.out.println("PASS offshore passage, anchored occupation, dockside recognition and hull separation");
     }
 
     private static void verifyItemModels(ZtoConfig config) {

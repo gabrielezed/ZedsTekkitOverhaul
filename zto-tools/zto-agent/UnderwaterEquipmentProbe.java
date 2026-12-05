@@ -612,6 +612,7 @@ public final class UnderwaterEquipmentProbe {
     static final class Fixture extends xd {
         final java.util.List<String> distillationSounds = new ArrayList<>();
         int motorSounds;
+        boolean rain;
         Fixture(File root) {
             this(root, "underwater");
         }
@@ -622,6 +623,7 @@ public final class UnderwaterEquipmentProbe {
             for (int x = 17; x <= 20; x++) for (int z = 17; z <= 20; z++) d(x, z);
         }
 
+        @Override public boolean G() { return rain || super.G(); }
         @Override public void a(nn entity, String sound, float volume, float pitch) {}
         @Override public void a(double x, double y, double z, String sound, float volume, float pitch) {
             if (sound.startsWith("zto.distillation.")) distillationSounds.add(sound);

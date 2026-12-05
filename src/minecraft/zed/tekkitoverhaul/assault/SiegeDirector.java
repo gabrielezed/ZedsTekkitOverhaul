@@ -152,7 +152,7 @@ public final class SiegeDirector implements LunarService.Listener {
                 && (siteSiege.planning() || siteActive()));
     }
 
-    private boolean tickDebug(EntityPlayer player, TerritorialActivityService territory) {
+    private boolean tickDebug(TerritorialActivityService territory) {
         if (debugCancel) {
             if (siteSiege.manual()) siteSiege.interrupt("DEBUG_CANCELLED");
             clearDebugCommand();
@@ -161,7 +161,7 @@ public final class SiegeDirector implements LunarService.Listener {
             return false;
         }
         if (siteActive() && siteSiege.manual()) {
-            siteSiege.tick(player, lunar == null ? null : lunar.snapshot(), territory);
+            siteSiege.tick(lunar == null ? null : lunar.snapshot(), territory);
             if (!siteActive()) {
                 debugReason = siteSiege.resolution();
                 debugState = siteSiege.hasInserted() ? DebugState.RESOLVED : DebugState.REJECTED;
@@ -176,7 +176,8 @@ public final class SiegeDirector implements LunarService.Listener {
             rejectDebug("MAJOR_ENCOUNTER_RESERVED");
             return false;
         }
-        if (world.difficultySetting <= 0 || player != debugPlayer || !available(world, player)) {
+        EntityPlayer player = debugPlayer;
+        if (world.difficultySetting <= 0 || !defenderPresent(world, player)) {
             debugReason = world.difficultySetting <= 0 ? "PEACEFUL" : "PLAYER_UNAVAILABLE";
             if (siteSiege.manual()) siteSiege.interrupt(debugReason);
             rejectDebug(debugReason);
@@ -323,7 +324,7 @@ public final class SiegeDirector implements LunarService.Listener {
     public void tick(EntityPlayer player, boolean paused, TerritorialActivityService territory,
                      boolean adaptPlayerAssault) {
         if (patrol.state == State.ACTIVE) patrol.tick(world, lunar.snapshot(), player, paused, diagnostics);
-        if (!paused && siteSiege != null && tickDebug(player, territory)) return;
+        if (!paused && siteSiege != null && tickDebug(territory)) return;
         if (storage == null) return;
         LunarSnapshot boundary = pending;
         pending = null;
@@ -333,7 +334,7 @@ public final class SiegeDirector implements LunarService.Listener {
             return;
         }
         if (siteActive()) {
-            siteSiege.tick(player, lunar.snapshot(), territory);
+            siteSiege.tick(lunar.snapshot(), territory);
             return;
         }
         if (boundary != null) {
@@ -391,14 +392,14 @@ public final class SiegeDirector implements LunarService.Listener {
             if (!tracked.isEmpty() && world.getWorldTime() % AssaultWave.RETRY_INTERVAL == 0) refreshPopulation(player);
             return;
         }
-        if (!available(world, player) || player != target) {
+        if (!defenderPresent(world, target)) {
             end(State.ABORTED, "PLAYER_UNAVAILABLE");
         } else if (world.difficultySetting != difficulty) {
             end(State.ABORTED, world.difficultySetting == 0 ? "PEACEFUL" : "DIFFICULTY_CHANGED");
         } else if (!AssaultSchedule.WINDOW.matches(lunar.snapshot())) {
             end(State.RESOLVED, "NIGHT_ENDED");
         } else {
-            advanceWaves(player);
+            advanceWaves(target);
         }
     }
 
@@ -517,6 +518,10 @@ public final class SiegeDirector implements LunarService.Listener {
     static boolean available(World world, EntityPlayer player) {
         return player != null && player.worldObj == world && player.isEntityAlive()
                 && !player.isPlayerSleeping() && !player.capabilities.isCreativeMode;
+    }
+
+    static boolean defenderPresent(World world, EntityPlayer defender) {
+        return available(world, defender) && world.playerEntities.contains(defender);
     }
 
     private void end(State terminal, String cause) {

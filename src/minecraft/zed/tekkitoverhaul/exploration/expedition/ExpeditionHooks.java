@@ -3,7 +3,6 @@ package zed.tekkitoverhaul.exploration.expedition;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -16,7 +15,6 @@ import net.minecraft.src.Vec3D;
 import net.minecraft.src.World;
 
 final class ExpeditionHooks {
-    private static final WeakHashMap<World, Boolean> SHIP_WORLDS = new WeakHashMap<World, Boolean>();
     private static final BiConsumer<Object[], List<?>> COLLISIONS = new BiConsumer<Object[], List<?>>() {
         @Override
         public void accept(Object[] context, List<?> out) { addCollisions(context, out); }
@@ -32,8 +30,6 @@ final class ExpeditionHooks {
     };
 
     private ExpeditionHooks() {}
-
-    static void noteVessel(World world) { SHIP_WORLDS.put(world, Boolean.TRUE); }
 
     static boolean register() {
         try {
@@ -58,7 +54,7 @@ final class ExpeditionHooks {
 
     private static void entityUpdates(World world, boolean begin) {
         if (begin) {
-            if (!world.isRemote && SHIP_WORLDS.containsKey(world)) TRANSPORT.set(new TransportFrame(world));
+            if (!world.isRemote && ExpeditionGeometry.hasVessel(world)) TRANSPORT.set(new TransportFrame(world));
             else TRANSPORT.remove();
             return;
         }
@@ -98,9 +94,9 @@ final class ExpeditionHooks {
     @SuppressWarnings("unchecked")
     private static void addCollisions(Object[] context, List<?> out) {
         World world = (World) context[0];
-        if (!SHIP_WORLDS.containsKey(world)) return;
+        if (!ExpeditionGeometry.hasVessel(world)) return;
         AxisAlignedBB query = (AxisAlignedBB) context[2];
-        for (Object value : nearby(world, query)) {
+        for (Object value : ExpeditionGeometry.nearby(world, query)) {
             EntityExpeditionBoat boat = (EntityExpeditionBoat) value;
             if (boat != context[1] && !boat.isDead && !boat.transporting) {
                 boat.addCollisions(query, (List<AxisAlignedBB>) out);
@@ -108,14 +104,9 @@ final class ExpeditionHooks {
         }
     }
 
-    private static List nearby(World world, AxisAlignedBB query) {
-        // Native chunk entity queries expand by two blocks. This hull reaches beyond that from its origin.
-        return world.getEntitiesWithinAABB(EntityExpeditionBoat.class, query.expand(5, 0, 5));
-    }
-
     private static void pick(float tick) {
         Minecraft client = ModLoader.getMinecraftInstance();
-        if (client == null || client.theWorld == null || !SHIP_WORLDS.containsKey(client.theWorld)
+        if (client == null || client.theWorld == null || !ExpeditionGeometry.hasVessel(client.theWorld)
                 || client.theWorld.isRemote || client.renderViewEntity == null) return;
         double reach = client.playerController.getBlockReachDistance();
         Vec3D start = client.renderViewEntity.getPosition(tick), look = client.renderViewEntity.getLook(tick);
@@ -125,7 +116,7 @@ final class ExpeditionHooks {
         AxisAlignedBB ray = AxisAlignedBB.getBoundingBox(Math.min(start.xCoord, end.xCoord), Math.min(start.yCoord, end.yCoord),
                 Math.min(start.zCoord, end.zCoord), Math.max(start.xCoord, end.xCoord), Math.max(start.yCoord, end.yCoord),
                 Math.max(start.zCoord, end.zCoord)).expand(.01, .01, .01);
-        for (Object value : nearby(client.theWorld, ray)) {
+        for (Object value : ExpeditionGeometry.nearby(client.theWorld, ray)) {
             EntityExpeditionBoat boat = (EntityExpeditionBoat) value;
             if (boat.isDead) continue;
             ShipPose pose = boat.pose(tick);

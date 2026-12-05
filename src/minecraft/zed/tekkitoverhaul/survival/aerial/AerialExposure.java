@@ -4,6 +4,7 @@ import java.util.Arrays;
 import net.minecraft.src.EntityPlayer;
 import net.minecraft.src.MathHelper;
 import net.minecraft.src.World;
+import zed.tekkitoverhaul.exploration.expedition.ExpeditionGeometry;
 
 /** One-second samples of open sky and terrain clearance in the active player session. */
 final class AerialExposure {
@@ -18,14 +19,16 @@ final class AerialExposure {
     void sample(EntityPlayer player) {
         World world = player.worldObj;
         int x = MathHelper.floor_double(player.posX);
-        int y = MathHelper.floor_double(player.boundingBox.minY + player.height * 0.5);
+        double sampleY = player.boundingBox.minY + player.height * 0.5;
+        int y = MathHelper.floor_double(sampleY);
         int z = MathHelper.floor_double(player.posZ);
         if (!world.blockExists(x, y, z) || !AerialTerrain.loaded(world, x - 6, z - 6, x + 6, z + 6)) {
             covered("Terrain sample reaches unloaded space");
             return;
         }
         int center = world.getPrecipitationHeight(x, z);
-        if (center > y || !world.canBlockSeeTheSky(x, y, z) || player.isInWater()) {
+        if (center > y || !world.canBlockSeeTheSky(x, y, z) || player.isInWater()
+                || ExpeditionGeometry.overheadCover(world, player.posX, sampleY, player.posZ)) {
             covered("Under cover or in water");
             return;
         }

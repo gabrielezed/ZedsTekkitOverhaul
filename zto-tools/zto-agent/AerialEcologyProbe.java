@@ -30,6 +30,7 @@ public final class AerialEcologyProbe {
             return;
         }
         if (args.length > 1 && "profile".equals(args[1])) {
+            profileObserverCadence(terrain);
             profilePopulation(terrain);
             return;
         }
@@ -470,6 +471,28 @@ public final class AerialEcologyProbe {
                 if (mob != other) check(mob.f(other) >= 3 * 3, "formation slots are separated");
             }
         }
+    }
+
+    private static void profileObserverCadence(Fixture fixture) {
+        fixture.position(288.5, 5, true);
+        SettlementProfile.Samples idle = new SettlementProfile.Samples();
+        SettlementProfile.Samples observation = new SettlementProfile.Samples();
+        SettlementProfile.Samples query = new SettlementProfile.Samples();
+        for (int tick = 1; tick <= 26000; tick++) {
+            long start = System.nanoTime();
+            fixture.territory.tick(fixture.player, false);
+            long observed = System.nanoTime();
+            if (tick > 6000) {
+                if (tick % 100 == 0) observation.add(observed - start);
+                else idle.add(observed - start);
+                start = System.nanoTime();
+                check(fixture.territory.assess(fixture.world, fixture.player) != null, "loaded regional assessment");
+                query.add(System.nanoTime() - start);
+            }
+        }
+        idle.report("territory advance between samples");
+        observation.report("territory advance with observer sample");
+        query.report("territory assessment query");
     }
 
     @SuppressWarnings("unchecked")

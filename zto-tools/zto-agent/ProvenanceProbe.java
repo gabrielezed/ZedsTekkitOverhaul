@@ -118,6 +118,19 @@ public final class ProvenanceProbe {
                         && reopened.a(X + 1, Y, Z) == 5,
                 "provenance capacity evicts the oldest evidence without changing native blocks");
         System.out.printf("PASS provenance retains %d sections and reports the oldest history evicted%n", full.sections);
+        Method saveStore = store.getClass().getDeclaredMethod("save", Path.class);
+        saveStore.setAccessible(true);
+        byte[] prior = Files.readAllBytes(evidence);
+        Path blockedTarget = Files.createDirectory(directory.resolve("blocked-provenance-target"));
+        Path marker = Files.createFile(blockedTarget.resolve("occupied"));
+        saveStore.invoke(store, blockedTarget);
+        check("WRITE_FAILED".equals(provenance.snapshot(reopened, X, Y, Z).status)
+                        && Files.exists(marker) && Arrays.equals(prior, Files.readAllBytes(evidence)),
+                "failed replacement leaves the destination and previous archive intact");
+        saveStore.invoke(store, evidence);
+        check("READY".equals(provenance.snapshot(reopened, X, Y, Z).status)
+                        && !Arrays.equals(prior, Files.readAllBytes(evidence)),
+                "retry persists the dirty observations after a failed replacement");
         byte[] corrupt = {1, 2, 3};
         Files.write(evidence, corrupt);
         provenance.bind(null);

@@ -189,6 +189,23 @@ public final class ExpeditionProbe {
         }
         boat.e(state);
         ok &= shelterCase("cabin", player, boat, 0, true, weather, constructor, sample, band);
+        Method dive = EntityAerialPredator.class.getDeclaredMethod("unobstructed", double.class, double.class,
+                double.class, double.class, double.class, double.class);
+        dive.setAccessible(true);
+        EntityAerialPredator bird = new EntityAerialPredator(world);
+        check(!(Boolean) dive.invoke(bird, X, Y + 1.5, Z + 3, X, Y + 1.5, Z),
+                "cabin wall blocks a lateral approach");
+        no opening = new no();
+        addCoverCell(opening, 0, 2, 0);
+        for (int side : new int[] {-1, 1}) for (int y = 0; y < 2; y++) {
+            addCoverCell(opening, side, y, 0);
+            if (side < 0) addCoverCell(opening, 0, y, side);
+        }
+        state.a("Deck", opening);
+        boat.e(state);
+        ok &= shelterCase("cabin with an open side", player, boat, 0, true, weather, constructor, sample, band);
+        check((Boolean) dive.invoke(bird, X, Y + 1.5, Z + 3, X, Y + 1.5, Z),
+                "a native hull opening leaves the horizontal corridor clear under the roof");
         ok &= shelterCase("open deck beside cabin", player, boat, 2, false, weather, constructor, sample, band);
         Method advance = declared("advance", double.class, double.class, double.class, float.class);
         check(move(advance, boat, 0, 0, .4, 0), "shelter hull translates");
@@ -202,10 +219,6 @@ public final class ExpeditionProbe {
         player.c(288.5, Y, 288.5, 0, 0);
         ok &= shelterAt("world block roof", player, true, weather, constructor, sample, band);
         check(ok, "ship-local overhead cover must reach both exposure consumers");
-        Method dive = EntityAerialPredator.class.getDeclaredMethod("unobstructed", double.class, double.class,
-                double.class, double.class, double.class, double.class);
-        dive.setAccessible(true);
-        EntityAerialPredator bird = new EntityAerialPredator(world);
         check(!(Boolean) dive.invoke(bird, boat.o, Y + 5, boat.q, boat.o, Y + 1, boat.q),
                 "active dive lane crosses the cabin roof");
         double openX = boat.o - 2 * Math.sin(Math.toRadians(boat.u));

@@ -742,8 +742,12 @@ public final class SiteSiege {
         if (role == Role.SKIRMISHER)
             return approach.staging(offset == 0 && attempt == 0 ? 3 : offset, 6);
         if (role == Role.THIEF) return approach.staging(offset == 0 && attempt == 0 ? -3 : offset, 3);
-        if (approach.barrier != null && objectivePending())
-            return approach.staging(offset == 0 && attempt == 0 ? 2 : offset, approach.barrier.structural() ? 5 : 2);
+        if (approach.barrier != null && objectivePending()) {
+            boolean heavy = approach.barrier.structural();
+            // Infantry retries cannot take the center staging lane while the Tank still needs it.
+            if (offset == 0 && (heavy || attempt == 0)) offset = 2;
+            return approach.staging(offset, heavy ? 5 : 2);
+        }
         SiteApproach entrance = openedApproach != null ? openedApproach
                 : approach.objective == SiteApproach.Objective.APPROACH_ENTRANCE ? approach : null;
         if (entrance != null && attempt % 3 != 2) return entrance;

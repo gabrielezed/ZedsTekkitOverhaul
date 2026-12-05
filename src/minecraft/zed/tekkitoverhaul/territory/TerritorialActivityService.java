@@ -100,7 +100,7 @@ public final class TerritorialActivityService {
     public int activityAt(World context, int x, int z) {
         if (context != world || !ready() || !TerritorialActivity.inBounds(x)
                 || !TerritorialActivity.inBounds(z)) return -1;
-        return state.activity.score(TerritorialActivity.cell(x), TerritorialActivity.cell(z));
+        return state.activity.recognitionAt(x, z);
     }
 
     public long observationClock(World context) {
@@ -136,7 +136,7 @@ public final class TerritorialActivityService {
             lastEviction = activity != null && activity.evicted ? "LEAST_DECAYED_ACTIVITY" : "NONE";
             TerritorialActivity.Record record = threat == null ? null
                     : activity.records.get(TerritorialActivity.key(threat.regionX, threat.regionZ));
-            presence = record == null ? 0 : record.presenceAt(clock);
+            presence = record == null ? 0 : record.presenceAt(clock) / TerritorialActivity.SAMPLES_PER_POINT;
             returns = record == null ? 0 : record.returnsAt(clock);
             localActivity = presence + returns;
             observationAge = record == null ? -1 : clock - record.seen;

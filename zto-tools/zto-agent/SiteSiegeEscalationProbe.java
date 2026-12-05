@@ -11,7 +11,7 @@ import zed.tekkitoverhaul.survival.tactical.ThiefTrail;
 import zed.tekkitoverhaul.territory.TerritorialActivityService;
 import zed.tekkitoverhaul.territory.TerritorialWorldState;
 
-/** Executes the actual staged force, with fixed saves and seeded territorial records. */
+/** Executes the staged force with native territorial observations at each representative site tier. */
 public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
     SiteSiegeEscalationProbe(File root) throws Exception { super(root); }
 
@@ -21,7 +21,7 @@ public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
             probe.natural("normal-low", 2, false, 0, 6, 4, 2, SiteSiege.Intensity.LOW);
             probe.natural("hard-moderate", 3, true, 0, 10, 6, 3, SiteSiege.Intensity.MODERATE);
             probe.natural("hard-high", 3, true, 6, 14, 7, 3, SiteSiege.Intensity.HIGH);
-            probe.natural("hard-maximum", 3, true, 32, 18, 8, 3, SiteSiege.Intensity.MAXIMUM);
+            probe.natural("hard-maximum", 3, false, 33, 18, 8, 3, SiteSiege.Intensity.MAXIMUM);
             probe.manualMaximum(false);
             probe.manualMaximum(true);
             probe.narrowTankLane();
@@ -38,30 +38,10 @@ public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
         world.t.c = new fm(swamp ? abn.h : abn.b, 0.8F, 0.8F);
         siegeTerritory = new TerritorialActivityService();
         siegeTerritory.bind(world);
-        TerritorialWorldState ledger = (TerritorialWorldState) world.a(TerritorialWorldState.class,
-                "zto_territorial_activity");
-        ady tag = new ady();
-        tag.a("Schema", 1);
-        tag.a("Grid", 1);
-        tag.a("Dimension", 0);
-        tag.a("Clock", 5000L);
-        no regions = new no();
-        if (score > 0) {
-            for (int x = 4; x <= 5; x++) {
-                for (int z = 4; z <= 5; z++) {
-                    ady region = new ady();
-                    region.a("X", x);
-                    region.a("Z", z);
-                    region.a("Presence", Math.min(24, score));
-                    region.a("Returns", Math.max(0, score - 24));
-                    region.a("Seen", 5000L);
-                    regions.a(region);
-                }
-            }
-        }
-        tag.a("Regions", regions);
-        ledger.a(tag);
-        return ledger;
+        // The observer occupies the actual cabin. Position and biome use the same path as natural admission.
+        for (int tick = 0; tick < score * 1200; tick++) siegeTerritory.tick(player, false);
+        check(siegeTerritory.snapshot(world, player).returns == 0, "stationary home earns no return points", here());
+        return (TerritorialWorldState) world.a(TerritorialWorldState.class, "zto_territorial_activity");
     }
 
     private void natural(String name, int difficulty, boolean swamp, int score, int total, int cap, int waves,
@@ -172,7 +152,7 @@ public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
         ady after = new ady();
         ledger.b(after);
         check(before.equals(after), "debug override preserves actual territorial records", here());
-        ady payload = new ady();
+        ady payload = new ady("tag"); // Native stack serialization assigns this root name.
         payload.a("Fixture", 7357);
         player.ap.a[20] = new aan(35, 3, 14);
         player.ap.a[20].d = payload;
@@ -207,7 +187,7 @@ public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
             director.bind(null, null);
             open(saveName, false);
             prepare(X, Z);
-            player.a(world.B().h());
+            player.e(world.B().h());
             world.d.add(player);
             thief = live(EntityThief.class);
             check(thief != null && player.ap.a[20].a == 2,
@@ -219,7 +199,7 @@ public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
                             && director.siteSiegeSnapshot(world).active == 0, "manual cancellation ends ownership", here());
         }
         check(thief.bb() > 0 && !thief.G, "carrier survives tactical release", here());
-        thief.a(md.a(player), 100);
+        check(thief.a(md.a(player), 100) && thief.bb() <= 0, "native carrier death is confirmed", here());
         uh trail = ThiefTrail.inspect(world, player);
         if (reopen && trail != null) {
             // Follow the saved compass point and stand on the exterior surface before recovery.
@@ -234,7 +214,9 @@ public final class SiteSiegeEscalationProbe extends TacticalSiteSiegeProbe {
                 if (item.c == 35 && item.i() == 14 && payload.equals(item.d)) recovered += item.a;
             }
         }
-        check(recovered == 1, "one recovered item preserves ID, metadata and NBT", here());
+        check(recovered == 1, "one recovered item preserves ID, metadata and NBT: recovered=" + recovered
+                + ", native item entities=" + world.b(fq.class) + ", player list size=" + world.d.size()
+                + ", inventory slot count=" + (player.ap.a[20] == null ? 0 : player.ap.a[20].a), here());
         director.bind(null, null);
         System.out.println("PASS MAXIMUM + AUTO closed door, low real threat, physical theft and "
                 + (reopen ? "save/reopen" : "cancellation") + " recovery | " + siegeDetails(assault));

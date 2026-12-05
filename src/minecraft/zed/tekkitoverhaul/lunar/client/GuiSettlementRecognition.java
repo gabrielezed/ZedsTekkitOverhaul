@@ -174,7 +174,9 @@ final class GuiSettlementRecognition extends GuiScreen {
             line("Clipping faces: " + site.clipping + " | Peak reads/tick: " + site.peakReads);
         }
         if (site.queued) line("Pending window " + site.pendingExtent);
-        line("Registry: " + site.registry + " | " + site.siteCount + " sites");
+        line("Registry: " + site.registry + " | " + site.siteCount + "/" + site.registryCapacity + " site IDs");
+        if (site.siteCount == site.registryCapacity) line("Registry full. Existing IDs are retained.");
+        if (footprint != null && footprint.dormant) line("This site's ID is retained during dormancy.");
         line("Provenance storage: " + provenance.sections + " of " + provenance.capacity + " sections used");
         line("Local history (one 8x8x8 section): " + provenance.placed + " placed, "
                 + provenance.manualRemoval + " removed, " + provenance.quarryRemoval + " quarry");

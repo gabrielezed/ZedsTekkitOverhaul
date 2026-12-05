@@ -28,7 +28,9 @@ public final class NaturalSpawnProbe {
         territory.bind(occupied);
         pressure.bind(occupied);
         for (int tick = 0; tick < 4800; tick++) territory.tick(resident, false);
-        check(territory.snapshot(occupied, resident).presence == 24, "qualified presence saturates");
+        check(territory.snapshot(occupied, resident).presence == 4, "four minutes produce modest presence");
+        for (int tick = 4800; tick < 39600; tick++) territory.tick(resident, false);
+        check(territory.snapshot(occupied, resident).presence == 33, "sustained presence saturates");
         occupied.z.a(); // MapStorage saves the production ledger through the native save handler.
         NaturalSpawnPressure.Snapshot elevated = populate(occupied, pressure, "occupied night");
         int highCount = occupied.b(xf.class);
@@ -43,19 +45,19 @@ public final class NaturalSpawnProbe {
         yw returned = join(reopened);
         territory.bind(reopened);
         pressure.bind(reopened);
-        check(territory.snapshot(reopened, returned).presence == 24, "native ledger reload");
+        check(territory.snapshot(reopened, returned).presence == 33, "native ledger reload");
         check(populate(reopened, pressure, "reopened daylight").effectiveCap == elevated.effectiveCap && reopened.b(yy.class) == 0,
                 "daylight blocks light-sensitive hostiles at high activity");
         vf.a(reopened, false, false);
         check(pressure.snapshot(reopened).count < 0, "world disables hostile spawning");
         returned.c(800, 4, 800, 0, 0);
-        for (int tick = 0; tick < 3600; tick++) territory.tick(returned, false);
+        for (int tick = 0; tick < 7200; tick++) territory.tick(returned, false);
         returned.c(288, 4, 288, 0, 0);
-        check(territory.snapshot(reopened, returned).presence == 21, "absence decay after reload");
+        check(territory.snapshot(reopened, returned).presence == 32, "absence decay after reload");
         for (int tick = 0; tick < 400; tick++) territory.tick(returned, false);
         check(territory.snapshot(reopened, returned).returns == 2, "qualified return contribution");
         returned.c(800, 4, 800, 0, 0);
-        for (int tick = 0; tick < 12000; tick++) territory.tick(returned, false);
+        for (int tick = 0; tick < 72000; tick++) territory.tick(returned, false);
         returned.c(288, 4, 288, 0, 0);
         vf.a(reopened, true, false);
         NaturalSpawnPressure.Snapshot decayed = pressure.snapshot(reopened);

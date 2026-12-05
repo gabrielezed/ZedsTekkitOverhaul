@@ -22,9 +22,12 @@ public final class NaturalLunarBaselineProbe extends SettlementProbe {
             File root = new File(args[0]);
             int days = Integer.parseInt(args[1]);
             long seed = Long.parseLong(args[2]);
+            String profile = args.length > 3 ? args[3] : "both";
+            if (!profile.equals("both") && !profile.equals("default") && !profile.equals("owner"))
+                throw new IllegalArgumentException("Expected both, default or owner");
             NaturalLunarBaselineProbe probe = new NaturalLunarBaselineProbe(root);
-            probe.campaign(seed, days, "default", root.toPath().resolve("default-config"));
-            probe.campaign(seed, days, "owner", root.toPath().resolve("owner-config"));
+            if (!profile.equals("owner")) probe.campaign(seed, days, "default", root.toPath().resolve("default-config"));
+            if (!profile.equals("default")) probe.campaign(seed, days, "owner", root.toPath().resolve("owner-config"));
         } catch (Throwable failure) {
             failure.printStackTrace();
             System.exit(1);

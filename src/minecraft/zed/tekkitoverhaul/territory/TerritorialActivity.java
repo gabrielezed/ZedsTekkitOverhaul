@@ -8,12 +8,16 @@ final class TerritorialActivity {
     static final int CELL_SIZE = 64;
     static final int CAPACITY = 512;
     static final int SAMPLE_TICKS = 100;
-    static final int PRESENCE_MAX = 24;
+    static final int PRESENCE_MAX = 33;
+    static final int SAMPLES_PER_POINT = 12;
+    static final int PRESENCE_CAPACITY = PRESENCE_MAX * SAMPLES_PER_POINT;
+    static final int LEGACY_PRESENCE_MAX = 24;
+    static final int LEGACY_SAMPLES_PER_POINT = 2;
     static final int RETURN_MAX = 8;
     static final int RETURN_AFTER = 3600;
-    static final int PRESENCE_SAMPLES = 2;
     static final int RETURN_SAMPLES = 4;
-    static final int PRESENCE_DECAY = 1200;
+    static final int PRESENCE_IDLE = 3600;
+    static final int PRESENCE_DECAY = 3600;
     static final int RETURN_DECAY = 6000;
     static final int WORLD_LIMIT = 30000000;
 
@@ -22,7 +26,6 @@ final class TerritorialActivity {
     boolean evicted;
     private Long visit;
     private int visitSamples;
-    private int presenceSamples;
     private boolean spacedReturn;
 
     static boolean inBounds(double position) {
@@ -38,7 +41,6 @@ final class TerritorialActivity {
     void clearVisit() {
         visit = null;
         visitSamples = 0;
-        presenceSamples = 0;
         spacedReturn = false;
     }
 
@@ -51,14 +53,11 @@ final class TerritorialActivity {
         if (!position.equals(visit)) {
             visit = position;
             visitSamples = 0;
-            presenceSamples = 0;
             Record record = records.get(position);
             spacedReturn = record != null && clock - record.seen >= RETURN_AFTER
-                    && record.score(clock) > 0;
+                    && record.presenceAt(clock) >= LEGACY_SAMPLES_PER_POINT;
         }
         if (visitSamples < RETURN_SAMPLES) visitSamples++;
-        if (++presenceSamples < PRESENCE_SAMPLES) return false;
-        presenceSamples = 0;
         Record record = records.remove(position);
         int previousPresence = record == null ? 0 : record.presence;
         int previousReturns = record == null ? 0 : record.returns;
@@ -68,7 +67,7 @@ final class TerritorialActivity {
             }
             record = new Record();
         }
-        record.presence = Math.min(PRESENCE_MAX, record.presenceAt(clock) + 1);
+        record.presence = Math.min(PRESENCE_CAPACITY, record.presenceAt(clock) + 1);
         record.returns = record.returnsAt(clock);
         if (spacedReturn && visitSamples == RETURN_SAMPLES) {
             record.returns = Math.min(RETURN_MAX, record.returns + 2);
@@ -83,7 +82,8 @@ final class TerritorialActivity {
         Long victim = null;
         int lowest = Integer.MAX_VALUE;
         for (Map.Entry<Long, Record> entry : records.entrySet()) {
-            int score = entry.getValue().score(clock);
+            Record record = entry.getValue();
+            int score = record.presenceAt(clock) + SAMPLES_PER_POINT * record.returnsAt(clock);
             if (score >= lowest) continue;
             victim = entry.getKey();
             lowest = score;
@@ -95,30 +95,57 @@ final class TerritorialActivity {
 
     int score(int x, int z) {
         Record record = records.get(key(x, z));
-        return record == null ? 0 : record.score(clock);
+        return record == null ? 0 : record.presenceAt(clock) / SAMPLES_PER_POINT + record.returnsAt(clock);
     }
 
-    /** Bilinear interpolation around cell centers using block-center coordinates. */
+    /** Each sample belongs to one cell. Its contribution is full inside that cell and tapers outside it. */
     int blended(int blockX, int blockZ) {
+        return blended(blockX, blockZ, SAMPLES_PER_POINT, PRESENCE_MAX);
+    }
+
+    int recognitionAt(int blockX, int blockZ) {
+        return blended(blockX, blockZ, LEGACY_SAMPLES_PER_POINT, LEGACY_PRESENCE_MAX);
+    }
+
+    private int blended(int blockX, int blockZ, int samplesPerPoint, int presenceMax) {
         int half = CELL_SIZE / 2;
-        int left = cell(blockX - half), north = cell(blockZ - half);
-        int scale = 2 * CELL_SIZE;
-        int east = 2 * Math.floorMod(blockX - half, CELL_SIZE) + 1;
-        int south = 2 * Math.floorMod(blockZ - half, CELL_SIZE) + 1;
-        int weighted = score(left, north) * (scale - east) * (scale - south)
-                + score(left + 1, north) * east * (scale - south)
-                + score(left, north + 1) * (scale - east) * south
-                + score(left + 1, north + 1) * east * south;
-        return (weighted + scale * scale / 2) / (scale * scale);
+        int cx = cell(blockX), cz = cell(blockZ);
+        int nx = blockX - cx * CELL_SIZE, nz = blockZ - cz * CELL_SIZE;
+        // At a block center at most one neighboring cell contributes per axis.
+        int dx = nx < half ? -1 : 1, dz = nz < half ? -1 : 1;
+        int wx = nx < half ? CELL_SIZE - 2 * nx - 1 : 2 * nx + 1 - CELL_SIZE;
+        int wz = nz < half ? CELL_SIZE - 2 * nz - 1 : 2 * nz + 1 - CELL_SIZE;
+        int area = CELL_SIZE * CELL_SIZE;
+        return weighted(cx, cz, cx + dx, cz + dz, wx, wz, area, samplesPerPoint, presenceMax, false)
+                + weighted(cx, cz, cx + dx, cz + dz, wx, wz, area, 1, RETURN_MAX, true);
+    }
+
+    private int weighted(int x, int z, int nx, int nz, int wx, int wz, int area,
+            int units, int maximum, boolean returns) {
+        int weighted = value(x, z, returns) * area
+                + value(nx, z, returns) * wx * CELL_SIZE
+                + value(x, nz, returns) * wz * CELL_SIZE
+                + value(nx, nz, returns) * wx * wz;
+        int scale = area * units;
+        return Math.min(maximum, (weighted + scale / 2) / scale);
+    }
+
+    private int value(int x, int z, boolean returns) {
+        Record record = records.get(key(x, z));
+        if (record == null) return 0;
+        return returns ? record.returnsAt(clock) : record.presenceAt(clock);
     }
 
     static final class Record {
         int presence, returns;
         long seen;
 
-        int presenceAt(long tick) { return decayed(presence, tick, PRESENCE_DECAY); }
+        int presenceAt(long tick) {
+            long elapsed = tick >= seen ? tick - seen : 0;
+            long idle = Math.max(0, elapsed - PRESENCE_IDLE);
+            return (int) Math.max(0L, presence - idle / (PRESENCE_DECAY / SAMPLES_PER_POINT));
+        }
         int returnsAt(long tick) { return decayed(returns, tick, RETURN_DECAY); }
-        int score(long tick) { return presenceAt(tick) + returnsAt(tick); }
 
         private int decayed(int value, long tick, int period) {
             long elapsed = tick >= seen ? tick - seen : 0;

@@ -50,6 +50,7 @@ public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
 
         open("partial-owner-factory", false);
         prepare(FAR - 5, AZ);
+        prepare(FAR - 64, AZ);
         position(FAR - 5, AY, AZ);
         ticks(110);
         world.d.add(player);
@@ -65,6 +66,20 @@ public final class ManualPartialSiteSiegeProbe extends PartialSettlementProbe {
                 "natural dusk admits the same verified clipped site: " + siegeDetails(active), here());
         assertExterior(active, site);
         System.out.println("PASS clipped mixed factory natural perimeter from the same saved exterior " + siegeDetails(active));
+        long deployed = world.w();
+        position(FAR - 64, AY, AZ);
+        check(site.contains(FAR - 64, AY - 1, AZ), "route crosses a corroborated factory part", here());
+        siegeTicks(director, calendar, deployed, 6);
+        active = director.siteSiegeSnapshot(world);
+        check(active.kind == SiegeDirector.EncounterKind.SITE_SIEGE && active.site == id && world.chunkMisses == 0,
+                "same-site activity survives departure from the original part's presence radius: " + siegeDetails(active), here());
+        position(FAR - 64, AY, AZ + 30);
+        siegeTicks(director, calendar, deployed + 6, 1);
+        SiteSiege.Snapshot left = director.siteSiegeSnapshot(world);
+        check(left.kind == SiegeDirector.EncounterKind.NONE && "PLAYER_ABSENT".equals(left.outcome)
+                        && world.chunkMisses == 0,
+                "departing related frontage releases the force: " + siegeDetails(left), here());
+        System.out.println("PASS nearby corroborated factory part sustains defender control until departure");
         director.bind(null, null);
     }
 

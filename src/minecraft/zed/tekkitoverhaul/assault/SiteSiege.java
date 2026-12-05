@@ -48,6 +48,7 @@ public final class SiteSiege {
     enum Admission { WAIT, FALLBACK, COMMITTED }
     private static final int OPTIONS = 12, MAX_PARTS = 2, PLANNING_TICKS = 88;
     private static final int STALL = 140, PRESENCE = 48, LIGHT_WAIT = 900;
+    private static final int COMPOUND_REACH = 80, PART_REACH = 4;
     private static final int MANUAL_WARNING = 8, NATURAL_WARNING = 44;
     private static final int REASSESS_LIMIT = 8;
     private static final int[] OFFSETS = { 0, -2, 2, -4, 4 };
@@ -1230,7 +1231,19 @@ public final class SiteSiege {
     }
 
     private boolean nearSite(EntityPlayer player) {
-        return Candidate.distance(part, player) <= PRESENCE * PRESENCE;
+        double distance = Candidate.distance(part, player);
+        if (distance <= PRESENCE * PRESENCE) return true;
+        if (force == null || distance > COMPOUND_REACH * COMPOUND_REACH || unavailable(observed) != null
+                || observed.id != selected.id || observed.worldSession != selected.worldSession
+                || observed.dimension != selected.dimension) return false;
+        for (SiteSnapshot.Part related : observed.parts) {
+            Bounds bounds = related.bounds;
+            if (usable(related.coverage) && (related.observedConstruction || related.utilityOpenings >= 2)
+                    && Candidate.distance(bounds, player) <= PART_REACH * PART_REACH
+                    && world.checkChunksExist(bounds.minX, bounds.minY, bounds.minZ, bounds.maxX, bounds.maxY, bounds.maxZ))
+                return true;
+        }
+        return false;
     }
 
     private Bounds currentPart() {

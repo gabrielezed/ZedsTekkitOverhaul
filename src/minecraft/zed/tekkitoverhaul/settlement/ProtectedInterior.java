@@ -13,6 +13,7 @@ public final class ProtectedInterior {
         DEFERRED("Protection budget reserved until an idle survey tick"),
         NO_STANDING_SPACE("Point lacks clear standing space"),
         OPEN_OVERHEAD("Open overhead within local window"),
+        OVERHEAD_SEARCH_LIMIT("Sky obstructed above the overhead search window"),
         EXTERIOR_ROUTE("Passable route to uncovered space"),
         COVERED_SEARCH_LIMIT("Covered route leaves local search window"),
         AMBIGUOUS_COLLISION("Ambiguous collision geometry"),
@@ -48,7 +49,8 @@ public final class ProtectedInterior {
         }
     }
 
-    private static final int RADIUS = 4, WIDTH = 9, HEIGHT = 9, LOW = -2, HIGH = 2;
+    private static final int RADIUS = 4, WIDTH = 9, LOW = -2, HIGH = 2, MAX_COVER = 10;
+    private static final int HEIGHT = HIGH + MAX_COVER - LOW + 1;
     static final int READ_LIMIT = 169;
     private static final int AIR = 1, FULL = 2, TOP_SLAB = 3, LOW_SLAB = 4, LADDER = 5, WALL = 6,
             UNCERTAIN = 7, DOOR_TOP = 8, DOOR_BOTTOM = 9, GATE = 10;
@@ -57,7 +59,7 @@ public final class ProtectedInterior {
     private final boolean[] visited = new boolean[cells.length];
     private final int[] queue = new int[cells.length];
     private int x, y, z, reads, tail;
-    private boolean uncertain, boundary;
+    private boolean uncertain, boundary, overheadLimited;
     private World world;
 
     static Assessment unknown(int x, int y, int z, Reason reason) {
@@ -70,7 +72,7 @@ public final class ProtectedInterior {
         this.y = y;
         this.z = z;
         reads = tail = 0;
-        uncertain = boundary = false;
+        uncertain = boundary = overheadLimited = false;
         java.util.Arrays.fill(cells, (short) 0);
         java.util.Arrays.fill(visited, false);
         Evidence overhead = Evidence.UNKNOWN;
@@ -94,6 +96,9 @@ public final class ProtectedInterior {
                 }
                 climb(px, py, pz, -1);
                 climb(px, py, pz, 1);
+            }
+            if (overheadLimited) {
+                return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN, Reason.OVERHEAD_SEARCH_LIMIT);
             }
             if (boundary || uncertain || overhead == Evidence.UNKNOWN) {
                 return result(State.UNKNOWN, overhead, Evidence.UNKNOWN, Evidence.UNKNOWN,
@@ -146,11 +151,19 @@ public final class ProtectedInterior {
     }
 
     private Evidence overhead(int x, int y, int z) {
-        for (int dy = 2; dy <= 4; dy++) {
+        int limit = Math.min(MAX_COVER, world.getHeight() - 1 - this.y - y);
+        for (int dy = 2; dy <= limit; dy++) {
             int kind = kind(cell(x, y + dy, z));
             if (kind == FULL || kind == TOP_SLAB || kind == LOW_SLAB) return Evidence.YES;
             if (kind == UNCERTAIN || kind == WALL || kind == GATE || kind == DOOR_TOP || kind == DOOR_BOTTOM) {
                 uncertain = true;
+                return Evidence.UNKNOWN;
+            }
+        }
+        if (limit == MAX_COVER) {
+            spend();
+            if (!world.canBlockSeeTheSky(this.x + x, this.y + y + limit, this.z + z)) {
+                overheadLimited = true;
                 return Evidence.UNKNOWN;
             }
         }

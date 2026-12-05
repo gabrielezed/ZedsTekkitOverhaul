@@ -40,6 +40,7 @@ final class SiteRegistry {
     }
 
     int size() { return sites.size(); }
+    boolean full() { return size() == CAPACITY; }
 
     Site byId(int id) { return id > 0 && id <= size() ? sites.get(id - 1) : null; }
 
@@ -101,7 +102,7 @@ final class SiteRegistry {
     }
 
     Site promote(Bounds bounds, long clock, int manual, int inferred, int uses) {
-        if (!writable() || size() == CAPACITY) return null;
+        if (!writable() || full()) return null;
         for (Site site : sites) {
             if (!site.fragmented || site.bounds.overlap(bounds) == 0) continue;
             for (Part part : site.parts) if (part.bounds.overlap(bounds) > 0) return null;
@@ -114,7 +115,7 @@ final class SiteRegistry {
     }
 
     Site promoteFragment(Part fragment) {
-        if (!writable() || size() == CAPACITY || intersectsOther(fragment.bounds, null)) return null;
+        if (!writable() || full() || intersectsOther(fragment.bounds, null)) return null;
         Site site = new Site(size() + 1, fragment.lastSeen);
         sites.add(site);
         add(site, fragment);

@@ -136,6 +136,20 @@ public final class ZTOAgent {
     }
 
     private static volatile WeakReference<BiConsumer<Object, Object>> observatoryStamp = new WeakReference<>(null);
+    private static volatile WeakReference<BiConsumer<Object, Object>> thiefRespawn = new WeakReference<>(null);
+
+    public static boolean thiefRespawnActive(ClassLoader loader) {
+        return installed(loader, ThiefRespawnHook.TARGET);
+    }
+
+    public static void registerThiefRespawn(BiConsumer<Object, Object> callback) {
+        thiefRespawn = new WeakReference<>(callback);
+    }
+
+    public static void copyThiefReceipt(Object previous, Object replacement) {
+        BiConsumer<Object, Object> callback = thiefRespawn.get();
+        if (callback != null) callback.accept(previous, replacement);
+    }
 
     public static boolean observatorySaveActive(ClassLoader loader) {
         return installed(loader, ObservatorySaveHook.TARGET);
@@ -194,7 +208,7 @@ public final class ZTOAgent {
                 && !TitleBrandingHook.TARGET.equals(name) && !JetpackHook.TARGET.equals(name) && !FurnaceTransferHook.TARGET.equals(name)
                 && ProvenanceHook.find(name) == null && !UnderwaterHook.matches(name) && !OxygenOverlayHook.TARGET.equals(name)
                 && !ExpeditionCollisionHook.TARGET.equals(name)
-                && !TrenchHook.TARGET.equals(name)
+                && !TrenchHook.TARGET.equals(name) && !ThiefRespawnHook.TARGET.equals(name)
                 && !ObservatorySaveHook.TARGET.equals(name) && !AbyssalCeilingHook.TARGET.equals(name)) return null;
         byte[] transformed = patchKnownClass(name, bytes, industrial, inventory, lunar);
         record(loader, name, true);
@@ -222,6 +236,8 @@ public final class ZTOAgent {
             return TitleBrandingHook.patch(bytes);
         if (lunar && LunarHook.accepts(name, hash)) return LunarHook.patch(bytes, LunarHook.MCP_RENDERER.equals(name));
         if (TrenchHook.TARGET.equals(name) && TrenchHook.SHA256.equals(hash)) return TrenchHook.patch(bytes);
+        if (ThiefRespawnHook.TARGET.equals(name) && ThiefRespawnHook.SHA256.equals(hash))
+            return ThiefRespawnHook.patch(bytes);
         if (ObservatorySaveHook.TARGET.equals(name) && ObservatorySaveHook.SHA256.equals(hash))
             return ObservatorySaveHook.patch(bytes);
         if (AbyssalCeilingHook.TARGET.equals(name) && AbyssalCeilingHook.SHA256.equals(hash))

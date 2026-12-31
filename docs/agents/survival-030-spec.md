@@ -6,7 +6,7 @@
 **Target:** Minecraft Java 1.2.5 / Tekkit Classic 3.1.2  
 **Strategic milestone:** 0.3 — Settlement Recognition  
 **Next strategic milestone:** 0.4 — SITE_SIEGE & Fortress Warfare  
-**Suggested repository path:** `docs/agents/survival-030-settlement-recognition-spec.md`
+**Repository path:** `docs/agents/survival-030-spec.md`
 
 ---
 

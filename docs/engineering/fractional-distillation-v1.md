@@ -52,7 +52,7 @@ The V1 OBJ render was superseded by [native cube rendering](distillation-cube-re
 - Receiver: metal vessel, fluid-level window, brass bands, side output nozzle.
 - Thermometer: metal panel, circular gauge, visible pointer and control-light slots.
 
-The six original OBJ meshes are under `src/minecraft/zed/models/distillation_*.obj`, sharing `src/minecraft/zed/textures/distillation_atlas.png` (64×32 pixels). Four 16×16 pixel bucket icons are also provided. The renderer uses the existing `ObjLoader` / `ObjTessellatorRenderer`. It currently uses diagnostic packed-lightmap full-brightness; environmentally correct lighting is a later pass.
+The six original OBJ meshes were under the legacy `distillation_*.obj` model set, sharing a historical `distillation_atlas.png` (64×32 pixels). Four 16×16 pixel bucket icons are also provided. The renderer uses the existing `ObjLoader` / `ObjTessellatorRenderer`. It currently uses diagnostic packed-lightmap full-brightness; environmentally correct lighting is a later pass.
 
 Materials and textures are original project resources; the glass alpha and UVs should be checked visually before treating the models as final.
 

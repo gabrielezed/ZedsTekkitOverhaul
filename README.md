@@ -94,7 +94,8 @@ With Prism and Minecraft closed, the default build verifies the approved `local-
 
 ## Project resources
 
-- [Project vision](PROJECT_VISION.md) and [contributor handbook](docs/agents/README.md)
+- [Project vision](PROJECT_VISION.md), [contributor handbook](docs/agents/README.md) and [engineering wiki](docs/wiki/README.md)
+- [Release roadmap](docs/roadmap/README.md) and [development backlog](docs/roadmap/backlog.md)
 - [Survival playtest checklist](docs/agents/survival-021-integration.md#owner-verification) and [compatibility evidence](docs/agents/compatibility-acceptance.md)
 - [Developer diagnostics and disposable-world testing](docs/agents/test-automation.md)
 - [Tekkit Classic API reference](docs/reference/tekkit-classic-3.1.2/README.md) and [asset credits](CREDITS.md)

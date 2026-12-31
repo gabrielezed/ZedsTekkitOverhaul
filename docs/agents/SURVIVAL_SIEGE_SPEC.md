@@ -287,7 +287,7 @@ Implement one canonical version constant or generated build metadata source, in 
 
 Preserve current build layout and jar naming where changing it would break the deployment scripts. Add uniquely named retained build archives or a manifest as needed without committing generated binary outputs.
 
-Document the concrete policy in `docs/development/VERSIONING_POLICY.md` or another single canonical location and link from `AGENTS.md`/README; avoid contradictory duplicate documents.
+Document the concrete policy in `docs/agents/VERSIONING_POLICY.md` or another single canonical location and link from `AGENTS.md`/README; avoid contradictory duplicate documents.
 
 ---
 

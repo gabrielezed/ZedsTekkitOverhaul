@@ -1,7 +1,10 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$docs = @('AGENTS.md', 'docs/agents/README.md', 'docs/agents/current-state.md', 'docs/agents/testing.md',
-    'docs/agents/workspace-hygiene.md',
+& (Join-Path $PSScriptRoot 'check-docs.ps1')
+$docs = @('AGENTS.md', 'docs/agents/README.md', 'docs/agents/current-state.md', 'docs/agents/handoff.md',
+    'docs/agents/wiki.md', 'docs/agents/documentation-policy.md', 'docs/agents/testing.md',
+    'docs/agents/workspace-hygiene.md', 'docs/roadmap/README.md', 'docs/roadmap/backlog.md',
+    'docs/roadmap/active-milestone.md', 'docs/wiki/README.md',
     'docs/agents/configuration.md', 'docs/agents/survival-alpha8.md', 'docs/agents/alpha8-maintenance.md',
     'docs/agents/survival-02-alpha1.md', 'docs/agents/survival-02-alpha2.md')
 foreach ($doc in $docs) {

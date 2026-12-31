@@ -1,9 +1,10 @@
 # Coding agent handbook
 
-Start with the [root instructions](../../AGENTS.md) and [current implementation map](current-state.md), then pick the relevant row. The [Project Vision](../../PROJECT_VISION.md) governs design. Current feature contracts and runbooks govern implementation and verification. Resolve discrepancies against the active branch and approved design before changing behavior.
+Start with the [root instructions](../../AGENTS.md), then the [current state](current-state.md), [handoff](handoff.md) and [backlog](../roadmap/backlog.md). The [Project Vision](../../PROJECT_VISION.md) governs design. Current feature contracts and runbooks govern implementation and verification. The [wiki](../wiki/README.md) is derived navigation; resolve discrepancies against the active branch and approved design before changing behavior.
 
 | Task | Current references |
 | --- | --- |
+| Current state, work queue and documentation upkeep | [Current state](current-state.md), [handoff](handoff.md), [backlog](../roadmap/backlog.md), [active milestone](../roadmap/active-milestone.md), [wiki schema](wiki.md), [documentation policy](documentation-policy.md) |
 | Settings, build and deploy | [Configuration](configuration.md), [environment](environment.md), [build provenance](VERSIONING_POLICY.md) |
 | Abyssal Trench, biome IDs and legacy chunk generation | [World generation](../engineering/abyssal-worldgen.md), [Abyssal decoration](../engineering/abyssal-decoration.md) |
 | Diving equipment and the LV Air Compressor | [Survival 0.5.1-alpha.1](survival-051-alpha1.md) |
@@ -18,8 +19,9 @@ Start with the [root instructions](../../AGENTS.md) and [current implementation 
 | Inventory, crafting and Creative | [Compatibility acceptance](compatibility-acceptance.md), [crafting UX](crafting-inventory-ux.md), [Creative backport](../engineering/creative-inventory-backport.md) |
 | Machines, rendering and external APIs | [Architecture](architecture.md), [integrations](integrations.md), [distillation](distillation.md), [pack ABI](../reference/tekkit-classic-3.1.2/README.md) |
 | Diagnostics protocol | [Dev Bridge](dev-bridge.md) |
-| Territorial activity and threat | [Ordinary hostile pressure](survival-021-implementation.md#ordinary-hostile-pressure), [design direction](territorial-threat-design.md), [roadmap](roadmap.md) |
+| Territorial activity and threat | [Ordinary hostile pressure](survival-021-implementation.md#ordinary-hostile-pressure), [design direction](territorial-threat-design.md), [roadmap](../roadmap/README.md) |
 | Provenance, settlements and local protection | [Survival 0.3 design](survival-030-spec.md), [alpha.4 implementation and 0.4 handoff](survival-030-alpha4.md), [alpha.3 baseline](survival-030-implementation.md) |
+| Abyssal exploration and the 0.5.1 candidate | [Specification audit](survival-051-spec-audit.md), [equipment](survival-051-alpha1.md), [beta.5 offshore expeditions](survival-051-beta5.md) |
 
 ## Historical evidence and reference material
 

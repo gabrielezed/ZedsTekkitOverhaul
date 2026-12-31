@@ -137,7 +137,7 @@ For each action specify schema, preconditions, expected postconditions, permitte
 
 ## 8. Scenario definitions and runner (Phase C)
 
-Start with named, versioned, allowlisted scenarios in `zto-tools/scenarios/`. Every scenario defines:
+Start with named, versioned, allowlisted scenarios in a versioned scenario directory. Every scenario defines:
 
 - `id`, `version`, `requires` capabilities, tested gameplay contract and maximum runtime.
 - A fixed fixture type and setup inputs.

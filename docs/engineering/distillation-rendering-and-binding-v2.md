@@ -42,7 +42,7 @@ The portable layout self-test covers all four facings, incomplete structures, in
 
 ## Original texture restyle
 
-The new `src/minecraft/zed/textures/distillation_atlas.png` retains the **64×32** dimensions and material slot order of the original V1 model UVs. It uses **fully opaque RGBA** pixels (alpha 255), with muted, shaded 8×8 tiles:
+The v2 draft's historical `distillation_atlas.png` retained the **64×32** dimensions and material slot order of the original V1 model UVs. It uses **fully opaque RGBA** pixels (alpha 255), with muted, shaded 8×8 tiles:
 
 - gray steel and charcoal iron
 - weathered copper and subdued brass
@@ -58,7 +58,7 @@ The thermometer uses the legacy 20-pixel button height. A 21-pixel button sample
 
 ## Model cohesion and soft edges
 
-`src/minecraft/zed/models/distillation_connections.obj` adds **288 triangles** split across seven named groups:
+The v2 draft's historical `distillation_connections.obj` added **288 triangles** split across seven named groups:
 
 - `boiler`: heater collar, vapor riser and thermometer pressure outlet
 - `heater`: top mount and beveled housing trim

@@ -1,6 +1,13 @@
 # Instructions for coding agents
 
-Start with the [current implementation map](docs/agents/current-state.md), then open only the relevant [handbook entries](docs/agents/README.md). Read [PROJECT_VISION.md](PROJECT_VISION.md) before designing or implementing a feature. Distinguish approved design, proposals and observed implementation. Explain how a feature supports the vision and preserves future integration points.
+## Read first
+
+1. [Current state](docs/agents/current-state.md): what works, what is partial and what is unverified.
+2. [Handoff](docs/agents/handoff.md): work in flight and the next steps.
+3. The assigned rows in the [backlog](docs/roadmap/backlog.md), the [active milestone](docs/roadmap/active-milestone.md) and [Project Vision](PROJECT_VISION.md) before designing or implementing a feature.
+4. Only the contracts your task needs from the [handbook](docs/agents/README.md). The [wiki](docs/wiki/README.md) is derived synthesis: follow Sources for intent and Evidence for observations.
+
+Distinguish approved design, proposals and observed implementation. Explain how a feature supports the vision and preserves future integration points.
 
 ## Compatibility and ownership
 
@@ -15,6 +22,10 @@ Start with the [current implementation map](docs/agents/current-state.md), then 
 - When checking how a Tekkit Classic mod works, consult `tekkit-mods-decompiles/` first. This directory lives beside `AGENTS.md` at the repository root and is kept local, outside GitHub.
 - Before creating or editing textures, consult the [artwork suite and style guides](artwork/README.md). Edit the owned source PNGs, then export and validate the runtime copies against the artwork manifest.
 - Owner-approved local artwork can differ from the tracked public sources. Use the default [`local-dev` profile](artwork/README.md#build-profiles) for owner playtests. Keep private derivatives in the ignored, hash-keyed overlay and select `public` explicitly for distribution. Preserve approved overrides across features, branch changes and exports. Limit generators to their owned outputs and verify the actual packaged PNGs and profile fingerprint.
+
+## Keeping the documentation useful
+
+Documentation is context for the next agent; stale text is worse than none. Update [current state](docs/agents/current-state.md) and [handoff](docs/agents/handoff.md) by replacing rows, not by appending paragraphs; Git and the CHANGELOG keep history. Follow the [documentation policy](docs/agents/documentation-policy.md) and [wiki schema](docs/agents/wiki.md). Record derived explanations in the [wiki](docs/wiki/README.md) and its [log](docs/wiki/log.md), and keep backlog status in the [backlog](docs/roadmap/backlog.md). Name only paths that exist. Run `zto-tools/check-docs.ps1` after documentation changes; it checks wiki metadata, repository links, backticked paths and reading-path word budgets.
 
 ## Workflow
 

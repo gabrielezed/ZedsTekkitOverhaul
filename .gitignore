@@ -36,3 +36,10 @@
 /artwork/.venv/
 /artwork/local-dev/
 __pycache__/
+
+# Original Minecraft Coder Pack documentation: local toolchain files, not ZTO content.
+/docs/README-MCP.TXT
+/docs/README-ECLIPSE.txt
+/docs/README-FF.txt
+/docs/README-LINUX
+/docs/README-OSX

@@ -9,6 +9,28 @@ from PIL import Image
 import textures
 
 
+class EnderkinTests(unittest.TestCase):
+    def test_tactical_faces(self):
+        source = textures.ART / "source/enderkin"
+        colors = {"v": (204, 0, 250, 255), "l": (224, 121, 250, 255)}
+        # Eye rows in front-face UV order. The Thief's offset is intentional.
+        for name, u, row, pattern in (
+                ("skirmisher", 37, 22, "vl..lv"), ("breacher", 58, 38, "vl..lv"),
+                ("tank", 90, 9, ".vl.lv."), ("thief", 43, 7, "lv.vl."),
+                ("saboteur", 25, 7, "vl..lv")):
+            with self.subTest(name=name):
+                skin = Image.open(source / (name + ".png")).convert("RGBA")
+                eyes = Image.open(source / (name + "_eyes.png")).convert("RGBA")
+                self.assertEqual(eyes.size, skin.size)
+                self.assertEqual(eyes.getchannel("A").histogram()[255], 4)
+                for x, pixel in enumerate(pattern, u):
+                    if pixel != ".":
+                        self.assertEqual(eyes.getpixel((x, row)), colors[pixel])
+                        self.assertEqual(skin.getpixel((x, row)), colors[pixel])
+                self.assertTrue({(8, 8, 10, 255), (16, 16, 21, 255), (22, 22, 22, 255)}
+                                .issubset(skin.get_flattened_data()))
+
+
 class TextureTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()

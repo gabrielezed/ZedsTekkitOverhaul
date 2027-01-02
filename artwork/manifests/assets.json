@@ -1,5 +1,115 @@
 [
   {
+    "id": "enderkin-skirmisher",
+    "source": "source/enderkin/skirmisher.png",
+    "runtime": "zed/textures/skirmisher.png",
+    "size": [64, 64],
+    "alpha": "cutout",
+    "role": "Skirmisher skin",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-skirmisher-eyes",
+    "source": "source/enderkin/skirmisher_eyes.png",
+    "runtime": "zed/textures/skirmisher_eyes.png",
+    "size": [64, 64],
+    "alpha": "cutout",
+    "role": "Skirmisher eye emission",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-breacher",
+    "source": "source/enderkin/breacher.png",
+    "runtime": "zed/textures/breacher.png",
+    "size": [128, 64],
+    "alpha": "cutout",
+    "role": "Breacher skin",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-breacher-eyes",
+    "source": "source/enderkin/breacher_eyes.png",
+    "runtime": "zed/textures/breacher_eyes.png",
+    "size": [128, 64],
+    "alpha": "cutout",
+    "role": "Breacher eye emission",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-tank",
+    "source": "source/enderkin/tank.png",
+    "runtime": "zed/textures/tank.png",
+    "size": [128, 64],
+    "alpha": "cutout",
+    "role": "Tank skin",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-tank-eyes",
+    "source": "source/enderkin/tank_eyes.png",
+    "runtime": "zed/textures/tank_eyes.png",
+    "size": [128, 64],
+    "alpha": "cutout",
+    "role": "Tank eye emission",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-thief",
+    "source": "source/enderkin/thief.png",
+    "runtime": "zed/textures/thief.png",
+    "size": [64, 64],
+    "alpha": "cutout",
+    "role": "Thief skin",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-thief-eyes",
+    "source": "source/enderkin/thief_eyes.png",
+    "runtime": "zed/textures/thief_eyes.png",
+    "size": [64, 64],
+    "alpha": "cutout",
+    "role": "Thief eye emission",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-saboteur",
+    "source": "source/enderkin/saboteur.png",
+    "runtime": "zed/textures/saboteur.png",
+    "size": [64, 64],
+    "alpha": "cutout",
+    "role": "Saboteur skin",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
+    "id": "enderkin-saboteur-eyes",
+    "source": "source/enderkin/saboteur_eyes.png",
+    "runtime": "zed/textures/saboteur_eyes.png",
+    "size": [64, 64],
+    "alpha": "cutout",
+    "role": "Saboteur eye emission",
+    "palette": "enderic",
+    "origin": "zto-original",
+    "jar": true
+  },
+  {
     "id": "distillation-panel",
     "source": "source/interfaces/distillation.png",
     "runtime": "zed/gui/distillation.png",
